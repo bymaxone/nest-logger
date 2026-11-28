@@ -50,7 +50,7 @@
 
 - Co-located unit tests (`*.spec.ts`). AAA pattern. Mock Pino instance and destinations in unit tests — never real I/O.
 - E2E tests in `test/e2e/` using `@nestjs/testing`.
-- **100% statements / branches / functions / lines** enforced by `jest.coverage.config.ts` (`pnpm test:cov:all`). Not a target — a pre-publish gate. Mutation testing (Stryker `break: 95`) is the deeper gate against weak tests.
+- **100% statements / branches / functions / lines** enforced by `jest.coverage.config.ts` (`pnpm test:cov:all`). Not a target — a pre-publish gate. Mutation testing (Stryker `break: 100`) is the deeper gate against weak tests.
 
 **8. Build** — tsup builds 2 subpaths → ESM (.mjs) + CJS (.cjs) + .d.ts. `sideEffects: false`. Peer deps always external.
 
