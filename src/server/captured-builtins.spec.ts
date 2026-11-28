@@ -480,7 +480,7 @@ describe('the list of guarded built-ins', () => {
   }
 
   // Stryker selects a case for a mutant of module-level code only if the case evaluates the module,
-  // so both cases below load it themselves.
+  // so the cases below load it themselves.
 
   /**
    * Given the table that the intactness check walks, and that the cases above are built from
@@ -495,10 +495,10 @@ describe('the list of guarded built-ins', () => {
 
   /**
    * Given the module evaluated inside the case
-   * When a guarded member is replaced after it loaded, and then put back
-   * Then the check answers that the built-ins are intact only while the member is the one it loaded
+   * When `Number.isInteger`, a guarded member, is replaced after it loaded, and then put back
+   * Then the check answers that the built-ins are intact before and after, and not in between
    */
-  it('compares each member with the value it had when the module loaded', () => {
+  it('reports a replaced Number.isInteger until it is put back', () => {
     const loaded = evaluated()
     const original = describeMember(Number, 'isInteger') as PropertyDescriptor
     const before = loaded.pinoBuiltinsIntact()
@@ -530,11 +530,11 @@ describe('the list of guarded built-ins', () => {
 
   /**
    * Given `String`, `Array.of`, `Array.prototype.map` and `flatMap` replaced before the module loads
-   * When it is evaluated and then a guarded member is replaced
+   * When it is evaluated and then `Number.isInteger` is replaced
    * Then the iterator holders are still the built-in ones and the replacement is still seen, since
-   * the module reads none of the four to find them
+   * the module calls none of the four to build the table
    */
-  it('finds its iterator holders and members through none of these replaceable functions', () => {
+  it('finds the built-in iterator holders while these functions are replaced', () => {
     // A `String` that keeps what the module reads from it, and answers a map when it is called.
     const otherString = Object.assign(() => new Map(), {
       fromCodePoint: String.fromCodePoint,
