@@ -153,6 +153,8 @@ function nextOf(iterator: unknown): object {
   return Object.getPrototypeOf(iterator) as object
 }
 
+const guardedHolders: object[] = []
+
 /**
  * Every built-in the redaction of a record reads, by holder and member: the files that decide what to
  * hide (`fold-key`, `normalize-url`, `matches-exclude-path`, `sanitize-error`, the redaction of names and error text, the size bounds, the name paths of
@@ -193,19 +195,18 @@ export const GUARDED_BUILTINS: ReadonlyArray<readonly [object, ReadonlyArray<Mem
   ],
   [Math, ['max', 'min']],
   [Number, ['isInteger']],
-  [nextOf([][Symbol.iterator]()), ['next']],
-  [nextOf(''[Symbol.iterator]()), ['next']],
+  [nextOf(guardedHolders[Symbol.iterator]()), ['next']],
+  [nextOf((typeof nextOf)[Symbol.iterator]()), ['next']],
   [nextOf(new Map()[Symbol.iterator]()), ['next']],
   [nextOf(new Set()[Symbol.iterator]()), ['next']],
-  [nextOf(/(?:)/[Symbol.matchAll]('')), ['next']]
+  [nextOf(/(?:)/[Symbol.matchAll](typeof nextOf)), ['next']]
 ]
 
-const guardedHolders: object[] = []
 const guardedMembers: Member[] = []
 const guardedValues: unknown[] = []
 for (let at = 0; at < GUARDED_BUILTINS.length; at++) {
   const entry = GUARDED_BUILTINS[at] as readonly [object, ReadonlyArray<Member>]
-  for (let member = 0; member < entry[1].length; member++) {
+  for (let member = 0; member !== entry[1].length; member++) {
     const name = entry[1][member] as Member
     guardedHolders[guardedHolders.length] = entry[0]
     guardedMembers[guardedMembers.length] = name

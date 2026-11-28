@@ -396,3 +396,159 @@ describe('resolveOptions while a built-in is replaced', () => {
     }
   })
 })
+
+/** The table as it has to stand: each holder by name, with its members. */
+const EXPECTED_TABLE = [
+  ['Array', ['from', 'isArray']],
+  ['ArrayBuffer', ['isView']],
+  ['Buffer', ['byteLength', 'from']],
+  ['Buffer.prototype', ['readUInt8', 'subarray']],
+  [
+    'Array.prototype',
+    ['at', 'filter', 'flatMap', 'forEach', 'join', 'map', 'push', 'reduce', 'shift', 'some', 'sort']
+  ],
+  ['Array.prototype', [Symbol.iterator]],
+  ['String', ['fromCodePoint']],
+  [
+    'String.prototype',
+    ['includes', 'indexOf', 'lastIndexOf', 'normalize', 'replace', 'search', 'slice', 'split']
+  ],
+  [
+    'String.prototype',
+    ['charCodeAt', 'startsWith', 'toLowerCase', Symbol.iterator, Symbol.replace]
+  ],
+  ['Map.prototype', ['clear', 'get', 'has', 'set', Symbol.iterator]],
+  ['Set.prototype', ['add', 'delete', 'has', 'values', Symbol.iterator]],
+  ['RegExp.prototype', ['exec', 'test', Symbol.replace]],
+  [
+    'Object',
+    ['assign', 'create', 'defineProperty', 'entries', 'fromEntries', 'getOwnPropertyDescriptor']
+  ],
+  ['Function.prototype', ['call']],
+  [
+    'Object',
+    ['getOwnPropertyDescriptors', 'getOwnPropertyNames', 'getPrototypeOf', 'hasOwn', 'keys']
+  ],
+  [
+    'Reflect',
+    ['defineProperty', 'deleteProperty', 'get', 'getOwnPropertyDescriptor', 'ownKeys', 'set']
+  ],
+  ['Math', ['max', 'min']],
+  ['Number', ['isInteger']],
+  ['array iterator', ['next']],
+  ['string iterator', ['next']],
+  ['map iterator', ['next']],
+  ['set iterator', ['next']],
+  ['match iterator', ['next']]
+]
+
+describe('the list of guarded built-ins', () => {
+  const nextHolder = (iterator: unknown): object => Object.getPrototypeOf(iterator) as object
+  // Named by identity: two prototypes with no own enumerable keys compare as equal.
+  const HOLDERS = new Map<object, string>([
+    [Array, 'Array'],
+    [ArrayBuffer, 'ArrayBuffer'],
+    [Buffer, 'Buffer'],
+    [Buffer.prototype, 'Buffer.prototype'],
+    [Array.prototype, 'Array.prototype'],
+    [String, 'String'],
+    [String.prototype, 'String.prototype'],
+    [Map.prototype, 'Map.prototype'],
+    [Set.prototype, 'Set.prototype'],
+    [RegExp.prototype, 'RegExp.prototype'],
+    [Object, 'Object'],
+    [Function.prototype, 'Function.prototype'],
+    [Reflect, 'Reflect'],
+    [Math, 'Math'],
+    [Number, 'Number'],
+    [nextHolder([][Symbol.iterator]()), 'array iterator'],
+    [nextHolder(''[Symbol.iterator]()), 'string iterator'],
+    [nextHolder(new Map()[Symbol.iterator]()), 'map iterator'],
+    [nextHolder(new Set()[Symbol.iterator]()), 'set iterator'],
+    [nextHolder(/(?:)/[Symbol.matchAll]('')), 'match iterator']
+  ])
+
+  /** The module evaluated again, inside the case that calls this. */
+  function evaluated(): typeof import('./utils/captured-builtins.util') {
+    let loaded: typeof import('./utils/captured-builtins.util') | undefined
+    jest.isolateModules(() => {
+      loaded = jest.requireActual<typeof import('./utils/captured-builtins.util')>(
+        './utils/captured-builtins.util'
+      )
+    })
+    return loaded as typeof import('./utils/captured-builtins.util')
+  }
+
+  // Stryker selects a case for a mutant of module-level code only if the case evaluates the module,
+  // so the cases below load it themselves.
+
+  /**
+   * Given the table that the intactness check walks, and that the cases above are built from
+   * When the module is evaluated inside the case and its table compared with the one written here
+   * Then no holder and no member is missing, since a row that is gone takes its own cases with it
+   */
+  it('holds these members of these holders', () => {
+    const table = evaluated().GUARDED_BUILTINS
+
+    expect(table.map(([holder, members]) => [HOLDERS.get(holder), members])).toEqual(EXPECTED_TABLE)
+  })
+
+  /**
+   * Given the module evaluated inside the case
+   * When `Number.isInteger`, a guarded member, is replaced after it loaded, and then put back
+   * Then the check answers that the built-ins are intact before and after, and not in between
+   */
+  it('reports a replaced Number.isInteger until it is put back', () => {
+    const loaded = evaluated()
+    const original = describeMember(Number, 'isInteger') as PropertyDescriptor
+    const before = loaded.pinoBuiltinsIntact()
+    define(Number, 'isInteger', { ...original, value: () => false })
+    const during = loaded.pinoBuiltinsIntact()
+    define(Number, 'isInteger', original)
+
+    expect([before, during, loaded.pinoBuiltinsIntact()]).toEqual([true, false, true])
+  })
+
+  /** The module evaluated while each of these answers something else, all put back afterwards. */
+  function evaluatedWhileReplaced(
+    members: ReadonlyArray<readonly [object, string, unknown]>
+  ): ReturnType<typeof evaluated> {
+    const originals = members.map(
+      ([holder, key]) => describeMember(holder, key) as PropertyDescriptor
+    )
+    try {
+      for (const [at, [holder, key, value]] of members.entries()) {
+        define(holder, key, { ...originals[at], value })
+      }
+      return evaluated()
+    } finally {
+      for (const [at, [holder, key]] of members.entries()) {
+        define(holder, key, originals[at] as PropertyDescriptor)
+      }
+    }
+  }
+
+  /**
+   * Given `String`, `Array.of`, `Array.prototype.map` and `flatMap` replaced before the module loads
+   * When it is evaluated
+   * Then the iterator holders are still the built-in ones, since the module calls none of the four to
+   * build the table
+   */
+  it('finds the built-in iterator holders while these functions are replaced', () => {
+    // A `String` that keeps what the module reads from it, and answers a map when it is called.
+    const otherString = Object.assign(() => new Map(), {
+      fromCodePoint: String.fromCodePoint,
+      prototype: String.prototype
+    })
+
+    const loaded = evaluatedWhileReplaced([
+      [globalThis, 'String', otherString],
+      [Array, 'of', () => new Set()],
+      [Array.prototype, 'map', () => []],
+      [Array.prototype, 'flatMap', () => []]
+    ])
+    const holders = loaded.GUARDED_BUILTINS.slice(-5).map(([holder]) => HOLDERS.get(holder))
+
+    expect(holders).toEqual(EXPECTED_TABLE.slice(-5).map(([name]) => name))
+  })
+})
