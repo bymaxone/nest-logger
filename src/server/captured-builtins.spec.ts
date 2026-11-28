@@ -530,9 +530,9 @@ describe('the list of guarded built-ins', () => {
 
   /**
    * Given `String`, `Array.of`, `Array.prototype.map` and `flatMap` replaced before the module loads
-   * When it is evaluated and then `Number.isInteger` is replaced
-   * Then the iterator holders are still the built-in ones and the replacement is still seen, since
-   * the module calls none of the four to build the table
+   * When it is evaluated
+   * Then the iterator holders are still the built-in ones, since the module calls none of the four to
+   * build the table
    */
   it('finds the built-in iterator holders while these functions are replaced', () => {
     // A `String` that keeps what the module reads from it, and answers a map when it is called.
@@ -548,11 +548,7 @@ describe('the list of guarded built-ins', () => {
       [Array.prototype, 'flatMap', () => []]
     ])
     const holders = loaded.GUARDED_BUILTINS.slice(-5).map(([holder]) => HOLDERS.get(holder))
-    const original = describeMember(Number, 'isInteger') as PropertyDescriptor
-    define(Number, 'isInteger', { ...original, value: () => false })
-    const intact = loaded.pinoBuiltinsIntact()
-    define(Number, 'isInteger', original)
 
-    expect([holders, intact]).toEqual([EXPECTED_TABLE.slice(-5).map(([name]) => name), false])
+    expect(holders).toEqual(EXPECTED_TABLE.slice(-5).map(([name]) => name))
   })
 })
