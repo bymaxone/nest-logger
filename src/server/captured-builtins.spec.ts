@@ -396,3 +396,86 @@ describe('resolveOptions while a built-in is replaced', () => {
     }
   })
 })
+
+/** The table as it has to stand: each holder by name, with its members. */
+const EXPECTED_TABLE = [
+  ['Array', ['from', 'isArray']],
+  ['ArrayBuffer', ['isView']],
+  ['Buffer', ['byteLength', 'from']],
+  ['Buffer.prototype', ['readUInt8', 'subarray']],
+  [
+    'Array.prototype',
+    ['at', 'filter', 'flatMap', 'forEach', 'join', 'map', 'push', 'reduce', 'shift', 'some', 'sort']
+  ],
+  ['Array.prototype', ['Symbol(Symbol.iterator)']],
+  ['String', ['fromCodePoint']],
+  [
+    'String.prototype',
+    ['includes', 'indexOf', 'lastIndexOf', 'normalize', 'replace', 'search', 'slice', 'split']
+  ],
+  [
+    'String.prototype',
+    ['charCodeAt', 'startsWith', 'toLowerCase', 'Symbol(Symbol.iterator)', 'Symbol(Symbol.replace)']
+  ],
+  ['Map.prototype', ['clear', 'get', 'has', 'set', 'Symbol(Symbol.iterator)']],
+  ['Set.prototype', ['add', 'delete', 'has', 'values', 'Symbol(Symbol.iterator)']],
+  ['RegExp.prototype', ['exec', 'test', 'Symbol(Symbol.replace)']],
+  [
+    'Object',
+    ['assign', 'create', 'defineProperty', 'entries', 'fromEntries', 'getOwnPropertyDescriptor']
+  ],
+  ['Function.prototype', ['call']],
+  [
+    'Object',
+    ['getOwnPropertyDescriptors', 'getOwnPropertyNames', 'getPrototypeOf', 'hasOwn', 'keys']
+  ],
+  [
+    'Reflect',
+    ['defineProperty', 'deleteProperty', 'get', 'getOwnPropertyDescriptor', 'ownKeys', 'set']
+  ],
+  ['Math', ['max', 'min']],
+  ['Number', ['isInteger']],
+  ['array iterator', ['next']],
+  ['string iterator', ['next']],
+  ['map iterator', ['next']],
+  ['set iterator', ['next']],
+  ['match iterator', ['next']]
+]
+
+describe('the list of guarded built-ins', () => {
+  const nextHolder = (iterator: unknown): object => Object.getPrototypeOf(iterator) as object
+  // Named by identity: two prototypes with no own enumerable keys compare as equal.
+  const HOLDERS = new Map<object, string>([
+    [Array, 'Array'],
+    [ArrayBuffer, 'ArrayBuffer'],
+    [Buffer, 'Buffer'],
+    [Buffer.prototype, 'Buffer.prototype'],
+    [Array.prototype, 'Array.prototype'],
+    [String, 'String'],
+    [String.prototype, 'String.prototype'],
+    [Map.prototype, 'Map.prototype'],
+    [Set.prototype, 'Set.prototype'],
+    [RegExp.prototype, 'RegExp.prototype'],
+    [Object, 'Object'],
+    [Function.prototype, 'Function.prototype'],
+    [Reflect, 'Reflect'],
+    [Math, 'Math'],
+    [Number, 'Number'],
+    [nextHolder([][Symbol.iterator]()), 'array iterator'],
+    [nextHolder(''[Symbol.iterator]()), 'string iterator'],
+    [nextHolder(new Map()[Symbol.iterator]()), 'map iterator'],
+    [nextHolder(new Set()[Symbol.iterator]()), 'set iterator'],
+    [nextHolder(/(?:)/[Symbol.matchAll]('')), 'match iterator']
+  ])
+
+  /**
+   * Given the table that the intactness check walks, and that the cases above are built from
+   * When it is compared with the members written here
+   * Then no holder and no member is missing, since a row that is gone takes its own cases with it
+   */
+  it('holds these members of these holders', () => {
+    expect(
+      GUARDED_BUILTINS.map(([holder, members]) => [HOLDERS.get(holder), members.map(String)])
+    ).toEqual(EXPECTED_TABLE)
+  })
+})
