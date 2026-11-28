@@ -470,12 +470,22 @@ describe('the list of guarded built-ins', () => {
 
   /**
    * Given the table that the intactness check walks, and that the cases above are built from
-   * When it is compared with the members written here
+   * When the module is evaluated inside the case and its table compared with the one written here
    * Then no holder and no member is missing, since a row that is gone takes its own cases with it
    */
   it('holds these members of these holders', () => {
-    expect(
-      GUARDED_BUILTINS.map(([holder, members]) => [HOLDERS.get(holder), members.map(String)])
-    ).toEqual(EXPECTED_TABLE)
+    jest.isolateModules(() => {
+      // Stryker selects a case for a mutant of the table only if the case evaluates the module.
+      const loaded = jest.requireActual<typeof import('./utils/captured-builtins.util')>(
+        './utils/captured-builtins.util'
+      )
+
+      expect(
+        loaded.GUARDED_BUILTINS.map(([holder, members]) => [
+          HOLDERS.get(holder),
+          members.map(String)
+        ])
+      ).toEqual(EXPECTED_TABLE)
+    })
   })
 })
