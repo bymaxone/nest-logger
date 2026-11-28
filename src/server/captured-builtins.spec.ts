@@ -407,7 +407,7 @@ const EXPECTED_TABLE = [
     'Array.prototype',
     ['at', 'filter', 'flatMap', 'forEach', 'join', 'map', 'push', 'reduce', 'shift', 'some', 'sort']
   ],
-  ['Array.prototype', ['Symbol(Symbol.iterator)']],
+  ['Array.prototype', [Symbol.iterator]],
   ['String', ['fromCodePoint']],
   [
     'String.prototype',
@@ -415,11 +415,11 @@ const EXPECTED_TABLE = [
   ],
   [
     'String.prototype',
-    ['charCodeAt', 'startsWith', 'toLowerCase', 'Symbol(Symbol.iterator)', 'Symbol(Symbol.replace)']
+    ['charCodeAt', 'startsWith', 'toLowerCase', Symbol.iterator, Symbol.replace]
   ],
-  ['Map.prototype', ['clear', 'get', 'has', 'set', 'Symbol(Symbol.iterator)']],
-  ['Set.prototype', ['add', 'delete', 'has', 'values', 'Symbol(Symbol.iterator)']],
-  ['RegExp.prototype', ['exec', 'test', 'Symbol(Symbol.replace)']],
+  ['Map.prototype', ['clear', 'get', 'has', 'set', Symbol.iterator]],
+  ['Set.prototype', ['add', 'delete', 'has', 'values', Symbol.iterator]],
+  ['RegExp.prototype', ['exec', 'test', Symbol.replace]],
   [
     'Object',
     ['assign', 'create', 'defineProperty', 'entries', 'fromEntries', 'getOwnPropertyDescriptor']
@@ -468,24 +468,91 @@ describe('the list of guarded built-ins', () => {
     [nextHolder(/(?:)/[Symbol.matchAll]('')), 'match iterator']
   ])
 
+  /** The module evaluated again, inside the case that calls this. */
+  function evaluated(): typeof import('./utils/captured-builtins.util') {
+    let loaded: typeof import('./utils/captured-builtins.util') | undefined
+    jest.isolateModules(() => {
+      loaded = jest.requireActual<typeof import('./utils/captured-builtins.util')>(
+        './utils/captured-builtins.util'
+      )
+    })
+    return loaded as typeof import('./utils/captured-builtins.util')
+  }
+
+  // Stryker selects a case for a mutant of module-level code only if the case evaluates the module,
+  // so both cases below load it themselves.
+
   /**
    * Given the table that the intactness check walks, and that the cases above are built from
    * When the module is evaluated inside the case and its table compared with the one written here
    * Then no holder and no member is missing, since a row that is gone takes its own cases with it
    */
   it('holds these members of these holders', () => {
-    jest.isolateModules(() => {
-      // Stryker selects a case for a mutant of the table only if the case evaluates the module.
-      const loaded = jest.requireActual<typeof import('./utils/captured-builtins.util')>(
-        './utils/captured-builtins.util'
-      )
+    const table = evaluated().GUARDED_BUILTINS
 
-      expect(
-        loaded.GUARDED_BUILTINS.map(([holder, members]) => [
-          HOLDERS.get(holder),
-          members.map(String)
-        ])
-      ).toEqual(EXPECTED_TABLE)
+    expect(table.map(([holder, members]) => [HOLDERS.get(holder), members])).toEqual(EXPECTED_TABLE)
+  })
+
+  /**
+   * Given the module evaluated inside the case
+   * When a guarded member is replaced after it loaded, and then put back
+   * Then the check answers that the built-ins are intact only while the member is the one it loaded
+   */
+  it('compares each member with the value it had when the module loaded', () => {
+    const loaded = evaluated()
+    const original = describeMember(Number, 'isInteger') as PropertyDescriptor
+    const before = loaded.pinoBuiltinsIntact()
+    define(Number, 'isInteger', { ...original, value: () => false })
+    const during = loaded.pinoBuiltinsIntact()
+    define(Number, 'isInteger', original)
+
+    expect([before, during, loaded.pinoBuiltinsIntact()]).toEqual([true, false, true])
+  })
+
+  /** The module evaluated while each of these answers something else, all put back afterwards. */
+  function evaluatedWhileReplaced(
+    members: ReadonlyArray<readonly [object, string, unknown]>
+  ): ReturnType<typeof evaluated> {
+    const originals = members.map(
+      ([holder, key]) => describeMember(holder, key) as PropertyDescriptor
+    )
+    try {
+      for (const [at, [holder, key, value]] of members.entries()) {
+        define(holder, key, { ...originals[at], value })
+      }
+      return evaluated()
+    } finally {
+      for (const [at, [holder, key]] of members.entries()) {
+        define(holder, key, originals[at] as PropertyDescriptor)
+      }
+    }
+  }
+
+  /**
+   * Given `String`, `Array.of`, `Array.prototype.map` and `flatMap` replaced before the module loads
+   * When it is evaluated and then a guarded member is replaced
+   * Then the iterator holders are still the built-in ones and the replacement is still seen, since
+   * the module reads none of the four to find them
+   */
+  it('finds its iterator holders and members through none of these replaceable functions', () => {
+    // A `String` that keeps what the module reads from it, and answers a map when it is called.
+    const otherString = Object.assign(() => new Map(), {
+      fromCodePoint: String.fromCodePoint,
+      prototype: String.prototype
     })
+
+    const loaded = evaluatedWhileReplaced([
+      [globalThis, 'String', otherString],
+      [Array, 'of', () => new Set()],
+      [Array.prototype, 'map', () => []],
+      [Array.prototype, 'flatMap', () => []]
+    ])
+    const holders = loaded.GUARDED_BUILTINS.slice(-5).map(([holder]) => HOLDERS.get(holder))
+    const original = describeMember(Number, 'isInteger') as PropertyDescriptor
+    define(Number, 'isInteger', { ...original, value: () => false })
+    const intact = loaded.pinoBuiltinsIntact()
+    define(Number, 'isInteger', original)
+
+    expect([holders, intact]).toEqual([EXPECTED_TABLE.slice(-5).map(([name]) => name), false])
   })
 })
