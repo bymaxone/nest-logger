@@ -3,9 +3,10 @@
  * somewhere real.
  * @layer scripts
  *
- * `check-published-surface.mjs` calls {@link checkLinks}. A bad HTTP status fails the gate; a link
- * the machine could not reach at all is reported as a note, since an offline runner is not a
- * defect in the documentation.
+ * `check-published-surface.mjs` calls {@link checkLinks}. A client-error HTTP status, a non-https
+ * or private target and a broken anchor or relative path fail the gate. A link the machine could
+ * not reach, a 5xx, and a 429 that survives the GET retry are reported as notes: an offline runner
+ * or someone else's outage is not a defect in the documentation, and this gate guards publishing.
  */
 
 import { lookup } from 'node:dns/promises'
@@ -130,14 +131,14 @@ async function unroutableReason(url) {
  * outage. */
 class UnroutableRedirect extends Error {}
 
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
+
 /** `fetch` with the redirect chain followed by hand, because `redirect:
  * 'follow'` would check only the URL written in the README. A public host is
  * free to answer 302 with `Location: http://169.254.169.254/…`, and the runner
  * would follow it — the very thing `unroutableReason` exists to stop. Every hop
  * is validated before it is requested, and the chain is bounded: a redirect loop
  * must not spin inside a release gate. */
-const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
-
 async function fetchChecked(url, init, hops = 0) {
   if (hops > 5) throw new UnroutableRedirect('follows more than 5 redirects')
   const res = await fetch(url, { ...init, redirect: 'manual' })
@@ -161,6 +162,11 @@ async function fetchChecked(url, init, hops = 0) {
   const reason = await unroutableReason(next)
   if (reason) throw new UnroutableRedirect(`redirects to ${next}, which ${reason}`)
   return fetchChecked(next, init, hops + 1)
+}
+
+/** The `href` of every raw HTML anchor in a text, whichever quote it is written with. */
+function rawHrefs(text) {
+  return [...text.matchAll(/<a\s+href=(?:"([^"]+)"|'([^']+)')/g)].map((m) => m[1] ?? m[2])
 }
 
 /**
@@ -189,13 +195,15 @@ export async function checkLinks({ readme, root, fail }) {
   const clickable = README_PROSE.replace(/!\[[^\]]*\]\([^)]*\)/g, '')
   const links = new Set([
     ...[...clickable.matchAll(/\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/g)].map((m) => m[1]),
-    ...[...clickable.matchAll(/<a\s+href="(https?:\/\/[^"]+)"/g)].map((m) => m[1])
+    ...rawHrefs(clickable).filter((href) => /^https?:\/\//.test(href))
   ])
   // Both spellings: the section links are Markdown, but the header navigation is
-  // raw HTML. Collecting only the first left this README's nav bar unchecked.
+  // raw HTML, so both are collected or the nav bar goes unchecked.
   const internal = new Set([
     ...[...README_PROSE.matchAll(/\[[^\]]*\]\((#[^)\s]+)\)/g)].map((m) => m[1].toLowerCase()),
-    ...[...README_PROSE.matchAll(/<a\s+href="(#[^"]+)"/g)].map((m) => m[1].toLowerCase())
+    ...rawHrefs(README_PROSE)
+      .filter((href) => /^#[\s\S]/.test(href))
+      .map((href) => href.toLowerCase())
   ])
 
   // Relative links are the ones most likely to rot — a file gets renamed and
@@ -204,7 +212,7 @@ export async function checkLinks({ readme, root, fail }) {
   const relative = new Set(
     [
       ...[...clickable.matchAll(/\[[^\]]*\]\((?!https?:|#|mailto:)([^)\s]+)\)/g)].map((m) => m[1]),
-      ...[...clickable.matchAll(/<a\s+href="(?!https?:|#|mailto:)([^"]+)"/g)].map((m) => m[1])
+      ...rawHrefs(clickable).filter((href) => !/^(?:https?:|#|mailto:)/.test(href))
     ]
       .map((target) => target.split('#')[0])
       .filter(Boolean)

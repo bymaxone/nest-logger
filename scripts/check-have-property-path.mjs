@@ -20,9 +20,9 @@
  */
 
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 
 /** `toHaveProperty`, optional space, `(`, and the white space before the first argument. */
 const OPEN = /toHaveProperty\s*\(\s*/g
@@ -85,7 +85,22 @@ export function problemsOf(root) {
   )
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+/**
+ * Whether Node was started on this file. Both sides are resolved to real paths: a symlinked
+ * spelling that compared unequal would skip the run and still exit 0.
+ *
+ * @see https://nodejs.org/api/esm.html#importmetaurl
+ */
+function isEntryPoint() {
+  const entry = process.argv[1]
+  return (
+    entry !== undefined &&
+    existsSync(entry) &&
+    realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))
+  )
+}
+
+if (isEntryPoint()) {
   const at = process.argv.indexOf('--root')
   const root = resolve(at === -1 ? '.' : (process.argv[at + 1] ?? '.'))
   const problems = problemsOf(root)

@@ -6,31 +6,37 @@
 
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { growthOf, parseSuppressions } from './check-suppressions-baseline.mjs'
 
 const SCRIPT = fileURLToPath(new URL('./check-suppressions-baseline.mjs', import.meta.url))
 
+// A git hook exports GIT_DIR, GIT_INDEX_FILE and others. Left set, the fixtures' git commands would write to
+// that repository instead of the temporary one.
+for (const name of Object.keys(process.env)) if (name.startsWith('GIT_')) delete process.env[name]
+
 /** A baseline text with the given counts for one rule. */
 function baseline(counts) {
   return JSON.stringify(
     Object.fromEntries(
-      Object.entries(counts).map(([file, count]) => [file, { 'max-lines-per-function': { count } }]),
-    ),
+      Object.entries(counts).map(([file, count]) => [file, { 'max-lines-per-function': { count } }])
+    )
   )
 }
 
 describe('parseSuppressions', () => {
+  /** Growth is judged per file and rule, so each pair must be read with its own count. */
   it('reads one count per file and rule', () => {
     const counts = parseSuppressions(baseline({ 'a.ts': 2, 'b.ts': 1 }), 'x')
     assert.equal(counts.get(JSON.stringify(['a.ts', 'max-lines-per-function'])), 2)
     assert.equal(counts.size, 2)
   })
 
+  /** A malformed baseline must stop the gate; a bad count read as valid would hide growth. */
   it('refuses a file that is not an object keyed by file, and a count that is not whole', () => {
     assert.throws(() => parseSuppressions('[]', 'x'), /keyed by file/)
     assert.throws(() => parseSuppressions('{"a.ts":{"r":{"count":1.5}}}', 'x'), /no whole count/)
@@ -42,21 +48,24 @@ describe('parseSuppressions', () => {
 describe('growthOf', () => {
   const base = parseSuppressions(baseline({ 'a.ts': 2 }), 'base')
 
+  /** The baseline may shrink freely; failing that would penalize fixing violations. */
   it('passes an unchanged baseline, a lower count and a removed entry', () => {
     assert.deepEqual(growthOf(parseSuppressions(baseline({ 'a.ts': 2 }), 'x'), base), [])
     assert.deepEqual(growthOf(parseSuppressions(baseline({ 'a.ts': 1 }), 'x'), base), [])
     assert.deepEqual(growthOf(parseSuppressions(baseline({}), 'x'), base), [])
   })
 
+  /** A higher count means a new violation was suppressed, and the message must say where. */
   it('fails a count that rose and names the file, the rule and both counts', () => {
     const problems = growthOf(parseSuppressions(baseline({ 'a.ts': 3 }), 'x'), base)
     assert.equal(problems.length, 1)
     assert.match(
       problems[0],
-      /a\.ts: 3 `max-lines-per-function` suppression\(s\), the base revision has 2/,
+      /a\.ts: 3 `max-lines-per-function` suppression\(s\), the base revision has 2/
     )
   })
 
+  /** A new entry counts as growth from zero, or a new file could suppress anything. */
   it('fails an entry the base does not have', () => {
     const problems = growthOf(parseSuppressions(baseline({ 'a.ts': 2, 'new.ts': 1 }), 'x'), base)
     assert.equal(problems.length, 1)
@@ -75,6 +84,10 @@ describe('a file or rule name that holds a tab', () => {
   const baseText = pairs(['src/a\tb.ts', 'r'])
   const newText = pairs(['src/a', 'b.ts\tr'])
 
+  /**
+   * Keys built by joining names with a separator could collide,
+   * letting a new suppression pass as one the base already has.
+   */
   it('keeps two different pairs apart even when joining them with a tab would give one key', () => {
     const current = parseSuppressions(newText, 'x')
     const base = parseSuppressions(baseText, 'x')
@@ -83,6 +96,7 @@ describe('a file or rule name that holds a tab', () => {
     assert.match(problems[0], /src\/a: 1 `b\.ts\tr` suppression\(s\), the base revision has 0/)
   })
 
+  /** The same collision checked through the real command and git, where CI would meet it. */
   it('fails the command for a new suppression that shares a tab-joined key with a base one', () => {
     const root = mkdtempSync(join(tmpdir(), 'suppressions-'))
     const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'ignore' })
@@ -95,7 +109,7 @@ describe('a file or rule name that holds a tab', () => {
       git('commit', '-q', '-m', 'base')
       writeFileSync(join(root, 'eslint-suppressions.json'), newText)
       const result = spawnSync('node', [SCRIPT, '--root', root, '--base', 'HEAD'], {
-        encoding: 'utf8',
+        encoding: 'utf8'
       })
       assert.equal(result.status, 1)
     } finally {
@@ -122,6 +136,7 @@ describe('the command', () => {
   const run = (root, ...args) =>
     spawnSync('node', [SCRIPT, '--root', root, ...args], { encoding: 'utf8' })
 
+  /** CI acts on the exit status, so growth must fail the process and an equal baseline must not. */
   it('exits 0 for a baseline that does not grow, and 1 for one that does', () => {
     const same = repository(baseline({ 'a.ts': 2 }), baseline({ 'a.ts': 2 }))
     const grown = repository(baseline({ 'a.ts': 2 }), baseline({ 'a.ts': 3 }))
@@ -136,6 +151,7 @@ describe('the command', () => {
     }
   })
 
+  /** A change that introduces the baseline has nothing to compare with and must not be blocked. */
   it('imposes nothing when the base revision has no baseline, and when no base is given', () => {
     const root = repository(null, baseline({ 'a.ts': 9 }))
     try {
@@ -146,6 +162,38 @@ describe('the command', () => {
     }
   })
 
+  // A skipped run exits 0, so a spelling that does not run the script passes the gate.
+  it('runs when its path goes through a symlink', () => {
+    const root = repository(baseline({ 'a.ts': 2 }), baseline({ 'a.ts': 3 }))
+    try {
+      symlinkSync(dirname(SCRIPT), join(root, 'linked'), 'dir')
+      const linked = join(root, 'linked', 'check-suppressions-baseline.mjs')
+      const result = spawnSync(process.execPath, [linked, '--root', root, '--base', 'HEAD'], {
+        encoding: 'utf8'
+      })
+      assert.equal(result.status, 1)
+      assert.match(result.stderr, /the base revision has 2/)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  /** Importing the module for its functions must not start the gate, print or fail the process. */
+  it('does not run when it is only imported', () => {
+    const importer = `await import(${JSON.stringify(new URL('./check-suppressions-baseline.mjs', import.meta.url).href)})`
+    const result = spawnSync(
+      process.execPath,
+      ['--input-type=module', '-e', importer, 'no-such-file'],
+      { cwd: tmpdir(), encoding: 'utf8' }
+    )
+    assert.equal(result.status, 0)
+    assert.equal(result.stdout + result.stderr, '')
+  })
+
+  /**
+   * A flag with no value, for instance from an empty CI variable, must be a usage error
+   * and not a run that quietly drops the comparison.
+   */
   it('refuses an option that has no value instead of skipping the base comparison', () => {
     const root = repository(baseline({ 'a.ts': 1 }), baseline({ 'a.ts': 3 }))
     try {
@@ -157,6 +205,7 @@ describe('the command', () => {
     }
   })
 
+  /** A mistyped ref must not be taken for a base without a baseline, which imposes nothing. */
   it('exits non-zero for a base that is not a revision', () => {
     const root = repository(baseline({ 'a.ts': 1 }), baseline({ 'a.ts': 1 }))
     try {
