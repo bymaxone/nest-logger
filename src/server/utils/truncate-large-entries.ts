@@ -10,6 +10,7 @@
  * wire format Pino writes — a multi-byte string can blow the budget with fewer
  * characters than the limit suggests.
  */
+import { stringify, weakMapGet, weakMapSet } from './captured-builtins.util'
 import { RESERVED_LOG_KEYS } from '../../shared/constants/reserved-log-keys.constants'
 
 /** Characters of the original JSON retained as a preview in the envelope. */
@@ -48,13 +49,17 @@ function measurableJson(value: unknown): string | undefined {
   // visited gives the path that leads to it, so a value that is on that path is a cycle, and one
   // that is not (a shared sub-object) is written again, as Pino writes it.
   const parents = new WeakMap<object, unknown>()
-  return JSON.stringify(value, function (this: unknown, _key: string, inner: unknown): unknown {
+  return stringify(value, function (this: unknown, _key: string, inner: unknown): unknown {
     if (typeof inner === 'bigint') return inner.toString()
     if (typeof inner !== 'object' || inner === null) return inner
-    for (let holder: unknown = this; holder !== undefined; holder = parents.get(holder as object)) {
+    for (
+      let holder: unknown = this;
+      holder !== undefined;
+      holder = weakMapGet(parents, holder as object)
+    ) {
       if (holder === inner) return '[Circular]'
     }
-    parents.set(inner, this)
+    weakMapSet(parents, inner, this)
     return inner
   })
 }

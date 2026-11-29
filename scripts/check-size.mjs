@@ -33,6 +33,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
+//   - 2026-11-29 — server: 52,528 B real -> 52,558 B budget (51.33 KiB), measured + 30 by the same
+//     rule. What the bytes bought: the redaction and the level of each destination call the WeakMap,
+//     WeakSet, propertyIsEnumerable and JSON.stringify captured at load, and the guard compares JSON,
+//     WeakMap and WeakSet too.
 //   - 2026-11-29 — server: 52,381 B real -> 52,411 B budget (51.18 KiB), measured + 30 by the same
 //     rule. What the bytes bought: the built-in guard also compares the twelve globals that hold
 //     the members it checks, so a global replaced as a whole is refused like a replaced member.
@@ -448,7 +452,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //     headroom defeats bloat detection; 1.0 KiB still absorbs years of
 //     constant/type growth while catching a real regression).
 const BUDGETS = [
-  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 52_411 },
+  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 52_558 },
   { name: 'shared (types + constants)', path: 'dist/shared/index.mjs', brotli: 1.0 * 1024 },
   {
     name: 'observability (metrics + health)',

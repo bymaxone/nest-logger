@@ -35,11 +35,22 @@ const STATIC_HOLDERS: Readonly<Record<string, object>> = {
   Array,
   ArrayBuffer,
   Buffer,
+  JSON,
   Math,
   Number,
   Object,
   Reflect,
   String
+}
+
+/**
+ * Collections a file declares by type or creates with `new`, whose methods are called on a variable:
+ * the holder of `variable.member(...)` is the prototype, since the names of their methods (`get`,
+ * `set`, `has`, `add`) are also members of other rows and a lookup by name would pass them.
+ */
+const COLLECTION_HOLDERS: Readonly<Record<string, object>> = {
+  WeakMap: WeakMap.prototype,
+  WeakSet: WeakSet.prototype
 }
 
 /**
@@ -58,11 +69,7 @@ const NOT_BUILT_INS: Readonly<Record<string, string>> = {
   recordTruncation: 'a method of the destination health the factory owns',
   multistream:
     'Pino fans the record out; it runs after the redaction, and is checked as a whole by shift and forEach',
-  stringify: 'the timestamp of the record, not a name to hide',
-  timestamp: 'the timestamp function of the host, which is a callback and not a built-in',
-  call: 'Function.prototype.call, bound when the module loaded where it is read for a secret',
-  bind: 'Function.prototype.bind, run when the module loaded',
-  hasOwnProperty: 'not called; listed so that an addition is seen'
+  timestamp: 'the timestamp function of the host, which is a callback and not a built-in'
 }
 
 /** Members of the table no call of those files reaches, each with why it is guarded. */
@@ -81,13 +88,62 @@ const GUARDED_FOR_OTHER_READERS: Readonly<Record<string, string>> = {
   toLowerCase: 'called through the function captured when the module loaded',
   exec: 'called through the function captured when the module loaded',
   next: 'read by every spread and for...of, through the iterator of the value',
-  get: 'Reflect.get, read by the walk of a record and the clone of an error'
+  get: 'Reflect.get, read by the walk of a record and the clone of an error',
+  stringify:
+    'Pino reads it for each record; the size bound and the timestamp call the one captured at load'
 }
 
 interface Call {
   readonly receiver: string
   readonly member: string
   readonly file: string
+  readonly line: number
+  /** The built-in the receiver is known to be, when the file says so: a collection or a prototype. */
+  readonly holder?: object | undefined
+}
+
+/** The prototype a collection type annotation or a `new` expression names, if one of the collections. */
+function collectionOf(node: ts.Node | undefined): object | undefined {
+  if (node === undefined) return undefined
+  if (ts.isTypeReferenceNode(node) || ts.isNewExpression(node)) {
+    const name = ts.isTypeReferenceNode(node) ? node.typeName : node.expression
+    return ts.isIdentifier(name) ? COLLECTION_HOLDERS[name.text] : undefined
+  }
+  return undefined
+}
+
+/** The variables and parameters of a file declared as one of the collections, by name. */
+function collectionsOf(source: ts.SourceFile): Map<string, object> {
+  const found = new Map<string, object>()
+  const visit = (node: ts.Node): void => {
+    if ((ts.isVariableDeclaration(node) || ts.isParameter(node)) && ts.isIdentifier(node.name)) {
+      const holder = collectionOf(node.type) ?? collectionOf(node.initializer)
+      if (holder !== undefined) found.set(node.name.text, holder)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return found
+}
+
+/**
+ * The built-in a receiver is: a declared collection, or `Global.prototype` of a static holder or a
+ * collection. A member called through `.call` on `Global.prototype.member` is the member itself.
+ */
+function holderOf(receiver: ts.Expression, collections: Map<string, object>): object | undefined {
+  if (ts.isIdentifier(receiver)) return collections.get(receiver.text)
+  if (
+    ts.isPropertyAccessExpression(receiver) &&
+    receiver.name.text === 'prototype' &&
+    ts.isIdentifier(receiver.expression)
+  ) {
+    const global = receiver.expression.text
+    const holder = STATIC_HOLDERS[global] ?? COLLECTION_HOLDERS[global]
+    return holder === undefined
+      ? undefined
+      : ((holder as { prototype?: object }).prototype ?? holder)
+  }
+  return undefined
 }
 
 function callsOf(file: string): Call[] {
@@ -97,14 +153,25 @@ function callsOf(file: string): Call[] {
     ts.ScriptTarget.Latest,
     true
   )
+  const collections = collectionsOf(source)
   const found: Call[] = []
+  const add = (access: ts.PropertyAccessExpression): void => {
+    const { line } = source.getLineAndCharacterOfPosition(access.getStart(source))
+    found.push({
+      receiver: access.expression.getText(source),
+      member: access.name.text,
+      file,
+      line: line + 1,
+      holder: holderOf(access.expression, collections)
+    })
+  }
   const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
-      found.push({
-        receiver: node.expression.expression.getText(source),
-        member: node.expression.name.text,
-        file
-      })
+      add(node.expression)
+      const target = node.expression.expression
+      const isCalledThrough =
+        node.expression.name.text === 'call' || node.expression.name.text === 'apply'
+      if (isCalledThrough && ts.isPropertyAccessExpression(target)) add(target)
     }
     ts.forEachChild(node, visit)
   }
@@ -154,15 +221,16 @@ describe('the table of guarded built-ins', () => {
   /**
    * Given every call of the form `receiver.member(...)` in the files that decide what is hidden
    * When the member is looked up in the table, as a member of the global named by the receiver for a
-   * static call, and by its name for a method on a value
+   * static call, of the prototype for a declared `WeakMap` or `WeakSet` or a `Global.prototype.member`
+   * called through `.call`, and by its name for a method on any other value
    * Then it is guarded, or is named as not being a built-in
    */
   it('has every built-in member the files call', () => {
     const missing = CALLS.filter((call) => {
-      const holder = STATIC_HOLDERS[call.receiver]
+      const holder = call.holder ?? STATIC_HOLDERS[call.receiver]
       if (holder !== undefined) return !isGuarded(holder, call.member)
       return !isGuarded(undefined, call.member) && !(call.member in NOT_BUILT_INS)
-    }).map((call) => `${call.file}: ${call.receiver}.${call.member}`)
+    }).map((call) => `${call.file}:${call.line}: ${call.receiver}.${call.member}`)
 
     expect(missing).toEqual([])
   })

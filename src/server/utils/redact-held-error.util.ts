@@ -9,7 +9,14 @@
  * Layer: server/utils — pure helpers, no I/O.
  */
 import { bareDescriptor } from './bare-descriptor.util'
-import { capturedSet, setAdd, setHas } from './captured-builtins.util'
+import {
+  capturedSet,
+  isEnumerable,
+  setAdd,
+  setHas,
+  weakSetAdd,
+  weakSetHas
+} from './captured-builtins.util'
 import { isError } from './is-error.util'
 import type { RedactRules } from './redact-by-name.util'
 import type { PathHold } from './redact-path-state.util'
@@ -66,7 +73,7 @@ export function unreadBelow(rules: RedactRules): RedactRules {
  */
 export function noteUnread(walked: unknown, rules: RedactRules, value: object): unknown {
   if (rules.unread && isError(value) && typeof walked === 'object' && walked !== null) {
-    unreadOutputs.add(walked)
+    weakSetAdd(unreadOutputs, walked)
   }
   return walked
 }
@@ -79,8 +86,7 @@ interface Comparison {
   readonly serialized: boolean
 }
 
-const isWritten = (form: object, key: string): boolean =>
-  Object.prototype.propertyIsEnumerable.call(form, key)
+const isWritten = (form: object, key: string): boolean => isEnumerable(form, key)
 
 function writeOwn(copy: object, key: string, value: unknown): void {
   Object.defineProperty(
@@ -127,7 +133,8 @@ function commonForm(safe: unknown, written: unknown, how: Comparison): unknown {
       : censor
     writeOwn(copy, key, value)
   }
-  const unnamed = how.serialized && unreadOutputs.has(written) && !isWritten(written, 'name')
+  const unnamed =
+    how.serialized && weakSetHas(unreadOutputs, written) && !isWritten(written, 'name')
   if (unnamed && isWritten(written, 'message') && isWritten(safe, 'name')) {
     writeOwn(copy, 'name', Reflect.get(safe, 'name'))
   }

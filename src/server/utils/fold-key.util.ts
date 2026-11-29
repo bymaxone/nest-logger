@@ -18,7 +18,9 @@ import {
   replaceAllText,
   replacer,
   setAdd,
-  setHas
+  setHas,
+  weakMapGet,
+  weakMapSet
 } from './captured-builtins.util'
 import { GLYPH_LETTER_RUNS } from './glyph-letters.generated'
 
@@ -228,7 +230,7 @@ const grouped = new WeakMap<ReadonlySet<string>, Grouped>()
 
 /** The names of `names` grouped by length. */
 function groupsOf(names: ReadonlySet<string>): Grouped {
-  let groups = grouped.get(names)
+  let groups = weakMapGet(grouped, names)
   if (groups === undefined) {
     const built = new Map<number, string[]>()
     let longest = 0
@@ -240,7 +242,7 @@ function groupsOf(names: ReadonlySet<string>): Grouped {
       longest = Math.max(longest, size)
     }
     groups = { byLength: built, longest }
-    grouped.set(names, groups)
+    weakMapSet(grouped, names, groups)
   }
   return groups
 }
@@ -327,8 +329,8 @@ function matchesName(letters: readonly string[], name: readonly string[]): boole
  * @returns `true` when the key is one of the names.
  */
 export function matchesKey(names: ReadonlySet<string>, key: string): boolean {
-  const seen = answers.get(names) ?? new Map<string, boolean>()
-  answers.set(names, seen)
+  const seen = weakMapGet(answers, names) ?? new Map<string, boolean>()
+  weakMapSet(answers, names, seen)
   const known = seen.get(key)
   if (known !== undefined) return known
   const folded = formOf(key)

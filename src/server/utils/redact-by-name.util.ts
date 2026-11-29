@@ -58,7 +58,7 @@
  * @see {@link createNameRedactor}
  */
 import { cutIfText } from './bounded-text.util'
-import { capturedSet, setAdd, setHas } from './captured-builtins.util'
+import { capturedSet, setAdd, setHas, weakSetAdd, weakSetHas } from './captured-builtins.util'
 import { censorRawHeaders } from './censor-raw-headers.util'
 import {
   censorAnyName,
@@ -205,7 +205,7 @@ const errorOutputs = new WeakSet<object>()
  * @returns The same value.
  */
 export function markErrorOutput<T>(output: T): T {
-  if (typeof output === 'object' && output !== null) errorOutputs.add(output)
+  if (typeof output === 'object' && output !== null) weakSetAdd(errorOutputs, output)
   return output
 }
 
@@ -781,7 +781,7 @@ export function createNameRedactor(
       const call: RedactRules = {
         ...rules,
         inMessage,
-        headerKept: typeof value === 'object' && value !== null && errorOutputs.has(value),
+        headerKept: typeof value === 'object' && value !== null && weakSetHas(errorOutputs, value),
         visits,
         insideErrors: rulesInside(rules, insideNames, visits)
       }

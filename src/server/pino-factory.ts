@@ -29,7 +29,8 @@ import {
   capturedSet,
   lowerCase,
   pinoBuiltinsIntact,
-  replaceAllText
+  replaceAllText,
+  stringify
 } from './utils/captured-builtins.util'
 import { compileRedactPaths } from './utils/compile-redact-paths.util'
 import { cutStrings } from './utils/cut-strings.util'
@@ -739,7 +740,7 @@ export function buildPinoInstance(
     // inserts it into the line verbatim. The value comes from consumer code, so it
     // is encoded as a JSON string here: a quote, a backslash or a newline in it must
     // neither break the line nor add fields to it.
-    timestamp: () => `,"time":${JSON.stringify(String(options.timestamp()))}`,
+    timestamp: () => `,"time":${stringify(String(options.timestamp()))}`,
     formatters: buildFormatters(redactBindings, formatRecord),
     serializers: buildSerializers(options, redactSerialized, ownFields, onTruncate),
     mixin: buildTraceMixin(logContext, options),

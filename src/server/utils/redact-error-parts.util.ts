@@ -8,7 +8,14 @@
  */
 import { bareDescriptor } from './bare-descriptor.util'
 import { cutText } from './bounded-text.util'
-import { capturedSet } from './captured-builtins.util'
+import {
+  capturedSet,
+  weakMapDelete,
+  weakMapGet,
+  weakMapSet,
+  weakSetAdd,
+  weakSetHas
+} from './captured-builtins.util'
 import {
   createDepthMarker,
   createWidthMarker,
@@ -80,7 +87,7 @@ function capErrors(errors: unknown, host: ErrorPartsHost): unknown {
   const kept: unknown[] = []
   for (let index = 0; index < MAX_AGGREGATE_ERRORS; index++) kept.push(Reflect.get(errors, index))
   const marker = createWidthMarker(errors.length - MAX_AGGREGATE_ERRORS)
-  widthMarkers.add(marker)
+  weakSetAdd(widthMarkers, marker)
   kept.push(marker)
   return kept
 }
@@ -111,21 +118,21 @@ function walkChainPart(
     if (Array.isArray(value) && host.nameKey === 'name') {
       return Array.from({ length: value.length }, (_member, index) => {
         const member: unknown = Reflect.get(value, index)
-        return typeof member === 'object' && member !== null && widthMarkers.has(member)
+        return typeof member === 'object' && member !== null && weakSetHas(widthMarkers, member)
           ? member
           : createDepthMarker()
       })
     }
     return createDepthMarker()
   }
-  const before = new Map(targets.map((target) => [target, linkDepths.get(target)]))
-  for (const target of targets) linkDepths.set(target, level + 1)
+  const before = new Map(targets.map((target) => [target, weakMapGet(linkDepths, target)]))
+  for (const target of targets) weakMapSet(linkDepths, target, level + 1)
   try {
     return host.walk(value, depth + 1)
   } finally {
     before.forEach((earlier, target) => {
-      if (earlier === undefined) linkDepths.delete(target)
-      else linkDepths.set(target, earlier)
+      if (earlier === undefined) weakMapDelete(linkDepths, target)
+      else weakMapSet(linkDepths, target, earlier)
     })
   }
 }
@@ -157,7 +164,7 @@ export function addErrorParts(
   stack: unknown
 ): void {
   const taken = capturedSet(ownKeys)
-  const level = linkDepths.get(error) ?? 0
+  const level = weakMapGet(linkDepths, error) ?? 0
   let incomplete = false
   const add = (
     key: string,

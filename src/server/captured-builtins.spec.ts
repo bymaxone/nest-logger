@@ -440,6 +440,7 @@ const EXPECTED_TABLE = [
   ],
   ['Math', ['max', 'min']],
   ['Number', ['isInteger']],
+  ['JSON', ['stringify']],
   ['array iterator', ['next']],
   ['string iterator', ['next']],
   ['map iterator', ['next']],
@@ -466,6 +467,7 @@ describe('the list of guarded built-ins', () => {
     [Reflect, 'Reflect'],
     [Math, 'Math'],
     [Number, 'Number'],
+    [JSON, 'JSON'],
     [nextHolder([][Symbol.iterator]()), 'array iterator'],
     [nextHolder(''[Symbol.iterator]()), 'string iterator'],
     [nextHolder(new Map()[Symbol.iterator]()), 'map iterator'],
@@ -564,6 +566,7 @@ describe('a guarded global replaced as a whole', () => {
     'ArrayBuffer',
     'Buffer',
     'Function',
+    'JSON',
     'Map',
     'Math',
     'Number',
@@ -571,7 +574,9 @@ describe('a guarded global replaced as a whole', () => {
     'Reflect',
     'RegExp',
     'Set',
-    'String'
+    'String',
+    'WeakMap',
+    'WeakSet'
   ] as const
 
   /** A global that answers as the original does, through it: a subclass, or an object that inherits. */
