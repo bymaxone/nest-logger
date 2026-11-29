@@ -117,17 +117,22 @@ describe('safe stdio', () => {
    * EventEmitter with no listener re-throws — which is exactly how EPIPE reaches
    * Node's uncaught-exception path and kills the process.
    *
-   * On its own this case would be weak evidence: any ambient listener on the
-   * shared `process.stdout` makes the emit harmless regardless of what this
-   * module did, which is how an earlier version of it passed while the
-   * installation was mutated away. It is meaningful HERE because the case above
-   * proves the listener is ours; this one proves ours does the right thing with
-   * the event.
+   * Any ambient listener on the shared `process.stdout` would make the emit
+   * harmless whatever this module did, which is how an earlier version of this
+   * case passed while the installation was mutated away. So the case first
+   * proves, in a fresh registry, that this module added the listener the emit
+   * reaches, and only then emits.
    */
-  it('swallows the error the handler receives', () => {
+  it('swallows the error the handler receives', async () => {
     jest.spyOn(process.stdout, 'write').mockReturnValue(true)
-    writeStdoutSafely('entry\n')
+    const before = process.stdout.listenerCount('error')
 
+    await jest.isolateModulesAsync(async () => {
+      const fresh = await import('./safe-stdio.util')
+      fresh.writeStdoutSafely('entry\n')
+    })
+
+    expect(process.stdout.listenerCount('error')).toBe(before + 1)
     expect(() => process.stdout.emit('error', new Error('EPIPE'))).not.toThrow()
   })
 
