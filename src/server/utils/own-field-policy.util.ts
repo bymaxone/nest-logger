@@ -170,7 +170,8 @@ const ERROR_DEPTH = 200
  * would not end raises a `RangeError`, as `String` does.
  */
 function holdsBinary(root: unknown): boolean {
-  if (!isTextContainer(root)) return ArrayBuffer.isView(root)
+  const binary = ArrayBuffer.isView(root)
+  if (binary || !isTextContainer(root)) return binary
   // Only what `isTextContainer` accepts is queued, so what is taken from the list is not tested again.
   const pending: [value: unknown, depth: number][] = [[root, 0]]
   const queue = (value: unknown, depth: number): void => {
