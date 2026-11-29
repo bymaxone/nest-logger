@@ -337,13 +337,18 @@ describe('createNameRedactor', () => {
 })
 
 describe('createNameRedactor on a value of a message', () => {
-  const safe = createNameRedactor(
-    ['password'],
-    CENSOR,
-    undefined,
-    undefined,
-    createOwnFieldPolicy('safe', [])
-  )
+  // Built in a hook, not in the describe body: a throw here then fails the cases of this block
+  // instead of the loading of the whole file.
+  let safe: ReturnType<typeof createNameRedactor>
+  beforeAll(() => {
+    safe = createNameRedactor(
+      ['password'],
+      CENSOR,
+      undefined,
+      undefined,
+      createOwnFieldPolicy('safe', [])
+    )
+  })
   const failure = (): Error => Object.assign(new Error('SECRET'), { code: 'E1' })
 
   /* The message of an entry is given no text of an `Error` that Pino would not write for it. */
@@ -357,14 +362,19 @@ describe('createNameRedactor on a value of a message', () => {
   })
 
   /* The stand-in for an unreadable `Error` carries its text, so a message gets nothing of it. */
-  it.each([redact, safe])('should write an Error that cannot be read as {}', (walk) => {
-    const hostile = Object.defineProperty(failure(), 'boom', {
-      enumerable: true,
-      get: (): never => {
-        throw new Error('hostile')
-      }
-    })
+  // Each walk is read when the case runs: `safe` is built in the hook above, after the table is.
+  it.each([() => redact, () => safe])(
+    'should write an Error that cannot be read as {}',
+    (walkOf) => {
+      const walk = walkOf()
+      const hostile = Object.defineProperty(failure(), 'boom', {
+        enumerable: true,
+        get: (): never => {
+          throw new Error('hostile')
+        }
+      })
 
-    expect(walk(hostile, false, true)).toStrictEqual({})
-  })
+      expect(walk(hostile, false, true)).toStrictEqual({})
+    }
+  )
 })

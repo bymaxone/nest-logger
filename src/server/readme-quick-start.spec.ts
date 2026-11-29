@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { Injectable, Module } from '@nestjs/common'
+import { Injectable, Module, type Type } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 
 import { BymaxLoggerModule, InjectLogger, PinoLoggerService } from './index'
@@ -39,18 +39,25 @@ class PaymentsService {
   }
 }
 
-/** README "2. Register the module", options copied as written. */
-@Module({
-  imports: [
-    BymaxLoggerModule.forRoot({
-      service: { name: 'my-app', version: '1.0.0' },
-      level: 'info',
-      http: { isEnabled: true }
-    })
-  ],
-  providers: [PaymentsService]
-})
-class AppModule {}
+/**
+ * README "2. Register the module", options copied as written. Declared when called rather than when
+ * the file loads: `forRoot` runs as the decorator is evaluated, and a throw there would otherwise
+ * fail the loading of the file instead of the case below.
+ */
+function declareAppModule(): Type<unknown> {
+  @Module({
+    imports: [
+      BymaxLoggerModule.forRoot({
+        service: { name: 'my-app', version: '1.0.0' },
+        level: 'info',
+        http: { isEnabled: true }
+      })
+    ],
+    providers: [PaymentsService]
+  })
+  class AppModule {}
+  return AppModule
+}
 
 /** Dotted paths of every leaf of a parsed JSON value; `event.name` stays one key, as written. */
 function keyPaths(value: Record<string, unknown>, prefix = ''): string[] {
@@ -70,6 +77,11 @@ function readmeSampleLine(): Record<string, unknown> {
 }
 
 describe('README Quick Start (sections 2 and 4)', () => {
+  let AppModule: Type<unknown>
+  beforeAll(() => {
+    AppModule = declareAppModule()
+  })
+
   /*
    * Scenario: guards README "Quick Start > 2. Register the module" and "4. Inject the
    * logger in a service". It executes that flow as written (same forRoot options, same

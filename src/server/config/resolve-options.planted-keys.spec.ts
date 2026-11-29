@@ -206,7 +206,12 @@ function planted<T>(key: string, value: unknown, read: () => T, enumerable = tru
 }
 
 describe('a key planted on Object.prototype', () => {
-  const baseline = linesFor({ service: SERVICE, redactPaths: ['custom'] })
+  // Built in a hook, not in the describe body: a throw here then fails the cases of this block
+  // instead of the loading of the whole file.
+  let baseline: string[]
+  beforeAll(() => {
+    baseline = linesFor({ service: SERVICE, redactPaths: ['custom'] })
+  })
 
   /**
    * Given the record of ten secrets written without a planted key, and the same with one planted

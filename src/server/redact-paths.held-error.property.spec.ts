@@ -98,18 +98,23 @@ function expected(chain: readonly Link[]): number[] {
 
 describe("a held Error under the err key, under redactStrategy 'paths'", () => {
   const lines: string[] = []
-  const options = applyDefaults({
-    service: { name: 'app', version: '1.0.0' },
-    redactStrategy: 'paths',
-    redactPaths: ['err.pan']
+  // Built in a hook, not in the describe body: a throw here then fails the cases of this block
+  // instead of the loading of the whole file.
+  let service: PinoLoggerService
+  beforeAll(() => {
+    const options = applyDefaults({
+      service: { name: 'app', version: '1.0.0' },
+      redactStrategy: 'paths',
+      redactPaths: ['err.pan']
+    })
+    const pino = buildPinoInstance(
+      options,
+      new LogContextService(),
+      [{ name: 'capture', write: (line: string): void => void lines.push(line) }],
+      new DestinationHealth()
+    )
+    service = new PinoLoggerService(pino, resolveNameRedactor(options))
   })
-  const pino = buildPinoInstance(
-    options,
-    new LogContextService(),
-    [{ name: 'capture', write: (line: string): void => void lines.push(line) }],
-    new DestinationHealth()
-  )
-  const service = new PinoLoggerService(pino, resolveNameRedactor(options))
   const pick = random(SEED)
   const chains = Array.from({ length: CASES }, () => drawChain(pick))
 

@@ -33,7 +33,12 @@ function makeDestination(
 }
 
 describe('DestinationRegistry', () => {
-  const options = applyDefaults({ service: { name: 'app', version: '1.0.0' } })
+  // Built in a hook, not in the describe body: a throw here then fails the cases of this block
+  // instead of the loading of the whole file.
+  let options: ReturnType<typeof applyDefaults>
+  beforeAll(() => {
+    options = applyDefaults({ service: { name: 'app', version: '1.0.0' } })
+  })
   let logger: PinoLoggerService
   let errorSpy: jest.SpyInstance
   let infoSpy: jest.SpyInstance
