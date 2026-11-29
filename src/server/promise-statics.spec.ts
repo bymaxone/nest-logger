@@ -7,7 +7,7 @@
  * Layer: server, tests. The static is replaced only for the synchronous call that would read it and
  * restored at once, so no case holds the replacement across an await. Whether a case leaves a
  * rejection to the process is counted in a process of its own by
- * `unhandled-rejection.process.spec.ts`: a listener here never fires.
+ * `test/e2e/unhandled-rejection.process.e2e-spec.ts`: a listener here never fires.
  */
 import { LoggerHealthIndicator } from '../observability/logger-health.indicator'
 

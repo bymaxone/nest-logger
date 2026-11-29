@@ -1,7 +1,8 @@
 /**
  * The cases in which the library must leave no rejection to the process, written once for two
- * readers: a child Node process, which counts the unhandled rejections it hears, and the Jest
- * process, whose run of the same cases is the coverage that selects their spec in a mutation run.
+ * readers: the child Node process of `test/e2e/unhandled-rejection.process.e2e-spec.ts`, which counts
+ * the unhandled rejections it hears, and `unhandled-rejection.scenarios.spec.ts`, which runs them in
+ * the Jest process of the unit suite.
  * Each case is the one a unit spec drives, without Jest, and puts back whatever it planted.
  *
  * Layer: server, test support. Excluded from coverage and mutation with the rest of `__tests__`.

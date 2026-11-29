@@ -7,7 +7,7 @@
  * Layer: server, middlewares, tests. The middleware is driven directly with request and response
  * doubles, the way its other unit specs do, and the tenant is read from the log context its
  * `next` runs in. Whether a resolver's answer leaves a rejection to the process is counted in a
- * process of its own by `unhandled-rejection.process.spec.ts`: a listener here never fires.
+ * process of its own by `test/e2e/unhandled-rejection.process.e2e-spec.ts`: a listener here never fires.
  */
 import { RequestIdMiddleware } from './request-id.middleware'
 import type { LoggableRequest, LoggableResponse } from '../interfaces/http-context.interface'

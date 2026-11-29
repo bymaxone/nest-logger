@@ -3,31 +3,20 @@
  * Jest a spec's `process` is the sandbox object, so `process.on('unhandledRejection')` there never
  * fires: a check written with it passes whatever the library does, and a rejection it misses fails
  * a case only through Jest's own report. A child process hears every one, and this spec asserts
- * the count for each case.
+ * the count for each case. It starts real processes, so it runs here and not in the unit suite,
+ * where `unhandled-rejection.scenarios.spec.ts` runs the same cases in the Jest process.
  *
- * Layer: server, tests. The cases are bundled with tsup and run by the child; the same cases then
- * run here, which is what tells a mutation run that this spec covers the code they exercise.
+ * Layer: e2e tests. The cases are bundled with tsup and run by the child.
  */
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { SCENARIOS, settle } from './__tests__/unhandled-rejection.scenarios'
+import { SCENARIOS } from '../../src/server/__tests__/unhandled-rejection.scenarios'
 
 const ROOT = join(__dirname, '..', '..')
-const ENTRY = join(__dirname, '__tests__', 'unhandled-rejection.scenarios.ts')
-
-/**
- * The mutant Stryker has switched on in this Jest process, as the environment variable the
- * instrumented code of a child process reads it from. The bundle is built from the instrumented
- * source in a mutation run, so the child runs the same mutant as this process does.
- */
-function strykerMutant(): Record<string, string> {
-  const active = (globalThis as { __stryker__?: { activeMutant?: string } }).__stryker__
-    ?.activeMutant
-  return active === undefined ? {} : { __STRYKER_ACTIVE_MUTANT__: active }
-}
+const ENTRY = join(ROOT, 'src', 'server', '__tests__', 'unhandled-rejection.scenarios.ts')
 
 /** What the child does: runs each case, lets the event loop run, and counts what it heard. */
 const SCRIPT = `
@@ -54,7 +43,7 @@ async function main() {
 main()
 `
 
-describe('the rejections the library leaves to the process', () => {
+describe('Logger E2E — the rejections the library leaves to the process', () => {
   let directory: string
 
   beforeAll(() => {
@@ -70,7 +59,7 @@ describe('the rejections the library leaves to the process', () => {
    * When each runs in a process of its own and the event loop is let run
    * Then the process hears no unhandled rejection from any of them
    */
-  it('is none, counted by a process of its own for each case', async () => {
+  it('is none, counted by a process of its own for each case', () => {
     const built = spawnSync(
       join(ROOT, 'node_modules', '.bin', 'tsup'),
       [ENTRY, '--no-config', '--format', 'cjs', '--out-dir', directory, '--silent'],
@@ -86,7 +75,7 @@ describe('the rejections the library leaves to the process', () => {
       {
         cwd: ROOT,
         encoding: 'utf8',
-        env: { ...process.env, ...strykerMutant(), NODE_PATH: join(ROOT, 'node_modules') }
+        env: { ...process.env, NODE_PATH: join(ROOT, 'node_modules') }
       }
     )
 
@@ -94,14 +83,5 @@ describe('the rejections the library leaves to the process', () => {
     expect(JSON.parse(run.stdout)).toEqual(
       Object.fromEntries(Object.keys(SCENARIOS).map((name) => [name, 0]))
     )
-
-    // The same cases here, after the count: the coverage a mutation run selects this spec by.
-    const stderr = jest.spyOn(process.stderr, 'write').mockReturnValue(true)
-    try {
-      for (const scenario of Object.values(SCENARIOS)) await scenario()
-      await settle()
-    } finally {
-      stderr.mockRestore()
-    }
   })
 })

@@ -5,7 +5,7 @@
  *
  * Layer: server, tests. Every planted accessor is put back in the same synchronous window that reads it,
  * so no case holds a replacement across an await of the test runner. Whether a case leaves a rejection
- * to the process is counted in a process of its own by `unhandled-rejection.process.spec.ts`: a
+ * to the process is counted in a process of its own by `test/e2e/unhandled-rejection.process.e2e-spec.ts`: a
  * listener here never fires.
  */
 import type { ILogDestination } from './interfaces/log-destination.interface'
