@@ -16,7 +16,7 @@
  *
  * @layer scripts
  */
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -73,7 +73,22 @@ export function generate(text) {
   ].join('\n')
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+/**
+ * Whether Node was started on this file. Both sides are resolved to real paths: a symlinked
+ * spelling that compared unequal would skip the run and still exit 0.
+ *
+ * @see https://nodejs.org/api/esm.html#importmetaurl
+ */
+function isEntryPoint() {
+  const entry = process.argv[1]
+  return (
+    entry !== undefined &&
+    existsSync(entry) &&
+    realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))
+  )
+}
+
+if (isEntryPoint()) {
   const source = generate(readFileSync(INPUT, 'utf8'))
   if (process.argv.includes('--print')) process.stdout.write(source)
   else writeFileSync(OUTPUT, source)

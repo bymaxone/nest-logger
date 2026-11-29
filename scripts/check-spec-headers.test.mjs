@@ -13,6 +13,10 @@ import { describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { headerProblem, parseBaseline, problemsOf } from './check-spec-headers.mjs'
 
+// A git hook exports GIT_DIR, GIT_INDEX_FILE and others. Left set, the fixtures' git commands would write to
+// that repository instead of the temporary one.
+for (const name of Object.keys(process.env)) if (name.startsWith('GIT_')) delete process.env[name]
+
 const SCRIPT = fileURLToPath(new URL('./check-spec-headers.mjs', import.meta.url))
 const GOOD =
   '/**\n * @fileoverview Specs of the widget: what it accepts and what it refuses.\n * @layer server\n */\n\nimport x from "x"\n'
