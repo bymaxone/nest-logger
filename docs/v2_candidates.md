@@ -3,15 +3,14 @@
 Changes judged too wide for a 1.x release. Each row states the limit as it holds today, what closing it
 takes, and where the measurement is.
 
-| Candidate                                        | Limit today                                                                                                                                                                                                                                                                                                                                                                                          | What closing it takes                                                                                                                                                                                                                                         |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Built-ins read by name while a record is written | Before a record, the guard in `src/server/utils/captured-builtins.util.ts` compares each member of `GUARDED_BUILTINS`, and the twelve globals that hold them, with their load-time values. A member outside the table, replaced in place, is read as replaced. A built-in replaced while a record is being redacted, by a `toJSON` or a getter of that record, can be found only at the next record. | Take every built-in the runtime code reads at load and call the captured values, as `captured-builtins.util.ts` already does for its own reads, so that nothing is read by name after load. [Measurement](#built-ins-read-by-name-while-a-record-is-written). |
+| Candidate                                        | Limit today                                                                                                                                                                                                                                                                                                                                                                                   | What closing it takes                                                                                                                                                                          |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Built-ins read by name while a record is written | Before a record, the guard in `src/server/utils/captured-builtins.util.ts` compares each member of `GUARDED_BUILTINS`, and the globals that hold them, with their load-time values. A member outside the table, replaced in place, is read as replaced. A built-in replaced while a record is being redacted, by a `toJSON` or a getter of that record, can be found only at the next record. | Take every built-in the runtime code reads at load and call the captured values, so that nothing is read by name after load. [Measurement](#built-ins-read-by-name-while-a-record-is-written). |
 
 ## Built-ins read by name while a record is written
 
 Found with a TypeScript AST scan of `src/**/*.ts` (specs, `__tests__` and the guard's own file
-excluded), value positions only, over the twelve guarded globals: `Array`, `ArrayBuffer`, `Buffer`,
-`Function`, `Map`, `Math`, `Number`, `Object`, `Reflect`, `RegExp`, `Set` and `String`.
+excluded), value positions only, over the globals that `globalsIntact()` in the guard compares.
 
 | Where the read runs                             | Sites | Files |
 | ----------------------------------------------- | ----- | ----- |
@@ -46,5 +45,4 @@ The 26 sites outside the table:
 Line numbers drift as the files change; re-run the scan rather than trusting them.
 
 The scan sees reads of a global by name only. Methods called through an instance (`text.charCodeAt`,
-`set.delete`, a `for...of` over an array) reach the built-in prototypes without naming a global, and
-the README names some that the table does not cover.
+`set.delete`, a `for...of` over an array) reach the built-in prototypes without naming a global.

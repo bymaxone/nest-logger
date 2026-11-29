@@ -14,7 +14,7 @@ heading here.
 
 ### Fixed
 
-- A global that holds a built-in the redaction reads (`Reflect`, `Set`, `String` and nine others), replaced as a whole after the library was loaded, makes the logger drop the record and refuse to be built, as a replaced member of that global already did. Before, every member stayed the one loaded, so the guard answered intact while the code read the replacement.
+- A global that holds a built-in the redaction reads (`Reflect`, `Set`, `String`...), replaced as a whole after the library was loaded, makes the logger drop the record and refuse to be built, as a replaced member of that global already did. Before, every member stayed the one loaded, so the guard answered intact while the code read the replacement.
 - An `Error` whose `stack` is not text is written with its name and message and no `stack`, as the logged error, as a cause and as an aggregate member. It could be written as `SanitizeFailed`, which lost both.
 - An `Error` written as data reads a `stack` that is not an own enumerable field once. A getter was read twice there and its second answer was written.
 
