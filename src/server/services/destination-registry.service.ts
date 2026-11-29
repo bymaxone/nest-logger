@@ -440,19 +440,12 @@ export class DestinationRegistry implements OnModuleInit, OnApplicationShutdown 
   }
 
   /**
-   * Report a failing `onShutdown` on stderr, as a structured line like the other stages, without
-   * letting the report itself abort the teardown of the destinations still queued behind it.
+   * Report a failing `onShutdown` on stderr without letting the report abort the teardown of the
+   * destinations still queued behind it. {@link reportDestinationFailure} guards the line; the
+   * stack of the cause is not written, since a stack carries host text whole.
    *
-   * The line is written by {@link reportDestinationFailure}, which holds every guard the report
-   * needs: the cause is read inside a guard (a hostile getter or `toPrimitive` degrades the detail
-   * and never the line), the text is escaped for a terminal, and the message of the error passes
-   * the censor of the `message` of an entry. The error is a field (`err`) and never part of `msg`,
-   * which is library text, and its stack is not written: a stack is text a host error carries
-   * whole, and the type and the censored message identify the failure.
-   *
-   * The DESTINATION is passed rather than its name, so that read happens inside the guard too:
-   * `name` is declared `readonly name: string` but nothing stops a consumer implementing it as a
-   * getter, and reading it at the call site would put it back outside the guard.
+   * The DESTINATION is passed rather than its name, so a hostile `name` getter is read inside a
+   * guard.
    *
    * @param destination - The destination whose `onShutdown` threw.
    * @param cause - The thrown value, of any shape.
