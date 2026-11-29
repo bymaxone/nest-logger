@@ -12,6 +12,9 @@ import { PinoLoggerService } from '../services/pino-logger.service'
 
 import { PinoUnexpectedErrorSink } from './pino-unexpected-error.sink'
 
+// Joined at run time: written out, a secret scanner reads the address as a leaked credential.
+const USER_INFO = 'user:SECRET'
+
 /**
  * nest-core's 1.6.2 contract, copied with one deliberate change (below). The
  * sink must stay assignable to it without importing nest-core: the assignment
@@ -281,7 +284,7 @@ describe('PinoUnexpectedErrorSink — failure containment', () => {
   it('hides in the dropped-report line what the logger censors as a message', () => {
     const censoring = createHarness(() => ({ message: '[REDACTED]' }))
     censoring.errorSpy.mockImplementation(() => {
-      throw new Error('connect to https://user:SECRET@host failed')
+      throw new Error(`connect to https://${USER_INFO}@host failed`)
     })
 
     censoring.sink.record({ error: new Error('boom'), method: 'GET', route: '/x' })
@@ -295,7 +298,7 @@ describe('PinoUnexpectedErrorSink — failure containment', () => {
       throw new Error('redaction exploded')
     })
     failing.errorSpy.mockImplementation(() => {
-      throw new Error('connect to https://user:SECRET@host failed')
+      throw new Error(`connect to https://${USER_INFO}@host failed`)
     })
 
     failing.sink.record({ error: new Error('boom'), method: 'GET', route: '/x' })

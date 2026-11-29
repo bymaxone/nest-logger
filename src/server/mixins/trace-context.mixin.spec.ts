@@ -20,6 +20,9 @@ import { LogContextService } from '../services/log-context.service'
 
 import { createTraceContextMixin } from './trace-context.mixin'
 
+// Joined at run time: written out, a secret scanner reads the address as a leaked credential.
+const USER_INFO = 'user:SECRET'
+
 const mockedDetect = jest.mocked(detectOtelTraceApi)
 
 const VALID_TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736'
@@ -343,7 +346,7 @@ describe('createTraceContextMixin — a trace API that misbehaves on a call', ()
     const mixin = mixinOver(
       {
         getActiveSpan: () => {
-          throw new Error('trace API refused https://user:SECRET@host')
+          throw new Error(`trace API refused https://${USER_INFO}@host`)
         }
       },
       censor

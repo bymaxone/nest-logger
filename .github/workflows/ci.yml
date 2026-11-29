@@ -176,6 +176,27 @@ jobs:
       - name: Bundle size budget
         run: pnpm size
 
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A pull request or a push scans its commit range, which needs the history. A manual or
+          # scheduled run has no range: one commit holds the checked-out tree, and that is scanned.
+          fetch-depth: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && 1 || 0 }}
+          # The scan reads the history already checked out and never pushes or fetches; the
+          # token must not stay in the repository's git configuration for the scanner to read.
+          persist-credentials: false
+      - name: Scan for secrets
+        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
+        # The action runs the scanner image tagged by this input, which defaults to `latest`, so the
+        # commit pin above does not fix the binary. Keep it at the release named in that pin.
+        with:
+          version: 3.100.1
+
   security:
     if: github.event_name == 'pull_request' && github.event.repository.visibility == 'public'
     uses: bymaxone/.github/.github/workflows/security.yml@v1
@@ -199,10 +220,13 @@ jobs:
   # A skipped dependency is accepted on purpose: jobs here are conditional on the
   # event, and failing on skip would break every push that legitimately runs a
   # subset.
+  #
+  # `full-mutation` is held to what `ci` asked for: `success` when a full run is due and
+  # `skipped` otherwise.
   ci-pass:
     name: CI passed
     if: always()
-    needs: [ci, verify, security]
+    needs: [ci, verify, security, secret-scan, full-mutation]
     runs-on: ubuntu-latest
     # Once this is the required check, a hung runner holds every merge behind it
     # for GitHub's default of six hours. The job is one comparison, so a short
@@ -225,4 +249,12 @@ jobs:
       # here, so "did not succeed" would describe a stricter gate than this is.
       - name: Fail when any dependency failed or was cancelled
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+
+      - name: Fail unless a due full mutation run was dispatched
+        if: needs.full-mutation.result != (needs.ci.outputs.mutation-full-needed == 'true' && 'success' || 'skipped')
+        run: exit 1
+
+      - name: Fail unless the secret scan succeeded
+        if: needs['secret-scan'].result != 'success'
         run: exit 1
