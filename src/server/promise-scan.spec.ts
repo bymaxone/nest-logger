@@ -58,12 +58,17 @@ const EXEMPT: Readonly<Record<string, string>> = {
     'captured: the deadline, built from the intrinsic constructor and settled by a timer or by the outcome box'
 }
 
+/**
+ * The production source under `dir`. A `__tests__` directory holds test support, which no entry
+ * imports and which the coverage and mutation configs leave out for the same reason.
+ */
 function sourceFiles(dir: string): string[] {
   const found: string[] = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name)
-    if (entry.isDirectory()) found.push(...sourceFiles(path))
-    else if (path.endsWith('.ts') && !path.endsWith('.spec.ts') && !path.endsWith('.d.ts'))
+    if (entry.isDirectory()) {
+      if (entry.name !== '__tests__') found.push(...sourceFiles(path))
+    } else if (path.endsWith('.ts') && !path.endsWith('.spec.ts') && !path.endsWith('.d.ts'))
       found.push(path)
   }
   return found

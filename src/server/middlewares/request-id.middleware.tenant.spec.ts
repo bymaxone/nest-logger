@@ -6,7 +6,8 @@
  *
  * Layer: server, middlewares, tests. The middleware is driven directly with request and response
  * doubles, the way its other unit specs do, and the tenant is read from the log context its
- * `next` runs in.
+ * `next` runs in. Whether a resolver's answer leaves a rejection to the process is counted in a
+ * process of its own by `unhandled-rejection.process.spec.ts`: a listener here never fires.
  */
 import { RequestIdMiddleware } from './request-id.middleware'
 import type { LoggableRequest, LoggableResponse } from '../interfaces/http-context.interface'
@@ -135,18 +136,11 @@ describe('http.tenantIdResolver', () => {
   ])(
     'gives no tenant id and leaves no unhandled rejection when it answers %s',
     async (_name, answer) => {
-      const unhandled = jest.fn()
-      process.on('unhandledRejection', unhandled)
-      try {
-        const tenant = tenantOf({ tenantIdResolver: answer as unknown as () => string })
-        await new Promise((resolve) => setImmediate(resolve))
-        await new Promise((resolve) => setImmediate(resolve))
+      const tenant = tenantOf({ tenantIdResolver: answer as unknown as () => string })
+      await new Promise((resolve) => setImmediate(resolve))
+      await new Promise((resolve) => setImmediate(resolve))
 
-        expect(tenant).toBeUndefined()
-        expect(unhandled).not.toHaveBeenCalled()
-      } finally {
-        process.off('unhandledRejection', unhandled)
-      }
+      expect(tenant).toBeUndefined()
     }
   )
 })
