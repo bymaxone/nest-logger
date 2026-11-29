@@ -128,7 +128,7 @@ export default [
       // Code quality
       'prefer-const': 'error',
       'no-var': 'error',
-      'no-empty': ['error', { allowEmptyCatch: true }],
+      'no-empty': 'error',
       'no-console': ['warn', { allow: ['warn', 'error'] }],
 
       // Security — block dynamic code evaluation
@@ -328,7 +328,6 @@ export default [
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/explicit-function-return-type': 'off',
-      '@typescript-eslint/explicit-module-boundary-types': 'off',
       '@typescript-eslint/no-unused-vars': 'off',
       'no-unused-vars': 'off',
       'no-undef': 'off',

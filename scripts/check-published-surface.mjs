@@ -84,7 +84,7 @@ const ts = createRequire(join(ROOT, 'package.json'))('typescript')
  * drift from `dist/`, with whether it is a value or only a type. */
 function publicNames() {
   const entry = join(ROOT, 'dist', 'server', 'index.d.ts')
-  const program = ts.createProgram({ rootNames: [entry], options: { skipLibCheck: true } })
+  const program = ts.createProgram({ rootNames: [entry], options: {} })
   const checker = program.getTypeChecker()
   const source = program.getSourceFile(entry)
   const moduleSymbol = source && checker.getSymbolAtLocation(source)
@@ -309,9 +309,7 @@ function scaffoldConsumer() {
   )
   // The names a snippet uses without introducing them, typed for real so a call
   // made through one is checked instead of resolving to `any`. Copied with a `.ts`
-  // extension: the repository tsconfig sets `skipLibCheck`, a declaration file is
-  // never diagnosed, and a prelude type that stopped resolving would turn into `any`
-  // without a word.
+  // extension, so the prelude is diagnosed as source whatever `skipLibCheck` says.
   copyFileSync(join(ROOT, 'scripts', 'readme-prelude.d.ts'), join(GATE_DIR, 'prelude.ts'))
 }
 

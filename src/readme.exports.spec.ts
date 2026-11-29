@@ -31,7 +31,6 @@ const SUBPATHS = Object.keys(PACKAGE.exports).filter((subpath) => subpath !== '.
 function exportsOf(barrel: string): string[] {
   const program = ts.createProgram([join(ROOT, barrel)], {
     strict: true,
-    skipLibCheck: true,
     experimentalDecorators: true,
     emitDecoratorMetadata: true,
     moduleResolution: ts.ModuleResolutionKind.Bundler,

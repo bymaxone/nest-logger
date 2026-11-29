@@ -34,7 +34,7 @@ const config: Config = {
   testTimeout: 30_000,
   clearMocks: true,
   restoreMocks: true,
-  passWithNoTests: process.env['CI'] !== 'true'
+  passWithNoTests: false
 }
 
 export default config
