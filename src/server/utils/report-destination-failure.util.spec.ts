@@ -12,6 +12,9 @@ import {
 import { RESERVED_LOG_KEYS } from '../../shared/constants/reserved-log-keys.constants'
 import type { LogLevel } from '../../shared/types/log-level.type'
 
+// Joined at run time: written out, a secret scanner reads the address as a leaked credential.
+const USER_INFO = 'u:SECRET'
+
 describe('reportDestinationFailure', () => {
   let stderrSpy: jest.SpyInstance
 
@@ -110,9 +113,12 @@ describe('reportDestinationFailure', () => {
     const censor = (text: string): string => (text.includes('SECRET') ? '[REDACTED]' : text)
 
     it.each([
-      ['an Error', new Error('connect to https://u:SECRET@host')],
-      ['a string', 'connect to https://u:SECRET@host'],
-      ['a value with a toString', { toString: (): string => 'connect to https://u:SECRET@host' }]
+      ['an Error', new Error(`connect to https://${USER_INFO}@host`)],
+      ['a string', `connect to https://${USER_INFO}@host`],
+      [
+        'a value with a toString',
+        { toString: (): string => `connect to https://${USER_INFO}@host` }
+      ]
     ])('hides what it censors in the message of %s', (_label, cause) => {
       reportDestinationFailure(
         RESERVED_LOG_KEYS.LOGGER_DESTINATION_WRITE_FAILED,

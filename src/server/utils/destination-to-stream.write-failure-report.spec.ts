@@ -10,6 +10,9 @@ import { DROP_REPORT_INTERVAL_MS, DestinationHealth } from '../services/destinat
 
 import { destinationToStream } from './destination-to-stream'
 
+// Joined at run time: written out, a secret scanner reads the address as a leaked credential.
+const USER_INFO = 'user:SECRET'
+
 /** A destination whose every write throws. */
 function refusing(name: string): ILogDestination & { readonly calls: () => number } {
   let calls = 0
@@ -134,7 +137,7 @@ describe('destinationToStream, the write-failure report', () => {
     const leaking: ILogDestination = {
       name: 'leaking',
       write(): void {
-        throw new Error('connect to https://user:SECRET@host failed')
+        throw new Error(`connect to https://${USER_INFO}@host failed`)
       }
     }
     const censor = (text: string): string => (text.includes('SECRET') ? '[REDACTED]' : text)

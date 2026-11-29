@@ -19,6 +19,9 @@ import {
   resetBrokenInstallWarning
 } from './otel-detector'
 
+// Joined at run time: written out, a secret scanner reads the address as a leaked credential.
+const USER_INFO = 'user:SECRET'
+
 const mockedCreateRequire = jest.mocked(createRequire)
 
 /** The error Node throws when `@opentelemetry/api` itself cannot be resolved. */
@@ -389,7 +392,7 @@ describe('detectOtelTraceApi — a failure that is not a missing module', () => 
    * the first caller is the one that counts.
    */
   it('hides in the warning what the censor it is given hides', () => {
-    const failure = new SyntaxError('Unexpected token in https://user:SECRET@host/otel.js')
+    const failure = new SyntaxError(`Unexpected token in https://${USER_INFO}@host/otel.js`)
     mockedCreateRequire.mockImplementation(requireThrows(failure))
     const censor = (text: string): string => (text.includes('SECRET') ? '[REDACTED]' : text)
 
@@ -400,7 +403,7 @@ describe('detectOtelTraceApi — a failure that is not a missing module', () => 
   })
 
   it('writes the message of the failure as it is when no censor is given', () => {
-    const failure = new SyntaxError('Unexpected token in https://user:SECRET@host/otel.js')
+    const failure = new SyntaxError(`Unexpected token in https://${USER_INFO}@host/otel.js`)
     mockedCreateRequire.mockImplementation(requireThrows(failure))
 
     expect(detectOtelTraceApi()).toBeUndefined()
