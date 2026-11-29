@@ -61,10 +61,13 @@ describe('Logger E2E — a stalled stdout', () => {
     expect(stderr).toMatch(/Destination "stdout-json" queue full: \d+ entries dropped/)
   })
 
+  // Only the queue is read here. `rss` is what sits in main memory, a subset of what the process
+  // allocated (https://nodejs.org/api/process.html#processmemoryusage), so a loaded host lowers it
+  // and a floor on its growth fails by load. `writableLength` is the queue itself
+  // (https://nodejs.org/api/stream.html#writablewritablelength).
   it('does not bound the queue at 0, which is the old behaviour', async () => {
     const { report, stderr } = await runChild(0)
 
-    expect(report.growth).toBeGreaterThan(100 * MIB)
     expect(report.stdoutQueued).toBeGreaterThan(64 * MIB)
     expect(stderr).not.toContain('queue full')
   })
