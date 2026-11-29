@@ -34,9 +34,9 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //
 // Calibration history (newest first):
 //   - 2026-11-28 — server: 52,285 B real -> 52,315 B budget (51.09 KiB), measured + 30 by the same
-//     rule. What the bytes bought: in #370, part of 1.5.0, the built-in guard reads its iterator
-//     prototypes without the literals that mutation testing could not tell apart. The old budget
-//     left 1 B.
+//     rule. What the bytes bought, both in 1.5.0: 3 B of copied-stack fixes in #369, made after
+//     52,256 was recorded, and 26 B in #370, where the built-in guard reads its iterator
+//     prototypes without the literals mutation testing could not tell apart. The old budget left 1 B.
 //   - 2026-11-28 — server: 52,256 B real -> 52,286 B budget (51.06 KiB), measured + 30 by the same
 //     rule. What the bytes bought: the frames of a stack whose name holds a binary value, and no
 //     stack where its first line cannot be replaced.
