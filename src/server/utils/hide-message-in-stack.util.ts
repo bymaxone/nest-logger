@@ -36,7 +36,6 @@ function failureTable(message: string): Int32Array {
 export function occurrences(stack: string, message: string): Span[] {
   // A message longer than the stack is not in it, and one more character than the stack has can never be
   // matched: the table is built for that much of it, so the work is the stack's, not the message's.
-  // Stryker disable next-line MethodExpression: removing the `slice` mutant is equivalent: the message is then searched whole and gives the same spans, since one longer than the stack cannot match, so only the bound on the table it builds changes, not the output.
   const searched = message.slice(0, stack.length + 1)
   const table = failureTable(searched)
   const spans: Array<[number, number]> = []

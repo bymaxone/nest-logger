@@ -152,6 +152,30 @@ describe('hideMessageInStack', () => {
     expect(reads).toBeLessThanOrEqual(6 * (stack.length + message.length))
   })
 
+  /*
+   * The table is built for one character more than the stack has, so a message far longer than the
+   * stack is read only that far: the reads follow the stack, not the message.
+   */
+  it('reads no more of a message than the stack can hold', () => {
+    let reads = 0
+    const counted = (text: string): string =>
+      new Proxy(
+        {},
+        {
+          get: (_target, key) => {
+            if (key === 'length') return text.length
+            if (key === 'slice') return (from: number, to: number) => counted(text.slice(from, to))
+            reads += 1
+            return text[Number(key)]
+          }
+        }
+      ) as unknown as string
+    const stack = 'Error: x'
+
+    expect(occurrences(counted(stack), counted('x'.repeat(10_000)))).toHaveLength(0)
+    expect(reads).toBeLessThanOrEqual(8 * (stack.length + 1))
+  })
+
   it.each([
     [
       'a frame-shaped line that repeats',

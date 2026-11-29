@@ -337,6 +337,19 @@ describe('matchesFolded, the work for one key', () => {
     expect(Date.now() - started).toBeLessThan(1_000)
   })
 
+  /*
+   * More names than the bound, all of a length the key cannot read as: none of them is a candidate,
+   * so the key is neither compared nor hidden for their number.
+   */
+  it.each([
+    ['shorter', 5],
+    ['longer', 12]
+  ])('does not count names %s than the key can read as', (_label, size) => {
+    const names = new Set(Array.from({ length: 100 }, (_, i) => String(i).padStart(size, 'f')))
+
+    expect(matchesFolded(names, 'f\u04bbeld999')).toBe(false)
+  })
+
   it('walks a key against a few candidates and tells them apart', () => {
     const few = new Set(['token', 'tokens', 'toke'])
 

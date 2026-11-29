@@ -171,13 +171,12 @@ const ERROR_DEPTH = 200
  */
 function holdsBinary(root: unknown): boolean {
   if (ArrayBuffer.isView(root)) return true
+  if (!isTextContainer(root)) return false
   // Only what `isTextContainer` accepts is queued, so what is taken from the list is not tested again.
-  // Stryker disable next-line ArrayDeclaration: equivalent, a planted string is taken last and nothing in it is binary or queued.
-  const pending: [value: unknown, depth: number][] = []
+  const pending: [value: unknown, depth: number][] = [[root, 0]]
   const queue = (value: unknown, depth: number): void => {
     if (isTextContainer(value)) pending.push([value, depth])
   }
-  queue(root, 0)
   const seen = capturedSet<unknown>()
   let read = 0
   while (pending.length > 0) {
