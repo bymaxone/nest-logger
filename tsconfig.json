@@ -21,7 +21,6 @@
     "resolveJsonModule": true,
     "outDir": "./dist",
     "rootDir": "./src",
-    "skipLibCheck": true,
     "paths": {
       "@bymax-one/nest-logger": ["./src/server/index.ts"],
       "@bymax-one/nest-logger/shared": ["./src/shared/index.ts"],

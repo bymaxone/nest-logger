@@ -7,23 +7,3 @@ pnpm-lock.yaml
 dist/
 coverage/
 reports/
-
-# Copied byte-identical from the family template (bymaxone/.github check-function-length), which is
-# formatted for a wider line than this repository's printWidth; a reformat would make the copy differ.
-scripts/check-function-length.mjs
-scripts/function-length-key.mjs
-src/check-function-length.spec.ts
-src/check-function-length.baseline.spec.ts
-src/check-function-length.key.spec.ts
-
-# Copied byte-identical from the family templates (bymaxone/.github check-suppressions-baseline and
-# commitlint-no-ai-attribution), which are formatted with trailing commas that this repository's
-# Prettier would remove.
-scripts/check-suppressions-baseline.mjs
-scripts/check-suppressions-baseline.test.mjs
-scripts/commitlint-no-ai-attribution.cjs
-
-# Copied byte-identical from the family template (bymaxone/.github check-dist-fresh), formatted for a
-# wider line and with trailing commas that this repository's Prettier would change.
-scripts/check-dist-fresh.mjs
-scripts/check-dist-fresh.test.mjs
