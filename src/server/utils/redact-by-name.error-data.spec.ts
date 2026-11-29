@@ -418,3 +418,16 @@ describe('the node of an Error outside a serialized root key', () => {
     })
   })
 })
+
+describe('the stack of an Error written as data', () => {
+  it('is the answer of one read of a getter that changes', () => {
+    let reads = 0
+    const error = Object.defineProperty(new Error('boom'), 'stack', {
+      get: () => `answer ${++reads}`,
+      configurable: true
+    })
+
+    expect(nodeOf(error).stack).toBe('answer 1')
+    expect(reads).toBe(1)
+  })
+})

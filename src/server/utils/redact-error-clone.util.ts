@@ -69,21 +69,19 @@ function relaxedDescriptors(descriptors: PropertyDescriptorMap): PropertyDescrip
  * trace as a plain data property — without this the redacted error reaches the sink with its stack
  * erased, which is worse than the leak the clone exists to close.
  *
- * The text that one read answered, or nothing, takes the place of the copied descriptor, so no later
- * read of the original's getter is written. A value that is not text would cost the record where the
- * serializer reads it as text.
+ * The text that one read answered, or nothing where `stack` is not text, takes the place of the
+ * copied descriptor.
  *
  * @param clone - The copy, holding the original's descriptors.
  * @param error - The error copied.
  */
 function pinStack(clone: Error, error: Error): void {
-  const read = readStackText(error)
+  const value = readStackText(error)
   if (!('stack' in error)) return
   // `enumerable: false` matches how a real Error carries its stack — making it enumerable would push
   // the whole trace into `JSON.stringify` output for every redacted error. `writable` is stated so that an
   // assignment into the clone lands; `configurable` is left at its `false` default: nothing
   // downstream deletes a stack.
-  const value = typeof read === 'string' ? read : undefined
   Reflect.defineProperty(
     clone,
     'stack',

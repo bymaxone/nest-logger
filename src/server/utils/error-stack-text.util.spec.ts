@@ -36,10 +36,10 @@ describe('readStackText', () => {
     expect(readStackText(error)).toBe(error.stack)
   })
 
-  it('returns what the stack holds when it is not a string', () => {
+  it('returns nothing when the stack is not a string', () => {
     const error = Object.assign(holding({ message: bytes() }), { stack: 42 as unknown as string })
 
-    expect(readStackText(error)).toBe(42)
+    expect(readStackText(error)).toBeUndefined()
   })
 
   it('leaves the stack as it is when the message cannot be read', () => {

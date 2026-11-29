@@ -9,7 +9,6 @@
 import { bareDescriptor } from './bare-descriptor.util'
 import { cutText } from './bounded-text.util'
 import { capturedSet } from './captured-builtins.util'
-import { readStackText } from './error-stack-text.util'
 import {
   createDepthMarker,
   createWidthMarker,
@@ -147,14 +146,15 @@ function writeName(value: unknown, level: number, host: ErrorPartsHost, depth: n
  * has no such key and each read and walked alone: a part that cannot be costs only itself.
  * A part's `covers` names every field whose text it carries, its own included: covering any of
  * them covers the part. `type` is the `name`; the first line of `stack` is the `name` and the
- * `message`.
+ * `message`. `stack` is what the clone of the `Error` holds, so it is not read a second time.
  */
 export function addErrorParts(
   copy: Record<string, unknown>,
   error: Error,
   ownKeys: readonly string[],
   host: ErrorPartsHost,
-  depth: number
+  depth: number,
+  stack: unknown
 ): void {
   const taken = capturedSet(ownKeys)
   const level = linkDepths.get(error) ?? 0
@@ -190,8 +190,8 @@ export function addErrorParts(
   add(
     'stack',
     ['stack', 'name', 'message'],
-    (): unknown => readStackText(error),
-    (stack) => (typeof stack === 'string' ? scrubStack(stack) : undefined)
+    () => stack,
+    (text) => (typeof text === 'string' ? scrubStack(text) : undefined)
   )
   add('cause', ['cause'], (): unknown => error.cause)
   add('errors', ['errors'], (): unknown => capErrors((error as { errors?: unknown }).errors, host))
