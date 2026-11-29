@@ -14,7 +14,7 @@ heading here.
 
 ### Fixed
 
-- An `Error` whose `stack` is not text is written with its name and message and no `stack`, as the logged error, as a cause and as an aggregate member. It was written as `SanitizeFailed`, which lost both.
+- An `Error` whose `stack` is not text is written with its name and message and no `stack`, as the logged error, as a cause and as an aggregate member. It could be written as `SanitizeFailed`, which lost both.
 - An `Error` written as data reads a `stack` that is not an own enumerable field once. A getter was read twice there and its second answer was written.
 
 ## [1.5.0] - 2026-11-28
