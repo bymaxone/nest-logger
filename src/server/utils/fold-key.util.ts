@@ -270,15 +270,14 @@ export function matchesFolded(names: ReadonlySet<string>, folded: string): boole
   // the walk is quadratic in them and a key made of symbols is the safe way to be wrong.
   if (longest === 0) return false
   if (stands > longest) return true
-  // A key of more letters than the longest name reaches walks no length: Array.from reads a negative
-  // length as none, so the work for such a key is the count of its letters, not of its names.
+  // The lengths a name can have for this key. Only the lengths some name has are visited, so the work
+  // is bounded by the names, however long the key is.
   const shortest = letters.length - stands
-  // Stryker disable next-line ArithmeticOperator: the `-` to `+` mutant is equivalent: the cap on the lengths walked is lost, and the lengths past the longest name hold no names, so only the bound on the walk changes, not the output.
-  const reach = longest - shortest
-  const lengths = Array.from(
-    { length: Math.min(wide + stands + 1, reach + 1) },
-    (_, extra) => byLength.get(shortest + extra) ?? []
-  )
+  const longestRead = shortest + wide + stands
+  const lengths: (readonly string[])[] = []
+  for (const [size, same] of byLength) {
+    if (size >= shortest && size <= longestRead) lengths.push(same)
+  }
   // More names of a compatible length than a key is walked against: the value is hidden, since the work
   // for a key of any length and any set of names is bounded and a hidden value is the safe answer. The
   // names are counted before they are gathered.

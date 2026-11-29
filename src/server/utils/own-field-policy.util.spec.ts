@@ -153,12 +153,14 @@ describe('withBinaryAsSize', () => {
 describe('withBinaryAsSizeForText', () => {
   const two = (): Buffer => Buffer.from('ab')
   const MARKER = '[Binary 2 bytes]'
+  const readsAsError = (): Buffer => Object.setPrototypeOf(two(), Error.prototype) as Buffer
 
   /*
    * `String` reads every one of these through the bytes, so each must be sized first.
    */
   it.each([
     ['a binary value', two(), MARKER],
+    ['a binary value that also reads as an error', readsAsError(), MARKER],
     ['a member', [two(), 'x'], `${MARKER},x`],
     ['a member of a member', [[[two()]], 'x'], `${MARKER},x`],
     ['the message of an error', Object.assign(new Error(), { message: two() }), MARKER],

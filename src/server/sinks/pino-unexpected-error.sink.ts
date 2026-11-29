@@ -147,8 +147,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function exceptionFields(error: unknown): Record<string, unknown> {
   try {
     if (!isRecord(error)) return {}
-    // Stryker disable next-line OptionalChaining: equivalent: without the `?.` the call throws for an error with no `getResponse`, and the catch below returns the same empty result.
-    const response: unknown = (error['getResponse'] as (() => unknown) | undefined)?.()
+    // An error with no `getResponse` throws here, and the catch below answers it with no fields.
+    const response: unknown = (error['getResponse'] as () => unknown)()
     if (!isRecord(response)) return {}
     const nested = response['error']
     const carrier = isRecord(nested) && typeof nested['code'] === 'string' ? nested : response
