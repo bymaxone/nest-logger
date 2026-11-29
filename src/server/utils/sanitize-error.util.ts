@@ -237,7 +237,7 @@ function readScrubbedStack(
   const onSized = (): void => {
     isSized = true
   }
-  const stack = readOptional(() => readStackText(value, onSized) as string | undefined, result)
+  const stack = readOptional(() => readStackText(value, onSized), result)
   if (stack === undefined) return undefined
   const header = headerCensor(name, message, walk.censorMessage)
   if (typeof rawName === 'string') return scrubStack(stack, header)

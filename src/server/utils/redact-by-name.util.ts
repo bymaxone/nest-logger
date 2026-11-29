@@ -626,7 +626,7 @@ function walkProperties(
   const keys = keysToRead(source, rules.dataOnly)
   const scrubbed = isError(value) && (rules.ownFields.safe || !!rules.link || !inSerialized)
   const asData = scrubbed && (rules.ownFields.safe || rules.errorsAsData)
-  const copy = startCopy(value, asData)
+  const { copy, stack } = startCopy(value, asData)
   const omitted = new Set<string>()
   const header = headerMessage(rules, source, keys, isError(value))
   for (const key of keys) {
@@ -664,7 +664,7 @@ function walkProperties(
   }
   if (asData && rules.inMessage !== true) {
     const host = errorPartsHost(rules, ancestors, inSerialized)
-    addErrorParts(copy, value as Error, without(keys, omitted), host, depth)
+    addErrorParts(copy, value as Error, without(keys, omitted), host, depth, stack)
   }
   return copy
 }
@@ -680,19 +680,18 @@ function without(keys: readonly string[], omitted: ReadonlySet<string>): string[
   return keys.filter((key) => !setHas(omitted, key))
 }
 
+type StartedCopy = { copy: Record<string, unknown>; stack: unknown }
+
 /**
  * The object a snapshot starts from: a clone of an `Error`, so it stays one, unless it is written
  * as data; a fresh object otherwise. The clone is made even when discarded, because an `Error` it
  * cannot read must reach the fallback in `walkError`, which is the same node with or without the
- * data form.
- *
- * @param value - The object being copied.
- * @param asData - Whether an `Error` is written as plain data.
- * @returns The object the properties are defined on.
+ * data form. `stack` is the one the clone holds, for the data form to write.
  */
-function startCopy(value: object, asData: boolean): Record<string, unknown> {
+function startCopy(value: object, asData: boolean): StartedCopy {
   const clone = isError(value) ? cloneError(value) : undefined
-  return clone !== undefined && !asData ? (clone as unknown as Record<string, unknown>) : {}
+  const copy = (clone !== undefined && !asData ? clone : {}) as Record<string, unknown>
+  return { copy, stack: clone?.stack }
 }
 
 /** What the code that writes the parts of an `Error` needs from this walk. */

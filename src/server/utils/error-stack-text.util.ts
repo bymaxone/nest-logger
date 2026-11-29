@@ -18,11 +18,11 @@ const ERROR_TO_STRING = Error.prototype.toString
  *
  * @param error - The error.
  * @param onSized - Called when the first line was replaced.
- * @returns The stack, whatever `stack` holds when it is not a string, or `undefined`.
+ * @returns The stack, or `undefined`, which is also the answer where `stack` is not a string.
  */
-export function readStackText(error: Error, onSized?: () => void): unknown {
+export function readStackText(error: Error, onSized?: () => void): string | undefined {
   const stack: unknown = error.stack
-  if (typeof stack !== 'string') return stack
+  if (typeof stack !== 'string') return undefined
   let sized: unknown
   try {
     sized = withBinaryAsSizeForText(error)
