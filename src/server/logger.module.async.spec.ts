@@ -171,8 +171,12 @@ describe('BymaxLoggerModule.forRootAsync', () => {
 })
 
 describe('asyncHttpInterceptorProvider (async HTTP gate)', () => {
-  // A real but silent Pino instance avoids fabricating a Logger mock (cast-free).
-  const logger = new PinoLoggerService(pino({ enabled: false }))
+  // A real but silent Pino instance avoids fabricating a Logger mock (cast-free). Built in a hook,
+  // not in the describe body: a throw here then fails the cases of this block instead of the file.
+  let logger: PinoLoggerService
+  beforeAll(() => {
+    logger = new PinoLoggerService(pino({ enabled: false }))
+  })
 
   /*
    * When http.isEnabled resolves true on the async path, the global interceptor

@@ -152,7 +152,12 @@ describe('the stack header of an object with more than one key that spells messa
 })
 
 describe('the redactor for what the err serializer returned', () => {
-  const redact = createNameRedactor(['message'], '[REDACTED]')
+  // Built in a hook, not in the describe body: a throw here then fails the cases of this block
+  // instead of the loading of the whole file.
+  let redact: ReturnType<typeof createNameRedactor>
+  beforeAll(() => {
+    redact = createNameRedactor(['message'], '[REDACTED]')
+  })
   const output = { message: SECRET, stack: stackOf('Error') }
 
   it('leaves the stack header to the serializer that already censored it', () => {

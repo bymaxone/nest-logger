@@ -34,6 +34,39 @@ function writeOnce(stream: Writable, chunk: string | Buffer): Promise<void> {
   })
 }
 
+/**
+ * A thenable that is NOT `instanceof Promise` — what a worker boundary or a hand-rolled deferred
+ * returns — and whose `then` calls the rejection handler from a timer, with `cause`. `heard` records
+ * what that handler did when called, and stays empty when `then` was never called: a test reads it
+ * after waiting, so a handler that is missing or that throws fails an assertion instead of throwing
+ * inside a timer after the case has ended, and a `then` never called fails at once rather than hang.
+ */
+function rejectingThenable(cause: Error): {
+  thenable: PromiseLike<void>
+  heard: { handled?: boolean; thrown?: unknown }
+} {
+  const heard: { handled?: boolean; thrown?: unknown } = {}
+  const thenable: PromiseLike<void> = {
+    // `then` is typed the way `PromiseLike` declares it, so no cast is needed. The returned promise
+    // never settles — `Promise.resolve` ignores it, and nothing here awaits it.
+    then: <TResult1 = void, TResult2 = never>(
+      _onfulfilled?: ((value: void) => TResult1 | PromiseLike<TResult1>) | null,
+      onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null
+    ): PromiseLike<TResult1 | TResult2> => {
+      setTimeout(() => {
+        heard.handled = typeof onrejected === 'function'
+        try {
+          void onrejected?.(cause)
+        } catch (thrown) {
+          heard.thrown = thrown
+        }
+      }, 1)
+      return new Promise<TResult1 | TResult2>(() => undefined)
+    }
+  }
+  return { thenable, heard }
+}
+
 describe('destinationToStream', () => {
   let stderrSpy: jest.SpyInstance
 
@@ -247,24 +280,13 @@ describe('destinationToStream', () => {
      * which is why `isErrorLike` exists; the same mistake sat one file away.
      */
     it('contains a rejection from a non-Promise thenable', async () => {
+      const { thenable, heard } = rejectingThenable(new Error('async write failed'))
       const destination: ILogDestination = {
         name: 'thenable',
         // A valid thenable that is NOT `instanceof Promise` — what a worker
         // boundary or a hand-rolled deferred returns. No cast: the contract is
         // `void | PromiseLike<void>`, so this is exactly what it permits.
-        write: (): PromiseLike<void> => ({
-          // `then` is typed the way `PromiseLike` declares it, so no cast is
-          // needed anywhere: the contract is `void | PromiseLike<void>`, and this
-          // is precisely what that permits. The returned promise never settles —
-          // `Promise.resolve` ignores it, and nothing here awaits it.
-          then: <TResult1 = void, TResult2 = never>(
-            _onfulfilled?: ((value: void) => TResult1 | PromiseLike<TResult1>) | null,
-            onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null
-          ): PromiseLike<TResult1 | TResult2> => {
-            setTimeout(() => onrejected?.(new Error('async write failed')), 1)
-            return new Promise<TResult1 | TResult2>(() => undefined)
-          }
-        })
+        write: (): PromiseLike<void> => thenable
       }
       const health = new DestinationHealth()
       health.markHealthy(destination, 'info')
@@ -273,6 +295,7 @@ describe('destinationToStream', () => {
 
       await expect(writeOnce(stream, 'entry\n')).resolves.toBeUndefined()
       await new Promise((resolve) => setTimeout(resolve, 10))
+      expect(heard).toEqual({ handled: true })
 
       // Reported rather than escaping as an unhandled rejection — asserted by
       // PARSING the emitted NDJSON, not by matching a substring of it. A substring

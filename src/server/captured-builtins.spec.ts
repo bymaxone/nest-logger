@@ -128,8 +128,13 @@ const MEMBERS = GUARDED_BUILTINS.flatMap(([holder, members], entry) =>
 )
 
 describe('a built-in replaced after the logger is imported', () => {
-  const baseline = build()
-  write(baseline.logger)
+  // Built in a hook, not in the describe body: a throw here then fails the cases of this block
+  // instead of the loading of the whole file.
+  let baseline: Built
+  beforeAll(() => {
+    baseline = build()
+    write(baseline.logger)
+  })
 
   /**
    * Given any built-in member the redaction of a record reads, replaced by one that answers nothing or

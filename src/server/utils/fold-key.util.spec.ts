@@ -359,7 +359,12 @@ describe('matchesFolded, the work for one key', () => {
 })
 
 describe('matchesKey remembers what a set answered', () => {
-  const names = foldedNames(['apiKey'])
+  // Built in a hook, not in the describe body: a throw here then fails the cases of this block
+  // instead of the loading of the whole file.
+  let names: ReturnType<typeof foldedNames>
+  beforeAll(() => {
+    names = foldedNames(['apiKey'])
+  })
 
   /**
    * Given a set that has answered more keys than it remembers

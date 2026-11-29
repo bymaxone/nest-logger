@@ -145,7 +145,12 @@ describe('README option tables', () => {
     }
   })
 
-  const resolved = applyDefaults(baseOptions)
+  // Built in a hook, not in the describe body: a throw here then fails the cases of this block
+  // instead of the loading of the whole file.
+  let resolved: ReturnType<typeof applyDefaults>
+  beforeAll(() => {
+    resolved = applyDefaults(baseOptions)
+  })
 
   describe('defaults', () => {
     const literalRows = [...TOP_LEVEL].filter(
