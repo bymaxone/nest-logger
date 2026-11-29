@@ -18,6 +18,10 @@ heading here.
 - An `Error` whose `stack` is not text is written with its name and message and no `stack`, as the logged error, as a cause and as an aggregate member. It could be written as `SanitizeFailed`, which lost both.
 - An `Error` written as data reads a `stack` that is not an own enumerable field once. A getter was read twice there and its second answer was written.
 
+### Documentation
+
+- The README no longer says that the built-in guard leaves out the members the redaction of names, the error-text exemption, the error parts, the mixin merge, the truncation and the bounded text call. The guard's table holds them, and a spec fails for a member those files call that it does not.
+
 ## [1.5.0] - 2026-11-28
 
 ### Breaking
