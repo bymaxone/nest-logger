@@ -552,3 +552,129 @@ describe('the list of guarded built-ins', () => {
     expect(holders).toEqual(EXPECTED_TABLE.slice(-5).map(([name]) => name))
   })
 })
+
+describe('a guarded global replaced as a whole', () => {
+  const GLOBALS = [
+    'Array',
+    'ArrayBuffer',
+    'Buffer',
+    'Function',
+    'Map',
+    'Math',
+    'Number',
+    'Object',
+    'Reflect',
+    'RegExp',
+    'Set',
+    'String'
+  ] as const
+
+  /** A global that answers as the original does, through it: a subclass, or an object that inherits. */
+  function standIn(original: unknown): Replacement {
+    const stand =
+      typeof original === 'function'
+        ? class extends (original as new (...args: never[]) => object) {}
+        : (Object.create(original as object) as object)
+    return stand as unknown as Replacement
+  }
+
+  /** The module evaluated again inside the case, so a mutation run selects the case by coverage. */
+  function evaluated(): typeof import('./utils/captured-builtins.util') {
+    let loaded: typeof import('./utils/captured-builtins.util') | undefined
+    jest.isolateModules(() => {
+      loaded = jest.requireActual<typeof import('./utils/captured-builtins.util')>(
+        './utils/captured-builtins.util'
+      )
+    })
+    return loaded as typeof import('./utils/captured-builtins.util')
+  }
+
+  /**
+   * Given a global whose members the table holds, replaced as a binding by a stand-in that answers
+   * through the original, so that every member the table compares is still the one loaded
+   * When the check runs before, during and after
+   * Then it answers that the built-ins are intact before and after, and not in between
+   */
+  it.each(GLOBALS)('reports globalThis.%s replaced until it is put back', (name) => {
+    const loaded = evaluated()
+    const original = describeMember(globalThis, name) as PropertyDescriptor
+    const before = loaded.pinoBuiltinsIntact()
+    define(globalThis, name, { ...original, value: standIn(original.value) })
+    const during = loaded.pinoBuiltinsIntact()
+    define(globalThis, name, original)
+
+    expect([before, during, loaded.pinoBuiltinsIntact()]).toEqual([true, false, true])
+  })
+
+  /**
+   * Given the same stand-in for each global
+   * When a logger built before it, and a logger built inside it, write the record of secrets
+   * Then nothing is written: the record is dropped, or the logger is not built
+   */
+  it.each(GLOBALS)('drops the record while globalThis.%s is replaced', (name) => {
+    for (const prebuilt of [build(), undefined]) {
+      const { lines } = writtenWith(
+        globalThis,
+        name,
+        prebuilt,
+        standIn(Reflect.get(globalThis, name))
+      )
+
+      expect(lines.join('\n')).not.toMatch(LEAK)
+      expect(lines).toHaveLength(0)
+    }
+  })
+
+  /**
+   * Given a constructor the redaction calls by name replaced by one that answers otherwise: a `Set` whose
+   * `has` finds nothing, a `Map` whose `get` finds nothing, a `String` that returns the empty text
+   * When a logger built before it, and a logger built inside it, write the record of secrets
+   * Then nothing is written: the record is dropped, or the logger is not built
+   */
+  it.each([
+    [
+      'Set',
+      class extends Set<unknown> {
+        override has(): boolean {
+          return false
+        }
+      }
+    ],
+    [
+      'Map',
+      class extends Map<unknown, unknown> {
+        override get(): undefined {
+          return undefined
+        }
+      }
+    ],
+    ['String', (): string => '']
+  ] as const)('drops the record while %s answers otherwise', (name, replacement) => {
+    for (const prebuilt of [build(), undefined]) {
+      const { lines } = writtenWith(
+        globalThis,
+        name,
+        prebuilt,
+        replacement as unknown as Replacement
+      )
+
+      expect(lines.join('\n')).not.toMatch(LEAK)
+      expect(lines).toHaveLength(0)
+    }
+  })
+
+  /**
+   * Given each global assigned the very binding it already holds
+   * When the check runs
+   * Then it answers intact: only a replacement is refused
+   */
+  it('reports nothing for a global assigned the binding it already was', () => {
+    const loaded = evaluated()
+    for (const name of GLOBALS) {
+      const original = describeMember(globalThis, name) as PropertyDescriptor
+      define(globalThis, name, { ...original })
+    }
+
+    expect(loaded.pinoBuiltinsIntact()).toBe(true)
+  })
+})

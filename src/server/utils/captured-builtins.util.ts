@@ -215,14 +215,56 @@ for (let at = 0; at < GUARDED_BUILTINS.length; at++) {
 }
 
 /**
- * Whether every built-in member of {@link GUARDED_BUILTINS} is the one the module loaded with. A method
- * the logger cannot capture, because Pino or the language reads it (`Array.prototype.shift`, the `next`
- * of a string iterator), would answer for the names to hide: one that was replaced makes a record be
- * dropped, whole, and a URL path be redacted whole.
+ * The globals that hold the members of {@link GUARDED_BUILTINS}, or whose prototypes do, by name. The
+ * code reads them by name when it runs, so a program that replaces one as a whole (`globalThis.Reflect`,
+ * `globalThis.Set`) would be read in its place while every member the table compares stays as loaded.
+ * Each is read by name rather than through a list of names: a keyed read of the global object cost
+ * about 0.4 µs a check, and a named read cost too little to measure.
+ */
+const scope = globalThis
+const loaded = {
+  Array: scope.Array,
+  ArrayBuffer: scope.ArrayBuffer,
+  Buffer: scope.Buffer,
+  Function: scope.Function,
+  Map: scope.Map,
+  Math: scope.Math,
+  Number: scope.Number,
+  Object: scope.Object,
+  Reflect: scope.Reflect,
+  RegExp: scope.RegExp,
+  Set: scope.Set,
+  String: scope.String
+}
+
+/** Whether each of those globals is still bound to the value it held when the module loaded. */
+function globalsIntact(): boolean {
+  return (
+    scope.Array === loaded.Array &&
+    scope.ArrayBuffer === loaded.ArrayBuffer &&
+    scope.Buffer === loaded.Buffer &&
+    scope.Function === loaded.Function &&
+    scope.Map === loaded.Map &&
+    scope.Math === loaded.Math &&
+    scope.Number === loaded.Number &&
+    scope.Object === loaded.Object &&
+    scope.Reflect === loaded.Reflect &&
+    scope.RegExp === loaded.RegExp &&
+    scope.Set === loaded.Set &&
+    scope.String === loaded.String
+  )
+}
+
+/**
+ * Whether every built-in member of {@link GUARDED_BUILTINS}, and every global that holds one, is the one
+ * the module loaded with. A method the logger cannot capture, because Pino or the language reads it
+ * (`Array.prototype.shift`, the `next` of a string iterator), would answer for the names to hide: one
+ * that was replaced makes a record be dropped, whole, and a URL path be redacted whole.
  *
  * @returns `false` when any of them was replaced after the module loaded.
  */
 export function pinoBuiltinsIntact(): boolean {
+  if (!globalsIntact()) return false
   for (let at = 0; at < guardedHolders.length; at++) {
     if (
       (guardedHolders[at] as Record<Member, unknown>)[guardedMembers[at] as Member] !==

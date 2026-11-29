@@ -33,6 +33,9 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
+//   - 2026-11-29 — server: 52,381 B real -> 52,411 B budget (51.18 KiB), measured + 30 by the same
+//     rule. What the bytes bought: the built-in guard also compares the twelve globals that hold
+//     the members it checks, so a global replaced as a whole is refused like a replaced member.
 //   - 2026-11-28 — server: 52,285 B real -> 52,315 B budget (51.09 KiB), measured + 30 by the same
 //     rule. What the bytes bought, both in 1.5.0: 3 B of copied-stack fixes in #369, made after
 //     52,256 was recorded, and 26 B in #370, where the built-in guard reads its iterator
@@ -445,7 +448,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //     headroom defeats bloat detection; 1.0 KiB still absorbs years of
 //     constant/type growth while catching a real regression).
 const BUDGETS = [
-  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 52_315 },
+  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 52_411 },
   { name: 'shared (types + constants)', path: 'dist/shared/index.mjs', brotli: 1.0 * 1024 },
   {
     name: 'observability (metrics + health)',
