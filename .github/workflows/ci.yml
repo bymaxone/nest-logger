@@ -40,13 +40,25 @@ jobs:
       run-build: false # build + integrity + size verified in the `verify` job below
       unit-command: pnpm test:cov:all
       run-mutation: true
+      mutation-inventory: enforce
+      mutation-dispatch: true
       mutation-source-globs: '^(src/)'
-      # The per-push run is incremental and finishes in minutes; this ceiling is for the cold
-      # one — the first run after enabling incremental, and any run whose baseline expired.
-      # Measured cold, with 2 runner processes: 41 to 90 minutes on the hosted runner, 66 on a
-      # laptop; see `mutation-full.yml`. The job is CANCELLED rather than failed when the ceiling
-      # lands, which reads as an infrastructure blip instead of a budget.
+      # The per-push run is incremental and finishes in minutes.
+      # On the default branch a run that would be cold is not made here: full-mutation starts
+      # mutation-full instead. Only a manual dispatch of another branch makes a cold run in this job.
+      # The ceiling is for that cold run. Measured cold, with 2 runner processes: 41 to 90 minutes on
+      # the hosted runner, 66 on a laptop; see `mutation-full.yml`.
+      # A job that reaches the ceiling is CANCELLED rather than failed, which reads as an
+      # infrastructure blip instead of a budget.
       mutation-timeout-minutes: 150
+
+  # On the default branch a run that would be cold is left to mutation-full, which this job starts.
+  full-mutation:
+    needs: ci
+    if: ${{ !cancelled() && needs.ci.outputs.mutation-full-needed == 'true' }}
+    permissions:
+      actions: write
+    uses: bymaxone/.github/.github/workflows/mutation-dispatch.yml@v1
 
   # Library-specific verification: full build, output integrity across every
   # subpath, and the brotli bundle-size budget.
