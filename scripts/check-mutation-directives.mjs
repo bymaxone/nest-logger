@@ -1,5 +1,5 @@
 /**
- * @fileoverview Mutation-directive gate — proves every `// Stryker` comment in the
+ * @fileoverview Mutation-directive gate — proves every Stryker directive comment in the
  * production source is one Stryker actually parses, and that it carries the reason
  * that makes the mutation score an accounting rather than a number.
  * @layer scripts
@@ -8,6 +8,12 @@
  *
  *     /^\s?Stryker (disable|restore)(?: (next-line))? ([a-zA-Z, ]+)(?::(.+)?)?/
  *
+ * It applies it to the text of a comment of either kind:
+ * on its own line, after code, between two arguments. So this gate reads every comment,
+ * found by parsing the file, which leaves a string or JSX text that spells one alone.
+ * That includes one before a closing brace or at the end of a file, which Stryker never
+ * reaches: it silences nothing, and is held to the same grammar.
+ *
  * Two properties of it are easy to violate and impossible to notice:
  *
  * - The mutator list accepts letters, commas and spaces only, and the reason is
@@ -15,20 +21,26 @@
  *   silences the mutant, but the reason is dropped and the report shows Stryker's
  *   fallback text, `Ignored using a comment`. The justification stays in the source
  *   and never reaches the reader of the report.
- * - The reason ends at the end of the comment line. Wrapped onto a second `//` line,
- *   the report keeps a truncated half-sentence. Detecting that wrap is a judgement about
- *   prose, so it is deliberately narrow: it fires only on a following comment that resumes
- *   mid-sentence and belongs to no other tool. A comment that opens a sentence of its own,
+ * - The reason ends at the end of the line. Wrapped onto a second line of a block comment,
+ *   or onto a following `//` line, the report keeps a truncated half-sentence. Detecting
+ *   that wrap is a judgement about prose, so it is deliberately narrow: it fires only on text
+ *   that resumes mid-sentence and belongs to no other tool. A sentence that opens on its own,
  *   and an `eslint-disable`/`@ts-expect-error` under the directive, are left alone — a gate
  *   that fails the build on a legitimate adjacent comment would be worse than the miss.
  *
  * An unknown mutator name is worse than either: the rule matches nothing, so the
  * mutant is never ignored at all. Stryker only warns about that while a mutation run
- * is happening, which on this repo is post-merge — too late to block the change.
+ * is happening, and the shared CI workflows start none on a pull request — too late
+ * to block the change.
  *
  * The mutator list is read from the installed Stryker. It lives behind an internal
- * path, so a failure to load it downgrades that single check to a notice rather than
- * failing the build on a Stryker upgrade.
+ * path, and a failure to load it fails the gate: without the list a directive that
+ * silences nothing would pass.
+ *
+ * The list is version-specific and is read from the Stryker installed in the tree under
+ * inspection. Instrumenter releases add and rename mutators, so the same directive can be
+ * valid in one repository and silence nothing in another; only that tree's own Stryker
+ * can say which.
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs'
@@ -36,11 +48,19 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import ts from 'typescript'
+
 /** The directive grammar, copied from Stryker's own `DirectiveBookkeeper`. */
 const DIRECTIVE_RE = /^\s?Stryker (disable|restore)(?: (next-line))? ([a-zA-Z, ]+)(?::(.+)?)?/
 
-/** Matches every `// Stryker …` line, including the malformed ones the regex above rejects. */
-const COMMENT_RE = /^\s*\/\/\s*Stryker\b/
+/** A line comment that opens with the word, including the malformed ones the regex above rejects. */
+const LINE_ATTEMPT_RE = /^\s*Stryker\b/
+
+/**
+ * A block comment that tries to be a directive. It asks for the verb, because a documentation
+ * block may well open a sentence with the tool's name.
+ */
+const BLOCK_ATTEMPT_RE = /^[\s*]*Stryker\s+(?:disable|restore)\b/
 
 /** Wildcard accepted by Stryker in place of a mutator name. */
 const WILDCARD = 'all'
@@ -61,24 +81,28 @@ const TOOL_DIRECTIVE_RE =
 /**
  * Resolves the mutator names the installed Stryker knows about.
  *
- * @returns {Promise<readonly string[] | null>} The names, or `null` when the internal
- *   module cannot be loaded — the caller then skips the name check.
+ * @returns {Promise<readonly string[]>} The names.
+ * @throws {Error} When the internal module cannot be loaded or exports no mutator.
  */
 async function loadMutatorNames() {
-  try {
-    const require = createRequire(import.meta.url)
-    // The instrumenter is a transitive dependency, so under pnpm's strict layout it is
-    // reachable from `core`'s own directory rather than from this package's root. `paths`
-    // entries are directories to start the `node_modules` walk from, hence the `dirname`.
-    const core = dirname(require.resolve('@stryker-mutator/core'))
-    const entry = require.resolve('@stryker-mutator/instrumenter', { paths: [core] })
-    const mutators = join(dirname(entry), 'mutators', 'index.js')
-    const module = await import(pathToFileURL(mutators).href)
-    const names = module.allMutators?.map((/** @type {{ name: string }} */ m) => m.name)
-    return Array.isArray(names) && names.length > 0 ? names : null
-  } catch {
-    return null
+  // Resolved from the tree being inspected, not from this file. The two differ the
+  // moment the script is run against another checkout, and then the mutator list
+  // comes from the wrong Stryker: a directive naming a mutator its own Stryker has
+  // and this one does not is reported as silencing nothing, which is a false
+  // positive of the most expensive kind -- acting on it deletes a working directive.
+  const require = createRequire(join(process.cwd(), 'package.json'))
+  // The instrumenter is a transitive dependency, so under pnpm's strict layout it is
+  // reachable from `core`'s own directory rather than from this package's root. `paths`
+  // entries are directories to start the `node_modules` walk from, hence the `dirname`.
+  const core = dirname(require.resolve('@stryker-mutator/core'))
+  const entry = require.resolve('@stryker-mutator/instrumenter', { paths: [core] })
+  const mutators = join(dirname(entry), 'mutators', 'index.js')
+  const module = await import(pathToFileURL(mutators).href)
+  const names = module.allMutators?.map((/** @type {{ name: string }} */ m) => m.name)
+  if (!Array.isArray(names) || names.length === 0) {
+    throw new Error('The installed Stryker instrumenter exports no mutator names.')
   }
+  return names
 }
 
 /**
@@ -100,22 +124,66 @@ function sourceFiles(dir) {
 }
 
 /**
+ * Lists the comments of a file in the order they stand.
+ *
+ * @param {string} file Path, which decides whether the text is read as TSX.
+ * @param {string} text The file's content.
+ * @returns {Array<{ line: number, block: boolean, value: string, after: string }>} Each comment
+ *   with its first line, its text without delimiters and the source that follows it.
+ */
+function comments(file, text) {
+  const kind = file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind)
+  /** @type {Map<number, import('typescript').CommentRange>} */
+  const ranges = new Map()
+  /** @type {import('typescript').Node[]} */
+  const jsxTexts = []
+
+  const visit = (/** @type {import('typescript').Node} */ node) => {
+    // JSX text may spell a comment: its span is set aside, since a neighbouring token's scan reaches into it.
+    if (node.kind === ts.SyntaxKind.JsxText) jsxTexts.push(node)
+    // A documentation node lies inside a comment already found.
+    if (node.kind >= ts.SyntaxKind.FirstJSDocNode && node.kind <= ts.SyntaxKind.LastJSDocNode)
+      return
+    const found = [
+      ...(ts.getLeadingCommentRanges(text, node.pos) ?? []),
+      ...(ts.getTrailingCommentRanges(text, node.end) ?? [])
+    ]
+    for (const range of found) ranges.set(range.pos, range)
+    node.getChildren(source).forEach(visit)
+  }
+  visit(source)
+
+  return [...ranges.values()]
+    .filter(({ pos }) => !jsxTexts.some((spelt) => pos >= spelt.pos && pos < spelt.end))
+    .sort((a, b) => a.pos - b.pos)
+    .map(({ pos, end, kind: type }) => {
+      const block = type === ts.SyntaxKind.MultiLineCommentTrivia
+      return {
+        line: source.getLineAndCharacterOfPosition(pos).line + 1,
+        block,
+        value: text.slice(pos + 2, block ? end - 2 : end),
+        after: text.slice(end)
+      }
+    })
+}
+
+/**
  * Collects every grammar violation in one file.
  *
  * @param {string} file Path to inspect.
- * @param {ReadonlySet<string> | null} knownMutators Lowercased mutator names Stryker accepts,
- *   or `null` to skip that check. A set, so the lookup does not rescan the list per directive.
+ * @param {ReadonlySet<string>} knownMutators Lowercased mutator names Stryker accepts.
+ *   A set, so the lookup does not rescan the list per directive.
  * @returns {Array<{ file: string, line: number, problem: string, hint: string }>} Violations found.
  */
 function inspect(file, knownMutators) {
-  const lines = readFileSync(file, 'utf8').split('\n')
   const problems = []
 
-  lines.forEach((line, index) => {
-    if (!COMMENT_RE.test(line)) return
+  for (const { line, block, value, after } of comments(file, readFileSync(file, 'utf8'))) {
+    if (!(block ? BLOCK_ATTEMPT_RE : LINE_ATTEMPT_RE).test(value)) continue
 
-    const at = { file, line: index + 1 }
-    const match = DIRECTIVE_RE.exec(line.trim().slice(2))
+    const at = { file, line }
+    const match = DIRECTIVE_RE.exec(value)
 
     if (!match) {
       problems.push({
@@ -123,7 +191,7 @@ function inspect(file, knownMutators) {
         problem: 'not a directive Stryker can parse — it is an ordinary comment',
         hint: 'use "// Stryker disable next-line <Mutator>: <reason>"'
       })
-      return
+      continue
     }
 
     const [, kind, , mutators, reason] = match
@@ -137,7 +205,7 @@ function inspect(file, knownMutators) {
         })
         continue
       }
-      if (mutator === WILDCARD || !knownMutators) continue
+      if (mutator === WILDCARD) continue
       if (!knownMutators.has(mutator.toLowerCase())) {
         problems.push({
           ...at,
@@ -148,20 +216,23 @@ function inspect(file, knownMutators) {
     }
 
     // A `restore` carries no reason by design: it lifts a rule rather than justifying one.
-    if (kind === 'restore') return
+    if (kind === 'restore') continue
 
     if (!reason?.trim()) {
       problems.push({
         ...at,
-        problem: line.includes(' -- ')
+        problem: value.includes(' -- ')
           ? 'reason written after "--", which Stryker does not read — the report will say "Ignored using a comment"'
           : 'no reason — the report will say "Ignored using a comment"',
         hint: 'put the reason after a colon: "<Mutator>: <why the mutant is equivalent>"'
       })
-      return
+      continue
     }
 
-    const next = lines[index + 1]?.trim() ?? ''
+    // The rest of a wrapped reason: further down the same block comment, or on the next line.
+    const rest = block ? value.slice(match[0].length) : ''
+    const inside = rest.split('\n')[1]?.replace(/^\s*\*?/, '') ?? ''
+    const next = block ? `//${inside}` : (after.split('\n')[1]?.trim() ?? '')
     if (CONTINUATION_RE.test(next) && !TOOL_DIRECTIVE_RE.test(next)) {
       problems.push({
         ...at,
@@ -169,17 +240,13 @@ function inspect(file, knownMutators) {
         hint: 'keep the whole reason on the directive line'
       })
     }
-  })
+  }
 
   return problems
 }
 
 const mutatorNames = await loadMutatorNames()
-if (!mutatorNames) {
-  console.log('• mutator names unavailable from the installed Stryker — skipping that check')
-}
-
-const knownMutators = mutatorNames ? new Set(mutatorNames.map((name) => name.toLowerCase())) : null
+const knownMutators = new Set(mutatorNames.map((name) => name.toLowerCase()))
 
 const problems = sourceFiles('src').flatMap((file) => inspect(file, knownMutators))
 
@@ -188,7 +255,7 @@ if (problems.length > 0) {
     console.error(`✖ ${file}:${line} — ${problem}`)
     console.error(`  ${hint}`)
   }
-  if (mutatorNames && problems.some(({ problem }) => problem.startsWith('unknown mutator'))) {
+  if (problems.some(({ problem }) => problem.startsWith('unknown mutator'))) {
     console.error(`\nMutators Stryker accepts: ${mutatorNames.join(', ')}`)
   }
   console.error(`\n${problems.length} malformed Stryker directive(s).`)
