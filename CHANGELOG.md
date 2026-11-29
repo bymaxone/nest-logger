@@ -20,7 +20,7 @@ heading here.
 
 ### Documentation
 
-- The README no longer says that the built-in guard leaves out the members the redaction of names, the error-text exemption, the error parts, the mixin merge, the truncation and the bounded text call. The guard's table holds the members those files call on the globals it compares, and a spec fails for one it does not; `JSON.stringify`, which the truncation calls, is outside it.
+- The README no longer says that the built-in guard leaves out the members the redaction of names, the error-text exemption, the error parts, the mixin merge, the truncation and the bounded text call. `src/server/builtins-scan.spec.ts` holds the guard's table to the calls of the files it scans, and names with a reason each member it leaves out; `JSON.stringify`, which the truncation calls, is one of those.
 
 ## [1.5.0] - 2026-11-28
 
