@@ -15,6 +15,7 @@
  * One function rather than one per stage, so both reports share a wire shape and
  * an operator greps a single `logKey` regardless of which stage failed.
  */
+import { weakMapGet, weakMapHas, weakMapSet } from './captured-builtins.util'
 import { toBoundedMessage, toSingleLineMessage } from './escape-log-text.util'
 import { isError } from './is-error.util'
 import { withBinaryAsSizeForText } from './own-field-policy.util'
@@ -224,8 +225,8 @@ const resolvedMinLevels = new WeakMap<object, LogLevel | undefined>()
  * ```
  */
 export function safeMinLevel(destination: { readonly minLevel?: LogLevel }): LogLevel | undefined {
-  if (resolvedMinLevels.has(destination)) {
-    return resolvedMinLevels.get(destination)
+  if (weakMapHas(resolvedMinLevels, destination)) {
+    return weakMapGet(resolvedMinLevels, destination)
   }
   let resolved: LogLevel | undefined
   try {
@@ -238,6 +239,6 @@ export function safeMinLevel(destination: { readonly minLevel?: LogLevel }): Log
     // emptying the block changed no output for any input — and an equivalent
     // mutant that can be deleted instead of annotated should be.
   }
-  resolvedMinLevels.set(destination, resolved)
+  weakMapSet(resolvedMinLevels, destination, resolved)
   return resolved
 }

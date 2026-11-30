@@ -17,7 +17,13 @@
 
 import { bareDescriptor } from './bare-descriptor.util'
 import { cutText, MAX_TEXT_LENGTH } from './bounded-text.util'
-import { capturedSet, lowerCase, matchesPattern } from './captured-builtins.util'
+import {
+  capturedSet,
+  lowerCase,
+  matchesPattern,
+  weakSetAdd,
+  weakSetHas
+} from './captured-builtins.util'
 import { splitCensoredHeader } from './censor-stack-header.util'
 import { readStackText } from './error-stack-text.util'
 import { escapeControlCharacters } from './escape-log-text.util'
@@ -290,7 +296,7 @@ function toSanitizedError(
       return { name: 'UnknownError', message: cutText(String(withBinaryAsSizeForText(value))) }
     }
 
-    seen.add(value)
+    weakSetAdd(seen, value)
     // Read once: the header censor looks for the text written to the node.
     const { message, name: rawName }: { message: string; name: unknown } = value
     const name = cutText(typeof rawName === 'string' ? rawName : 'Error')
@@ -555,7 +561,7 @@ function toSanitizedChild(
   walk: ErrorWalk
 ): SanitizedChild {
   // `WeakSet.has` answers `false` for a primitive, so no test of the type comes first.
-  if (seen.has(value as object)) {
+  if (weakSetHas(seen, value as object)) {
     return CIRCULAR_SENTINEL
   }
   return toSanitizedError(value, seen, depth, walk)

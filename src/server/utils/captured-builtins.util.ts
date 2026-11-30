@@ -23,6 +23,52 @@ export const setAdd = call.bind(Set.prototype.add) as (
   value: unknown
 ) => Set<unknown>
 
+/** `WeakMap.prototype.get`, as it was when the module loaded. */
+export const weakMapGet = call.bind(WeakMap.prototype.get) as <K extends object, V>(
+  map: WeakMap<K, V>,
+  key: NoInfer<K>
+) => V | undefined
+
+/** `WeakMap.prototype.set`, as it was when the module loaded. */
+export const weakMapSet = call.bind(WeakMap.prototype.set) as <K extends object, V>(
+  map: WeakMap<K, V>,
+  key: NoInfer<K>,
+  value: NoInfer<V>
+) => WeakMap<K, V>
+
+/** `WeakMap.prototype.has`, as it was when the module loaded. */
+export const weakMapHas = call.bind(WeakMap.prototype.has) as <K extends object>(
+  map: WeakMap<K, unknown>,
+  key: NoInfer<K>
+) => boolean
+
+/** `WeakMap.prototype.delete`, as it was when the module loaded. */
+export const weakMapDelete = call.bind(WeakMap.prototype.delete) as <K extends object>(
+  map: WeakMap<K, unknown>,
+  key: NoInfer<K>
+) => boolean
+
+/** `WeakSet.prototype.add`, as it was when the module loaded. */
+export const weakSetAdd = call.bind(WeakSet.prototype.add) as <T extends object>(
+  set: WeakSet<T>,
+  value: NoInfer<T>
+) => WeakSet<T>
+
+/** `WeakSet.prototype.has`, as it was when the module loaded. */
+export const weakSetHas = call.bind(WeakSet.prototype.has) as <T extends object>(
+  set: WeakSet<T>,
+  value: NoInfer<T>
+) => boolean
+
+/** `Object.prototype.propertyIsEnumerable`, as it was when the module loaded. */
+export const isEnumerable = call.bind(Object.prototype.propertyIsEnumerable) as (
+  value: object,
+  key: PropertyKey
+) => boolean
+
+/** `JSON.stringify`, as it was when the module loaded; it does not read its receiver. */
+export const stringify: typeof JSON.stringify = JSON.stringify
+
 /** `String.prototype.toLowerCase`, as it was when the module loaded. */
 export const lowerCase = call.bind(String.prototype.toLowerCase) as (text: string) => string
 
@@ -195,6 +241,7 @@ export const GUARDED_BUILTINS: ReadonlyArray<readonly [object, ReadonlyArray<Mem
   ],
   [Math, ['max', 'min']],
   [Number, ['isInteger']],
+  [JSON, ['stringify']],
   [nextOf(guardedHolders[Symbol.iterator]()), ['next']],
   [nextOf((typeof nextOf)[Symbol.iterator]()), ['next']],
   [nextOf(new Map()[Symbol.iterator]()), ['next']],
@@ -215,8 +262,9 @@ for (let at = 0; at < GUARDED_BUILTINS.length; at++) {
 }
 
 /**
- * The globals that hold the members of {@link GUARDED_BUILTINS}, or whose prototypes do, by name. The
- * code reads them by name when it runs, so a program that replaces one as a whole (`globalThis.Reflect`,
+ * The globals that hold the members of {@link GUARDED_BUILTINS}, or whose prototypes do, and the
+ * collections the redaction creates while it runs (`WeakMap`, `WeakSet`), by name. The code reads
+ * them by name when it runs, so a program that replaces one as a whole (`globalThis.Reflect`,
  * `globalThis.Set`) would be read in its place while every member the table compares stays as loaded.
  * Each is read by name rather than through a list of names: a keyed read of the global object cost
  * about 0.4 µs a check, and a named read cost too little to measure.
@@ -227,6 +275,7 @@ const loaded = {
   ArrayBuffer: scope.ArrayBuffer,
   Buffer: scope.Buffer,
   Function: scope.Function,
+  JSON: scope.JSON,
   Map: scope.Map,
   Math: scope.Math,
   Number: scope.Number,
@@ -234,7 +283,9 @@ const loaded = {
   Reflect: scope.Reflect,
   RegExp: scope.RegExp,
   Set: scope.Set,
-  String: scope.String
+  String: scope.String,
+  WeakMap: scope.WeakMap,
+  WeakSet: scope.WeakSet
 }
 
 /** Whether each of those globals is still bound to the value it held when the module loaded. */
@@ -244,6 +295,7 @@ function globalsIntact(): boolean {
     scope.ArrayBuffer === loaded.ArrayBuffer &&
     scope.Buffer === loaded.Buffer &&
     scope.Function === loaded.Function &&
+    scope.JSON === loaded.JSON &&
     scope.Map === loaded.Map &&
     scope.Math === loaded.Math &&
     scope.Number === loaded.Number &&
@@ -251,7 +303,9 @@ function globalsIntact(): boolean {
     scope.Reflect === loaded.Reflect &&
     scope.RegExp === loaded.RegExp &&
     scope.Set === loaded.Set &&
-    scope.String === loaded.String
+    scope.String === loaded.String &&
+    scope.WeakMap === loaded.WeakMap &&
+    scope.WeakSet === loaded.WeakSet
   )
 }
 

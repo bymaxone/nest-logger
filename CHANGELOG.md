@@ -17,10 +17,12 @@ heading here.
 - A global that holds a built-in the redaction reads (`Reflect`, `Set`, `String`...), replaced as a whole after the library was loaded, makes the logger drop the record and refuse to be built, as a replaced member of that global already did. Before, every member stayed the one loaded, so the guard answered intact while the code read the replacement.
 - An `Error` whose `stack` is not text is written with its name and message and no `stack`, as the logged error, as a cause and as an aggregate member. It could be written as `SanitizeFailed`, which lost both.
 - An `Error` written as data reads a `stack` that is not an own enumerable field once. A getter was read twice there and its second answer was written.
+- Redaction and the level of each destination now call the `WeakMap`, `WeakSet` and `Object.prototype` members captured at load.
+- The size bound measures an entry with the `JSON.stringify` captured at load, and a `JSON.stringify` replaced after the load drops the record, as a replaced member of the guard's table does.
 
 ### Documentation
 
-- The README no longer says that the built-in guard leaves out the members the redaction of names, the error-text exemption, the error parts, the mixin merge, the truncation and the bounded text call. `src/server/builtins-scan.spec.ts` holds the guard's table to the calls of the files it scans, and names with a reason each member it leaves out; `JSON.stringify`, which the truncation calls, is one of those.
+- The README no longer says that the built-in guard leaves out the members the redaction of names, the error-text exemption, the error parts, the mixin merge, the truncation and the bounded text call. `src/server/builtins-scan.spec.ts` holds the guard's table to the calls of the files it scans, and names with a reason each member it leaves out.
 
 ## [1.5.0] - 2026-11-28
 
