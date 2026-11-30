@@ -12,6 +12,8 @@ heading here.
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-11-30
+
 ### Fixed
 
 - A global that holds a built-in the redaction reads (`Reflect`, `Set`, `String`...), replaced as a whole after the library was loaded, makes the logger drop the record and refuse to be built, as a replaced member of that global already did. Before, every member stayed the one loaded, so the guard answered intact while the code read the replacement.
@@ -3710,7 +3712,8 @@ published `dist/` is identical — no runtime behaviour changes for consumers.
 - Professional CI suite: `ci.yml`, `bench.yml`, `codeql.yml`, `scorecard.yml`,
   `release.yml`, Dependabot, and issue templates
 
-[Unreleased]: https://github.com/bymaxone/nest-logger/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-logger/compare/v1.5.1...HEAD
+[1.5.1]: https://github.com/bymaxone/nest-logger/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/bymaxone/nest-logger/compare/v1.4.40...v1.5.0
 [1.4.40]: https://github.com/bymaxone/nest-logger/compare/v1.4.39...v1.4.40
 [1.4.39]: https://github.com/bymaxone/nest-logger/compare/v1.4.38...v1.4.39
