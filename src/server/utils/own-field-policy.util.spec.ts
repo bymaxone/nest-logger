@@ -42,6 +42,17 @@ describe('the module as loaded', () => {
       expect(loaded.ALL_OWN_FIELDS.safe).toBe(false)
     })
   })
+
+  // The size getters are read once, when the module loads, so only a load inside a test shows them.
+  it('reads the size of a typed array and of a DataView with the getters it took at load', () => {
+    jest.isolateModules(() => {
+      const loaded =
+        jest.requireActual<typeof import('./own-field-policy.util')>('./own-field-policy.util')
+
+      expect(loaded.withBinaryAsSize(new Uint8Array(5))).toBe('[Binary 5 bytes]')
+      expect(loaded.withBinaryAsSize(new DataView(new ArrayBuffer(7)))).toBe('[Binary 7 bytes]')
+    })
+  })
 })
 
 describe('createOwnFieldPolicy', () => {
