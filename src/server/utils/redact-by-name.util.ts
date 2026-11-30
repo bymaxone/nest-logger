@@ -690,7 +690,8 @@ type StartedCopy = { copy: Record<string, unknown>; stack: unknown }
  */
 function startCopy(value: object, asData: boolean): StartedCopy {
   const clone = isError(value) ? cloneError(value) : undefined
-  const copy = (clone !== undefined && !asData ? clone : {}) as Record<string, unknown>
+  const kept: object = clone !== undefined && !asData ? clone : {}
+  const copy = kept as Record<string, unknown>
   return { copy, stack: clone?.stack }
 }
 

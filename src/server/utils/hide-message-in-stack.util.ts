@@ -19,7 +19,10 @@ function failureTable(message: string): Int32Array {
   // A message of no characters has no table to fill: the loop starts at 1, so it stops there, not past it.
   const end = Math.max(1, message.length)
   for (let i = 1, matched = 0; i !== end; i += 1) {
-    while (matched > 0 && message[i] !== message[matched]) matched = table[matched - 1] as number
+    while (matched > 0 && message[i] !== message[matched]) {
+      const back = matched - 1
+      matched = table[back] as number
+    }
     if (message[i] === message[matched]) matched += 1
     table[i] = matched
   }
@@ -40,7 +43,10 @@ export function occurrences(stack: string, message: string): Span[] {
   const table = failureTable(searched)
   const spans: Array<[number, number]> = []
   for (let i = 0, matched = 0; i !== stack.length; i += 1) {
-    while (matched > 0 && stack[i] !== searched[matched]) matched = table[matched - 1] as number
+    while (matched > 0 && stack[i] !== searched[matched]) {
+      const back = matched - 1
+      matched = table[back] as number
+    }
     if (stack[i] === searched[matched]) matched += 1
     if (matched === searched.length) {
       const start = i + 1 - searched.length

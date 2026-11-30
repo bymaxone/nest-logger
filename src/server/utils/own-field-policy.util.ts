@@ -98,12 +98,13 @@ export function allowsOwnField(policy: OwnFieldPolicy, key: string): boolean {
  * should have been redacted, so the size is never read from the value's own `byteLength`.
  * The `?.` only keeps the import from throwing where a getter was deleted before this module loaded.
  */
-const TYPED_ARRAY_BYTE_LENGTH = Reflect.getOwnPropertyDescriptor(
+const typedArrayByteLength = Reflect.getOwnPropertyDescriptor(
   Object.getPrototypeOf(Uint8Array.prototype) as object,
   'byteLength'
-)?.get as (this: ArrayBufferView) => number
-const DATA_VIEW_BYTE_LENGTH = Reflect.getOwnPropertyDescriptor(DataView.prototype, 'byteLength')
-  ?.get as (this: ArrayBufferView) => number
+)?.get
+const dataViewByteLength = Reflect.getOwnPropertyDescriptor(DataView.prototype, 'byteLength')?.get
+const TYPED_ARRAY_BYTE_LENGTH = typedArrayByteLength as (this: ArrayBufferView) => number
+const DATA_VIEW_BYTE_LENGTH = dataViewByteLength as (this: ArrayBufferView) => number
 
 /** The size of a DataView, which is zero when none of its bytes can be read. */
 function dataViewSize(view: ArrayBufferView): number {

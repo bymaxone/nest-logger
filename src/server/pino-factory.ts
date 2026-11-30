@@ -603,12 +603,10 @@ function buildRecordFormatter(
   const redactStack = (stack: string): string =>
     (redactSerialized({ stack }) as { stack: string }).stack
   return (record) => {
-    const redacted = redactRecord(
-      hostSerializesRequest
-        ? record
-        : withSerializedRequest(record, options.http.secretPathSegments),
-      true
-    ) as Record<string, unknown>
+    const source = hostSerializesRequest
+      ? record
+      : withSerializedRequest(record, options.http.secretPathSegments)
+    const redacted = redactRecord(source, true) as Record<string, unknown>
     // The cut follows every censor, so it can never precede a rule that needs the whole string,
     // and it precedes the fields the library derives, which are written whole after it.
     const bounded =

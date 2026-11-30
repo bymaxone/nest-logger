@@ -34,7 +34,7 @@ const EXEMPT: Readonly<Record<string, string>> = {
     'a wait for the next drain poll (the second of two such lines): resolved by a timer callback, no outcome is read',
   'server/destinations/pretty-dev.destination.ts|a new Promise|await new Promise<void>((resolve, reject) => {':
     'the end of a stream the destination owns: resolved by its own callback, no outcome of consumer code is read',
-  'server/utils/native-promise.util.ts|the captured intrinsic|export const IntrinsicPromise = Object.getPrototypeOf((async (): Promise<void> => undefined)())':
+  'server/utils/native-promise.util.ts|the captured intrinsic|export const IntrinsicPromise = Object.getPrototypeOf(settleNothing())':
     'captured: the definition, taken from an async function',
   'server/utils/native-promise.util.ts|the captured intrinsic|const nativeThen = Function.prototype.call.bind(IntrinsicPromise.prototype.then) as (':
     'captured: the then of the intrinsic prototype, bound once at load',
@@ -46,7 +46,7 @@ const EXEMPT: Readonly<Record<string, string>> = {
     'captured: the own constructor given to a promise that is dropped',
   'server/utils/native-promise.util.ts|the captured intrinsic|const descriptor = ownDescriptor(IntrinsicPromise, Symbol.species)':
     'captured: the species descriptor of the intrinsic, read as an own accessor, at load and at every check',
-  'observability/logger-health.indicator.ts|the captured intrinsic|const IntrinsicPromise = Object.getPrototypeOf((async (): Promise<void> => undefined)())':
+  'observability/logger-health.indicator.ts|the captured intrinsic|const IntrinsicPromise = Object.getPrototypeOf(settleNothing()).constructor as PromiseConstructor':
     'captured: the capture itself, from an async function',
   'observability/logger-health.indicator.ts|the captured intrinsic|const answer = new IntrinsicPromise<HealthIndicatorResult>((resolve) => {':
     'captured: the verdict is delivered by a promise built from the intrinsic constructor',
