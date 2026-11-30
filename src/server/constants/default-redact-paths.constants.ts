@@ -199,4 +199,4 @@ export const DEFAULT_REDACT_PATHS: readonly string[] = [
   ...REDACT_COMMON_FIELDS,
   ...REDACT_COMMON_FIELDS.flatMap((field) => depth(field)),
   ...REDACT_ABSOLUTE_PATHS
-] as const
+]

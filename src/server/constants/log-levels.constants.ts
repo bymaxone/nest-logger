@@ -20,10 +20,11 @@ export const PINO_LEVEL_NUMBERS: Record<LogLevel, number> = Object.freeze({
  * {@link PINO_LEVEL_NUMBERS} so the two cannot drift, then frozen so it is
  * read-only at runtime.
  */
+const LEVEL_ENTRIES = Object.entries(PINO_LEVEL_NUMBERS).map(
+  ([name, num]): [number, LogLevel] => [num, name as LogLevel] // keys of PINO_LEVEL_NUMBERS are always LogLevel
+)
 export const PINO_LEVEL_NAMES: Record<number, LogLevel> = Object.freeze(
-  Object.fromEntries(
-    Object.entries(PINO_LEVEL_NUMBERS).map(([name, num]) => [num, name as LogLevel]) // keys of PINO_LEVEL_NUMBERS are always LogLevel
-  ) as Record<number, LogLevel> // Object.fromEntries infers Record<string, V>; numeric index is intentional for level lookups
+  Object.fromEntries(LEVEL_ENTRIES) as Record<number, LogLevel> // Object.fromEntries infers Record<string, V>; numeric index is intentional for level lookups
 )
 
 /**

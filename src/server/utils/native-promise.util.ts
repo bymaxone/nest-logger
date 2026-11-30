@@ -10,7 +10,8 @@
 import { types } from 'node:util'
 
 /** The intrinsic `Promise`, taken from an async function so a `globalThis.Promise` set before the load is not it. */
-export const IntrinsicPromise = Object.getPrototypeOf((async (): Promise<void> => undefined)())
+const settleNothing = async (): Promise<void> => undefined
+export const IntrinsicPromise = Object.getPrototypeOf(settleNothing())
   .constructor as PromiseConstructor
 
 const hasOwn = Object.hasOwn

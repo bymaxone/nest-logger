@@ -12,8 +12,8 @@ import { LOGGER_OBSERVABILITY_TOKEN } from '@bymax-one/nest-logger'
 import type { ILoggerObservability } from '@bymax-one/nest-logger'
 
 /** The intrinsic `Promise`, taken from an async function so a `globalThis.Promise` set before the load is not it. */
-const IntrinsicPromise = Object.getPrototypeOf((async (): Promise<void> => undefined)())
-  .constructor as PromiseConstructor
+const settleNothing = async (): Promise<void> => undefined
+const IntrinsicPromise = Object.getPrototypeOf(settleNothing()).constructor as PromiseConstructor
 const define = Object.defineProperty
 
 /** The name of the indicator in the readiness response. */
@@ -48,9 +48,10 @@ export class LoggerHealthIndicator implements IHealthIndicator {
     // No prototype: an object that resolves a promise is asked for its `then`, and one planted on
     // `Object.prototype` would answer for the verdict.
     // Frozen: the same object reaches whoever awaits it, and nothing may change the verdict on the way.
+    const status = hasHealthySink ? 'up' : 'down'
     const verdict = Object.freeze({
       __proto__: null,
-      status: hasHealthySink ? 'up' : 'down',
+      status,
       details: Object.freeze({ destinations, failedInit, writeFailing })
     }) as HealthIndicatorResult
     const answer = new IntrinsicPromise<HealthIndicatorResult>((resolve) => {
