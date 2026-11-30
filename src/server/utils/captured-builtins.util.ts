@@ -26,38 +26,38 @@ export const setAdd = call.bind(Set.prototype.add) as (
 /** `WeakMap.prototype.get`, as it was when the module loaded. */
 export const weakMapGet = call.bind(WeakMap.prototype.get) as <K extends object, V>(
   map: WeakMap<K, V>,
-  key: K
+  key: NoInfer<K>
 ) => V | undefined
 
 /** `WeakMap.prototype.set`, as it was when the module loaded. */
 export const weakMapSet = call.bind(WeakMap.prototype.set) as <K extends object, V>(
   map: WeakMap<K, V>,
-  key: K,
-  value: V
+  key: NoInfer<K>,
+  value: NoInfer<V>
 ) => WeakMap<K, V>
 
 /** `WeakMap.prototype.has`, as it was when the module loaded. */
 export const weakMapHas = call.bind(WeakMap.prototype.has) as <K extends object>(
   map: WeakMap<K, unknown>,
-  key: K
+  key: NoInfer<K>
 ) => boolean
 
 /** `WeakMap.prototype.delete`, as it was when the module loaded. */
 export const weakMapDelete = call.bind(WeakMap.prototype.delete) as <K extends object>(
   map: WeakMap<K, unknown>,
-  key: K
+  key: NoInfer<K>
 ) => boolean
 
 /** `WeakSet.prototype.add`, as it was when the module loaded. */
 export const weakSetAdd = call.bind(WeakSet.prototype.add) as <T extends object>(
   set: WeakSet<T>,
-  value: T
+  value: NoInfer<T>
 ) => WeakSet<T>
 
 /** `WeakSet.prototype.has`, as it was when the module loaded. */
 export const weakSetHas = call.bind(WeakSet.prototype.has) as <T extends object>(
   set: WeakSet<T>,
-  value: T
+  value: NoInfer<T>
 ) => boolean
 
 /** `Object.prototype.propertyIsEnumerable`, as it was when the module loaded. */
