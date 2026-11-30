@@ -5,7 +5,9 @@
  * a rejection nobody absorbs.
  *
  * Layer: server, tests. The static is replaced only for the synchronous call that would read it and
- * restored at once, so no case holds the replacement across an await.
+ * restored at once, so no case holds the replacement across an await. Whether a case leaves a
+ * rejection to the process is counted in a process of its own by
+ * `test/e2e/unhandled-rejection.process.e2e-spec.ts`: a listener here never fires.
  */
 import { LoggerHealthIndicator } from '../observability/logger-health.indicator'
 
@@ -252,8 +254,6 @@ describe('Promise.resolve replaced after the library loaded', () => {
    * Then the refusal is reported to the caller and no rejection is left to the process
    */
   it('leaves no unhandled rejection when a refused wait is never read', async () => {
-    const unhandled = jest.fn()
-    process.on('unhandledRejection', unhandled)
     const root = Object.prototype as unknown as { then?: unknown }
     Object.defineProperty(root, 'then', { value: undefined, configurable: true })
 
@@ -269,10 +269,8 @@ describe('Promise.resolve replaced after the library loaded', () => {
     }
     await tick()
     await tick()
-    process.off('unhandledRejection', unhandled)
 
     expect(refusal).toBeInstanceOf(PromiseTamperedError)
-    expect(unhandled).not.toHaveBeenCalled()
   })
 
   /**
@@ -281,8 +279,6 @@ describe('Promise.resolve replaced after the library loaded', () => {
    * Then the failure is recorded once and the rejection of the answered promise is not left to the process
    */
   it('absorbs the promise a refused write already holds', async () => {
-    const unhandled = jest.fn()
-    process.on('unhandledRejection', unhandled)
     const health = new DestinationHealth()
     const destination: ILogDestination = {
       name: 'sink',
@@ -301,10 +297,8 @@ describe('Promise.resolve replaced after the library loaded', () => {
     await tick()
     await tick()
     stderr.mockRestore()
-    process.off('unhandledRejection', unhandled)
 
     expect(health.failedWriteTotal(destination)).toBe(1)
-    expect(unhandled).not.toHaveBeenCalled()
   })
 
   /**
@@ -357,8 +351,6 @@ describe('Promise.resolve replaced after the library loaded', () => {
   it('absorbs a rejection under a constructor whose species throws', (done) => {
     const prototype = Promise.prototype as unknown as { constructor: unknown }
     const realConstructor = prototype.constructor
-    const unhandled = jest.fn()
-    process.on('unhandledRejection', unhandled)
     const Stand = function Stand() {} as unknown as { [Symbol.species]: unknown }
     Object.defineProperty(Stand, Symbol.species, {
       get: () => {
@@ -372,8 +364,6 @@ describe('Promise.resolve replaced after the library loaded', () => {
     setImmediate(() => {
       setImmediate(() => {
         prototype.constructor = realConstructor
-        process.off('unhandledRejection', unhandled)
-        expect(unhandled).not.toHaveBeenCalled()
         done()
       })
     })
@@ -387,8 +377,6 @@ describe('Promise.resolve replaced after the library loaded', () => {
   it('leaves nothing unhandled when a hook plants a throwing species and rejects', (done) => {
     const prototype = Promise.prototype as unknown as { constructor: unknown }
     const realConstructor = prototype.constructor
-    const unhandled = jest.fn()
-    process.on('unhandledRejection', unhandled)
     const Stand = function Stand() {} as unknown as { [Symbol.species]: unknown }
     Object.defineProperty(Stand, Symbol.species, {
       get: () => {
@@ -405,8 +393,6 @@ describe('Promise.resolve replaced after the library loaded', () => {
     setImmediate(() => {
       setImmediate(() => {
         prototype.constructor = realConstructor
-        process.off('unhandledRejection', unhandled)
-        expect(unhandled).not.toHaveBeenCalled()
         done()
       })
     })
@@ -505,8 +491,6 @@ describe('Promise.resolve replaced after the library loaded', () => {
    * Then the call is settled, and nothing is left to the process
    */
   it('settles and leaves nothing unhandled when clearTimeout throws', async () => {
-    const unhandled = jest.fn()
-    process.on('unhandledRejection', unhandled)
     const clear = jest.spyOn(global, 'clearTimeout').mockImplementation(() => {
       throw new Error('clear')
     })
@@ -519,10 +503,8 @@ describe('Promise.resolve replaced after the library loaded', () => {
     }
     await tick()
     await tick()
-    process.off('unhandledRejection', unhandled)
 
     expect(settled).toBeUndefined()
-    expect(unhandled).not.toHaveBeenCalled()
   })
 
   /**
@@ -593,8 +575,6 @@ describe('Promise.resolve replaced after the library loaded', () => {
    * Then it still carries that constructor, and its rejection is not left to the process
    */
   it('keeps the own constructor of a consumer promise', async () => {
-    const unhandled = jest.fn()
-    process.on('unhandledRejection', unhandled)
     const mine = function Mine() {}
     const consumer = Promise.reject(new Error('dropped'))
     Object.defineProperty(consumer, 'constructor', { value: mine, configurable: true })
@@ -602,10 +582,8 @@ describe('Promise.resolve replaced after the library loaded', () => {
     absorb(consumer)
     await tick()
     await tick()
-    process.off('unhandledRejection', unhandled)
 
     expect(Object.getOwnPropertyDescriptor(consumer, 'constructor')?.value).toBe(mine)
-    expect(unhandled).not.toHaveBeenCalled()
   })
 
   /**
@@ -614,8 +592,6 @@ describe('Promise.resolve replaced after the library loaded', () => {
    * Then it is refused with a PromiseTamperedError, and nothing is left unhandled
    */
   it('refuses a throwing species of the intrinsic and leaves nothing unhandled', async () => {
-    const unhandled = jest.fn()
-    process.on('unhandledRejection', unhandled)
     const original = Object.getOwnPropertyDescriptor(Promise, Symbol.species) as PropertyDescriptor
     Object.defineProperty(Promise, Symbol.species, {
       get() {
@@ -633,9 +609,6 @@ describe('Promise.resolve replaced after the library loaded', () => {
     await expect(answer).rejects.toBeInstanceOf(PromiseTamperedError)
     await tick()
     await tick()
-    process.off('unhandledRejection', unhandled)
-
-    expect(unhandled).not.toHaveBeenCalled()
   })
 
   /**

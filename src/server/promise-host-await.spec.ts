@@ -4,7 +4,9 @@
  * `constructor` or `then` is refused instead of letting the host decide the outcome.
  *
  * Layer: server, tests. Every planted accessor is put back in the same synchronous window that reads it,
- * so no case holds a replacement across an await of the test runner.
+ * so no case holds a replacement across an await of the test runner. Whether a case leaves a rejection
+ * to the process is counted in a process of its own by `test/e2e/unhandled-rejection.process.e2e-spec.ts`: a
+ * listener here never fires.
  */
 import type { ILogDestination } from './interfaces/log-destination.interface'
 import { DestinationHealth } from './services/destination-health.service'
@@ -100,8 +102,6 @@ describe('A native promise the host returns', () => {
    * Then the failure is counted and no rejection is left to the process
    */
   it('counts a failed write whose promise carries its own constructor', async () => {
-    const unhandled = jest.fn()
-    process.on('unhandledRejection', unhandled)
     const health = new DestinationHealth()
     const proto = Promise.prototype as unknown as { then: unknown }
     const realThen = proto.then
@@ -133,10 +133,8 @@ describe('A native promise the host returns', () => {
     await tick()
     await tick()
     stderr.mockRestore()
-    process.off('unhandledRejection', unhandled)
 
     expect(health.failedWriteTotal(destination)).toBe(1)
-    expect(unhandled).not.toHaveBeenCalled()
   })
 
   /**
