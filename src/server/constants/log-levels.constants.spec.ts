@@ -92,3 +92,31 @@ describe('LOG_LEVEL_PRIORITY', () => {
     }
   })
 })
+
+describe('the level tables, whole', () => {
+  it('pins PINO_LEVEL_NUMBERS to exactly the six Pino levels', () => {
+    expect(PINO_LEVEL_NUMBERS).toStrictEqual({
+      fatal: 60,
+      error: 50,
+      warn: 40,
+      info: 30,
+      debug: 20,
+      trace: 10
+    })
+  })
+
+  it('pins NEST_TO_PINO_LEVEL to exactly the six NestJS levels', () => {
+    expect(NEST_TO_PINO_LEVEL).toStrictEqual({
+      log: 'info',
+      error: 'error',
+      warn: 'warn',
+      debug: 'debug',
+      verbose: 'trace',
+      fatal: 'fatal'
+    })
+  })
+
+  it('pins LOG_LEVEL_PRIORITY to exactly the six levels in order', () => {
+    expect(LOG_LEVEL_PRIORITY).toStrictEqual(['trace', 'debug', 'info', 'warn', 'error', 'fatal'])
+  })
+})

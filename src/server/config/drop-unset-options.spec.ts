@@ -6,7 +6,7 @@
  *
  * Layer: server/config, tests.
  */
-import { dropUnsetOptions } from './drop-unset-options'
+import { HTTP_LISTS, LIST_OPTIONS, dropUnsetOptions } from './drop-unset-options'
 import type { BymaxLoggerModuleOptions } from '../interfaces/logger-module-options.interface'
 
 const SERVICE = { name: 'app', version: '1.0.0' }
@@ -104,5 +104,15 @@ describe('dropUnsetOptions', () => {
     expect(out).not.toBe(given)
     expect(given).toEqual({ service: SERVICE, level: undefined, http: { isEnabled: undefined } })
     expect(Object.keys(given.http)).toEqual(['isEnabled'])
+  })
+})
+
+describe('the option names that hold a list', () => {
+  it('is exactly the three lists of the options', () => {
+    expect(LIST_OPTIONS).toStrictEqual(['redactPaths', 'errorOwnFieldNames', 'destinations'])
+  })
+
+  it('is exactly the two lists of the http group', () => {
+    expect(HTTP_LISTS).toStrictEqual(['excludePaths', 'secretPathSegments'])
   })
 })
