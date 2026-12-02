@@ -137,8 +137,10 @@ function readSet(source: object, keys: readonly string[]): Record<string, unknow
   return set
 }
 
-/** The options that hold a list, and the lists of the `http` group: each is copied once, element by element. */
+/** The options that hold a list: each is copied once, element by element. */
 export const LIST_OPTIONS = ['redactPaths', 'errorOwnFieldNames', 'destinations'] as const
+
+/** The lists of the `http` group: each is copied once, element by element. */
 export const HTTP_LISTS = ['excludePaths', 'secretPathSegments'] as const
 
 /** The most entries a list option may hold: a larger one is refused before any element is read. */
