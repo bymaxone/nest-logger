@@ -202,3 +202,94 @@ describe('the append-only floor of the default redaction set', () => {
     }
   )
 })
+
+/** The whole list of sensitive field names of the release, in order. */
+const RELEASED_FIELD_NAMES: readonly string[] = [
+  'password',
+  'passwordHash',
+  'passwordConfirm',
+  'newPassword',
+  'oldPassword',
+  'token',
+  'accessToken',
+  'refreshToken',
+  'idToken',
+  'apiKey',
+  'apiSecret',
+  'mfaSecret',
+  'mfaRecoveryCodes',
+  'totpSecret',
+  'cardNumber',
+  'cardCvv',
+  'cvv',
+  'cvc',
+  'cardExpiry',
+  'cpf',
+  'cnpj',
+  'rg',
+  'secret',
+  'clientSecret',
+  'signingSecret',
+  'privateKey',
+  'email',
+  'authorization',
+  'cookie',
+  'set-cookie',
+  'x-api-key',
+  'x-auth-token',
+  'access_token',
+  'refresh_token',
+  'id_token',
+  'api_key',
+  'apikey',
+  'api_secret',
+  'client_secret',
+  'signing_secret',
+  'private_key',
+  'secret_key',
+  'secretKey',
+  'access-token',
+  'refresh-token',
+  'id-token',
+  'api-key',
+  'client-secret',
+  'private-key',
+  'proxy-authorization',
+  'session_token',
+  'sessionToken',
+  'sessiontoken',
+  'session-token',
+  'x-csrf-token',
+  'x-xsrf-token',
+  'csrf_token',
+  'csrfToken',
+  'csrf-token',
+  'password_hash',
+  'new_password',
+  'old_password'
+]
+
+/** The whole list of absolute header paths of the release, in order. */
+const RELEASED_ABSOLUTE_PATHS: readonly string[] = [
+  'req.headers.authorization',
+  'req.headers.cookie',
+  'req.headers["x-api-key"]',
+  'req.headers["x-auth-token"]',
+  'res.headers["set-cookie"]'
+]
+
+describe('the default redaction tables, whole', () => {
+  /*
+   * Every name in the list is a field the logger censors. Stryker generates no mutant under the
+   * `as const` that closes the table, so a renamed or dropped entry is caught only here: the floor
+   * above and the derived length cannot see a rename, and a change to this list is meant to show
+   * up as a change to this spec.
+   */
+  it('is exactly the sensitive field names of the release', () => {
+    expect(REDACT_COMMON_FIELDS).toStrictEqual(RELEASED_FIELD_NAMES)
+  })
+
+  it('is exactly the absolute header paths of the release', () => {
+    expect(REDACT_ABSOLUTE_PATHS).toStrictEqual(RELEASED_ABSOLUTE_PATHS)
+  })
+})
