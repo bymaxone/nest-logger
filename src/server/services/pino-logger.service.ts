@@ -188,7 +188,8 @@ interface ObjectMessageText {
  * @returns The text and its member, or `undefined` when neither member is a string.
  */
 function objectMessageText(fields: Record<string, unknown>): ObjectMessageText | undefined {
-  for (const key of ['message', 'event'] as const) {
+  const members: ObjectMessageText['key'][] = ['message', 'event']
+  for (const key of members) {
     try {
       const value = Reflect.get(fields, key) as unknown
       if (typeof value === 'string') return { key, text: value }
@@ -627,7 +628,8 @@ export class PinoLoggerService implements NestLoggerService, OnApplicationShutdo
     // also covers an instance the service was handed that the factory did not build.
     // `true`: bindings are a record root — Pino iterates them into `chindings`
     // rather than serializing them, so a `toJSON` on the bag must not replace it.
-    const safeBindings = this.redact(bindings, true) as Record<string, unknown>
+    const redacted: unknown = this.redact(bindings, true)
+    const safeBindings = redacted as Record<string, unknown>
     const childService = new PinoLoggerService(this.pino.child(safeBindings), this.redact)
     if (this.context !== undefined) {
       childService.setContext(this.context)

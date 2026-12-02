@@ -600,13 +600,16 @@ function buildRecordFormatter(
   const censorMessage = buildMessageCensor(options)
   // The `stack` the `exception.*` fields copy is hidden by the names that hide the one `err` writes.
   const redactSerialized = buildNameRedactor(options)
-  const redactStack = (stack: string): string =>
-    (redactSerialized({ stack }) as { stack: string }).stack
+  const redactStack = (stack: string): string => {
+    const redacted: unknown = redactSerialized({ stack })
+    return (redacted as { stack: string }).stack
+  }
   return (record) => {
     const source = hostSerializesRequest
       ? record
       : withSerializedRequest(record, options.http.secretPathSegments)
-    const redacted = redactRecord(source, true) as Record<string, unknown>
+    const redactedSource: unknown = redactRecord(source, true)
+    const redacted = redactedSource as Record<string, unknown>
     // The cut follows every censor, so it can never precede a rule that needs the whole string,
     // and it precedes the fields the library derives, which are written whole after it.
     const bounded =
@@ -645,7 +648,10 @@ function buildFormatters(
     // `{ name, version, apiKey }` is redacted here, which keeps the consumer's extra metadata
     // where trimming to the two declared fields would drop it. Runs ONCE, at logger
     // construction. `true`: bindings are a record root, iterated rather than serialized.
-    bindings: (bindings) => redactBindings(bindings, true) as Record<string, unknown>,
+    bindings: (bindings): Record<string, unknown> => {
+      const redacted: unknown = redactBindings(bindings, true)
+      return redacted as Record<string, unknown>
+    },
     // The record, not bindings: `base` is redacted above, and a child's by `guardChildBindings`.
     log: formatRecord
   }

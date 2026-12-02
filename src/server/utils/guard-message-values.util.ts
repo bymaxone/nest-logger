@@ -113,7 +113,8 @@ export function guardMessageValues(
   logger: PinoLogger,
   redact: MessageRedactor
 ): (child: object) => void {
-  const symbols = get(pino, 'symbols') as Record<string, unknown> | undefined
+  const found: unknown = get(pino, 'symbols')
+  const symbols = found as Record<string, unknown> | undefined
   const formatOptions = requiredSymbol(symbols?.['formatOptsSym'])
   const walked = walkedWith(redact)
 

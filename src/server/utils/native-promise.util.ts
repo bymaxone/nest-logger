@@ -136,12 +136,13 @@ export function tag<T>(promise: T): T {
 
 function setOwnConstructor(target: unknown, temporary: boolean): boolean {
   try {
-    define(target as object, 'constructor', {
+    const fields = {
       __proto__: null,
       value: IntrinsicPromise,
       writable: temporary,
       configurable: temporary
-    } as PropertyDescriptor)
+    }
+    define(target as object, 'constructor', fields as PropertyDescriptor)
     return true
   } catch {
     // A frozen object, a primitive, or a Proxy that refuses: it keeps what it has.
@@ -219,20 +220,24 @@ async function run(
 ): Promise<void> {
   if (!promiseIntact()) {
     absorb(held)
-    return finish({ __proto__: null, ok: false, cause: new PromiseTamperedError() } as Outcome)
+    const refusedBox = { __proto__: null, ok: false, cause: new PromiseTamperedError() }
+    return finish(refusedBox as Outcome)
   }
   let pending: unknown
   try {
     pending = work()
   } catch (cause) {
-    return finish({ __proto__: null, ok: false, cause } as Outcome)
+    const threwBox = { __proto__: null, ok: false, cause }
+    return finish(threwBox as Outcome)
   }
   try {
     await hold(intactOr(pending))
   } catch (cause) {
     // A refusal leaves the work's own rejection with no handler, and an unhandled rejection ends the process.
     if (cause instanceof PromiseTamperedError) absorb(pending)
-    return finish({ __proto__: null, ok: false, cause } as Outcome)
+    const rejectedBox = { __proto__: null, ok: false, cause }
+    return finish(rejectedBox as Outcome)
   }
-  finish({ __proto__: null, ok: true, cause: undefined } as Outcome)
+  const settledBox = { __proto__: null, ok: true, cause: undefined }
+  finish(settledBox as Outcome)
 }

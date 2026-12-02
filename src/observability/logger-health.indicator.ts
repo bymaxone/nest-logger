@@ -49,21 +49,23 @@ export class LoggerHealthIndicator implements IHealthIndicator {
     // `Object.prototype` would answer for the verdict.
     // Frozen: the same object reaches whoever awaits it, and nothing may change the verdict on the way.
     const status = hasHealthySink ? 'up' : 'down'
-    const verdict = Object.freeze({
+    const body = {
       __proto__: null,
       status,
       details: Object.freeze({ destinations, failedInit, writeFailing })
-    }) as HealthIndicatorResult
+    }
+    const verdict = Object.freeze(body) as HealthIndicatorResult
     const answer = new IntrinsicPromise<HealthIndicatorResult>((resolve) => {
       resolve(verdict)
     })
     // A promise made here is extensible, so the write cannot be refused.
-    define(answer, 'constructor', {
+    const fields = {
       __proto__: null,
       value: IntrinsicPromise,
       writable: false,
       configurable: false
-    } as PropertyDescriptor)
+    }
+    define(answer, 'constructor', fields as PropertyDescriptor)
     return answer
   }
 }
