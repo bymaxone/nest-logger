@@ -33,6 +33,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
+//   - 2026-12-03 — server: 52,672 B real -> 52,702 B budget (51.47 KiB), measured + 30 by the same
+//     rule, as approved by the project manager. What the 15 B over the previous budget bought: the
+//     operands that sat under a type assertion inside a function are held in locals first, so
+//     mutation testing reaches them.
 //   - 2026-11-30 — server: 52,627 B real -> 52,657 B budget (51.42 KiB), and observability: 1,317 B
 //     real -> 1,347 B budget (1.32 KiB), each measured + 30 by the same rule. What the bytes bought:
 //     expressions that sat inside a type assertion were moved out of it, so mutation testing reaches
@@ -456,7 +460,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //     headroom defeats bloat detection; 1.0 KiB still absorbs years of
 //     constant/type growth while catching a real regression).
 const BUDGETS = [
-  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 52_657 },
+  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 52_702 },
   { name: 'shared (types + constants)', path: 'dist/shared/index.mjs', brotli: 1.0 * 1024 },
   {
     name: 'observability (metrics + health)',
