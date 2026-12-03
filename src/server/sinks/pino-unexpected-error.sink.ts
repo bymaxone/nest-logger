@@ -148,7 +148,7 @@ function exceptionFields(error: unknown): Record<string, unknown> {
   try {
     if (!isRecord(error)) return {}
     // An error with no `getResponse` throws here, and the catch below answers it with no fields.
-    const response: unknown = (error['getResponse'] as () => unknown)()
+    const response: unknown = (error as { getResponse: () => unknown }).getResponse()
     if (!isRecord(response)) return {}
     const nested = response['error']
     const carrier = isRecord(nested) && typeof nested['code'] === 'string' ? nested : response

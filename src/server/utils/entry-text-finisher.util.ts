@@ -44,7 +44,8 @@ export const ENTRY_TEXT_FINISHER: unique symbol = Symbol('bymax.entryTextFinishe
 export function createTextCensor(redact: Redactor): (key: string, text: string) => string {
   return (key, text) => {
     try {
-      const censored: unknown = Reflect.get(redact({ [key]: text }, true) as object, key)
+      const redacted: unknown = redact({ [key]: text }, true)
+      const censored: unknown = Reflect.get(redacted as object, key)
       return typeof censored === 'string' ? censored : ''
     } catch {
       return ''

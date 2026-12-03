@@ -200,7 +200,8 @@ function validateCore(options: BymaxLoggerModuleOptions): void {
     refuse('[BymaxLoggerModule] options.service is required')
   }
   if (!isRecord(service)) reject('service', 'must be an object', service)
-  for (const field of ['name', 'version'] as const) {
+  const fields: ('name' | 'version')[] = ['name', 'version']
+  for (const field of fields) {
     const given = service[field]
     if (typeof given !== 'string' || given.trim() === '') {
       reject(`service.${field}`, 'must be a non-empty string', given)

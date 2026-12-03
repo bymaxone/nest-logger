@@ -34,8 +34,8 @@ function deriveExceptionFields(
   // Optional chaining rather than a type guard: a `null` or primitive `err` yields `undefined` for
   // every field and adds nothing, which is exactly what a guard would have produced. A guard whose
   // presence no input can distinguish is not a check, it is untested code.
-  const candidate = record['err'] as
-    { name?: unknown; message?: unknown; stack?: unknown } | undefined
+  const raised: unknown = record['err']
+  const candidate = raised as { name?: unknown; message?: unknown; stack?: unknown } | undefined
   if (typeof candidate?.name === 'string') {
     const type = bounded(censorName(cutText(candidate.name), censorMessage))
     record['exception.type'] = type
