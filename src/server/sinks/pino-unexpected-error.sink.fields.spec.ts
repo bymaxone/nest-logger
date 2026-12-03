@@ -207,6 +207,25 @@ describe('PinoUnexpectedErrorSink, an HttpException', () => {
   })
 
   /*
+   * Given a thrown function that carries a getResponse answering with a code
+   * When the sink reads the response fields
+   * Then no field is read from it, since only an object is read for them, and the report is written
+   */
+  it('reads no field from a thrown function even when it carries getResponse', () => {
+    const thrownFunction = Object.assign(() => undefined, {
+      getResponse: (): unknown => ({ code: 'from.function', details: { a: 1 } })
+    })
+    const { sink, entries } = pipeline()
+
+    sink.record({ ...COORDS, error: thrownFunction })
+
+    const keys = Object.keys(entries()[0] ?? {})
+    expect(entries()).toHaveLength(1)
+    expect(keys).not.toContain('errorCode')
+    expect(keys).not.toContain('errorDetails')
+  })
+
+  /*
    * Given an error whose getResponse accessor answers with a function on its first read and with
    *   nothing on every later one
    * When the sink reads the response fields
