@@ -155,7 +155,7 @@ export default [
 
       // Security plugin rules
       //
-      // `detect-object-injection` is off for the library sources: it reports every `object[name]` access,
+      // `detect-object-injection` is off for the library sources: it reports an access by a plain variable,
       // has no option and recognizes no form as safe, and the plugin's own README says its reports need
       // human triage (https://github.com/eslint-community/eslint-plugin-security). The guard of each such
       // access is listed in docs/lint-exceptions.md.
