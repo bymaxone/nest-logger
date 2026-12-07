@@ -33,6 +33,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
+//   - 2026-12-07 — server: 53,077 B real -> 53,107 B budget (51.86 KiB), measured + 30 by the same
+//     rule, as approved by the project manager. What the bytes bought over the entry below:
+//     `maxEntrySizeBytes` holds on the written line for what JSON escapes too, in the cut of the
+//     `exception.*` attributes.
 //   - 2026-12-07 — server: 52,962 B real -> 52,992 B budget (51.75 KiB), measured + 30 by the same
 //     rule, as approved by the project manager. What the bytes bought over the entry below:
 //     `maxEntrySizeBytes` counts the six bytes each of those escapes takes in the line.
@@ -475,7 +479,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //     headroom defeats bloat detection; 1.0 KiB still absorbs years of
 //     constant/type growth while catching a real regression).
 const BUDGETS = [
-  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 52_992 },
+  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 53_107 },
   { name: 'shared (types + constants)', path: 'dist/shared/index.mjs', brotli: 1.0 * 1024 },
   {
     name: 'observability (metrics + health)',
