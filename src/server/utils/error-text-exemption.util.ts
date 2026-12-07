@@ -7,7 +7,7 @@
  */
 import { cutIfText, MAX_TEXT_LENGTH } from './bounded-text.util'
 import { capturedSet } from './captured-builtins.util'
-import { foldKey, matchesFolded, matchesKey } from './fold-key.util'
+import { matchesKey } from './fold-key.util'
 import { hideMessagesInStack } from './hide-message-in-stack.util'
 import { isError } from './is-error.util'
 import type { RedactRules } from './redact-by-name.util'

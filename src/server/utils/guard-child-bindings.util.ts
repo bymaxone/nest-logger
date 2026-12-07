@@ -20,6 +20,9 @@ import type { MessageRedactor, Redactor } from './redact-by-name.util'
 const apply = Reflect.apply
 const create = Object.create
 const defineProperty = Object.defineProperty
+const entries = Object.entries
+const fromEntries = Object.fromEntries
+const get = Reflect.get
 const getOwnPropertyDescriptors = Object.getOwnPropertyDescriptors
 const getPrototypeOf = Object.getPrototypeOf
 const hasOwn = Object.hasOwn
@@ -54,12 +57,14 @@ const asPassed: Redactor = (value: unknown): unknown => value
  * are, because Pino reads them from the object it is given, and a frozen source can be copied.
  */
 function replacing(source: object, replaced: Readonly<Record<string, unknown>>): object {
-  const descriptors = getOwnPropertyDescriptors(source) as Record<PropertyKey, PropertyDescriptor>
-  for (const key in replaced) descriptors[key] = { value: replaced[key] }
+  const own = getOwnPropertyDescriptors(source)
   // Bare, so that a `get` or a `set` planted on the root is not read as part of a descriptor.
-  for (const name of ownKeys(descriptors)) {
-    descriptors[name] = bareDescriptor(descriptors[name] as PropertyDescriptor)
-  }
+  const kept = ownKeys(own).map(
+    (name) => [name, bareDescriptor(get(own, name) as PropertyDescriptor)] as const
+  )
+  const added = entries(replaced).map(([key, value]) => [key, bareDescriptor({ value })] as const)
+  // A later pair replaces an earlier one of the same key, and no setter runs for either.
+  const descriptors = fromEntries([...kept, ...added])
   return create(getPrototypeOf(source) as object | null, descriptors) as object
 }
 
@@ -93,13 +98,15 @@ function guardSerializers(
   redact: MessageRedactor,
   keepsMessageWalk: boolean
 ): object {
-  const source = serializers as Record<PropertyKey, unknown>
+  // As an object, so that a primitive given as `serializers` is read by key and not refused.
+  const source = Object(serializers) as object
   const guarded: Record<PropertyKey, unknown> = {}
   const plain: Callable = (output) => redact(output)
   const asMessage = redactMessageOutput(keepsMessageWalk ? 'names' : 'paths', redact)
   for (const key in source) {
-    if (keepsMessageWalk && key === 'msg' && !source[key]) continue
-    const value = followedBy(source[key], key === 'msg' ? asMessage : plain)
+    const given: unknown = get(source, key)
+    if (keepsMessageWalk && key === 'msg' && !given) continue
+    const value = followedBy(given, key === 'msg' ? asMessage : plain)
     defineProperty(guarded, key, bareDescriptor({ value, enumerable: true }))
   }
   return guarded

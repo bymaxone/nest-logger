@@ -366,7 +366,26 @@ function emitRecord(
   payload: Record<string, unknown>,
   msg: string
 ): void {
-  if (pinoBuiltinsIntact()) pino[level](payload, msg)
+  if (!pinoBuiltinsIntact()) return
+  switch (level) {
+    case 'info':
+      pino.info(payload, msg)
+      break
+    case 'warn':
+      pino.warn(payload, msg)
+      break
+    case 'debug':
+      pino.debug(payload, msg)
+      break
+    case 'trace':
+      pino.trace(payload, msg)
+      break
+    case 'fatal':
+      pino.fatal(payload, msg)
+      break
+    default:
+      pino.error(payload, msg)
+  }
 }
 
 /**

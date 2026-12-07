@@ -193,6 +193,13 @@ function validateLifecycle(options: BymaxLoggerModuleOptions): void {
   }
 }
 
+/** Refuse `given`, the value of the option `option`, unless it is a non-empty string. */
+function requireText(option: string, given: unknown): void {
+  if (typeof given !== 'string' || given.trim() === '') {
+    reject(option, 'must be a non-empty string', given)
+  }
+}
+
 /** `service`, `level` and `maxEntrySizeBytes`. */
 function validateCore(options: BymaxLoggerModuleOptions): void {
   const service: unknown = options.service
@@ -200,13 +207,8 @@ function validateCore(options: BymaxLoggerModuleOptions): void {
     refuse('[BymaxLoggerModule] options.service is required')
   }
   if (!isRecord(service)) reject('service', 'must be an object', service)
-  const fields: ('name' | 'version')[] = ['name', 'version']
-  for (const field of fields) {
-    const given = service[field]
-    if (typeof given !== 'string' || given.trim() === '') {
-      reject(`service.${field}`, 'must be a non-empty string', given)
-    }
-  }
+  requireText('service.name', service.name)
+  requireText('service.version', service.version)
   if (options.level !== undefined && !LOG_LEVEL_PRIORITY.includes(options.level)) {
     reject('level', `must be one of: ${LOG_LEVEL_PRIORITY.join(', ')}`, options.level)
   }
