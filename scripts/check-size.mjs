@@ -33,6 +33,9 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
+//   - 2026-12-07 — server: 52,712 B real -> 52,742 B budget (51.51 KiB), measured + 30 by the same
+//     rule. What the 40 B bought: a structured call given a message that is not a string writes
+//     text instead of throwing.
 //   - 2026-12-03 — server: 52,672 B real -> 52,702 B budget (51.47 KiB), measured + 30 by the same
 //     rule, as approved by the project manager. What the 15 B over the previous budget bought: the
 //     operands that sat under a type assertion inside a function are held in locals first, so
@@ -460,7 +463,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //     headroom defeats bloat detection; 1.0 KiB still absorbs years of
 //     constant/type growth while catching a real regression).
 const BUDGETS = [
-  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 52_702 },
+  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 52_742 },
   { name: 'shared (types + constants)', path: 'dist/shared/index.mjs', brotli: 1.0 * 1024 },
   {
     name: 'observability (metrics + health)',

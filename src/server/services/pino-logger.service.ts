@@ -669,7 +669,7 @@ export class PinoLoggerService implements NestLoggerService, OnApplicationShutdo
     const payload: Record<string, unknown> = { ...withoutOwnedKeys(metadata), logKey }
     assignIfDefined(payload, 'userId', userId)
     assignIfDefined(payload, 'context', this.context)
-    const line = toBoundedMessage(message)
+    const line = safeLogMessage(message)
     if (level === 'info') {
       emitRecord(this.pino, 'info', payload, line)
     } else {

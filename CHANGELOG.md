@@ -12,6 +12,10 @@ heading here.
 
 ## [Unreleased]
 
+### Fixed
+
+- `info(logKey, message)` and `warnStructured` given something that is not a string as the message, as code without types can do, no longer throw. The message is written as text: a binary value as `[Binary N bytes]`, a value with no text form as `Unreadable log message`, anything else as its text.
+
 ## [1.5.1] - 2026-11-30
 
 ### Fixed
