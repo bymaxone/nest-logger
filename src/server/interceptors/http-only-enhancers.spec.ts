@@ -1,5 +1,7 @@
 /**
  * The enhancers outside HTTP: neither reads a request or a response, nor writes an entry.
+ *
+ * Layer: server/interceptors.
  */
 import type { ArgumentsHost, CallHandler, ExecutionContext } from '@nestjs/common'
 import { of } from 'rxjs'
@@ -14,6 +16,7 @@ import { HttpLoggingInterceptor } from './http-logging.interceptor'
 function loggerDouble(): { logger: PinoLoggerService; calls: jest.Mock } {
   const calls = jest.fn()
   const logger = {
+    info: calls,
     infoStructured: calls,
     warnStructured: calls,
     errorStructured: calls
