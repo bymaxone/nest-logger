@@ -14,7 +14,9 @@ import {
   UseFilters,
   type DynamicModule,
   type INestApplication,
-  type Type
+  type INestApplicationContext,
+  type Type,
+  type WebSocketAdapter
 } from '@nestjs/common'
 import { APP_FILTER, NestFactory } from '@nestjs/core'
 import { ApolloDriver, type ApolloDriverConfig } from '@nestjs/apollo'
@@ -28,7 +30,12 @@ import {
   type MicroserviceOptions
 } from '@nestjs/microservices'
 import { WsAdapter } from '@nestjs/platform-ws'
-import { SubscribeMessage, WebSocketGateway, WsException } from '@nestjs/websockets'
+import {
+  BaseWsExceptionFilter,
+  SubscribeMessage,
+  WebSocketGateway,
+  WsException
+} from '@nestjs/websockets'
 import { firstValueFrom, timeout } from 'rxjs'
 import { WebSocket } from 'ws'
 import { BymaxLoggerModule, HttpExceptionFilter, PinoLoggerService } from '@bymax-one/nest-logger'
@@ -129,6 +136,21 @@ class Gateway {
   }
 }
 
+/** A gateway the filter is bound to as a whole, with one handler that takes Nest's own filter. */
+@UseFilters(HttpExceptionFilter)
+@WebSocketGateway()
+class BoundGateway {
+  handleConnection(socket: WebSocket): void {
+    socket.on('exception', (event: unknown) => exceptionEvents.push(event))
+  }
+
+  @UseFilters(BaseWsExceptionFilter)
+  @SubscribeMessage('answered')
+  answered(): never {
+    throw new WsException(REJECTED)
+  }
+}
+
 /** Registers the exception filter by hand, as `forRootAsync` asks of an application. */
 @Module({ providers: [{ provide: APP_FILTER, useClass: HttpExceptionFilter }] })
 class FilterByHand {}
@@ -154,7 +176,12 @@ export const REGISTRATIONS: ReadonlyArray<[string, Registration]> = [
 ]
 
 /** An application module that serves the handlers, with the logger writing to `collector`. */
-function appModule(register: Registration, collector: Collector, isHttpServed: boolean): Type {
+function appModule(
+  register: Registration,
+  collector: Collector,
+  isHttpServed: boolean,
+  gateway: Type = Gateway
+): Type {
   // GraphQL and the gateway need an HTTP server, which a plain microservice does not have.
   const served = isHttpServed
     ? [
@@ -176,7 +203,7 @@ function appModule(register: Registration, collector: Collector, isHttpServed: b
       ...served
     ],
     controllers: [Handlers],
-    providers: isHttpServed ? [Queries, Gateway] : []
+    providers: isHttpServed ? [Queries, gateway] : []
   })
   class AppModule {}
 
@@ -235,6 +262,23 @@ export async function tcpApp(
     await app.close()
   }
   return { close, client, collector }
+}
+
+/** A WebSocket application on the given adapter, with the gateway bound as a whole or the default one. */
+export async function wsApp(
+  Adapter: new (app: INestApplicationContext) => WebSocketAdapter,
+  isBoundAsAWhole: boolean
+): Promise<{ app: INestApplication; url: string; collector: Collector }> {
+  const collector = new Collector()
+  const gateway = isBoundAsAWhole ? BoundGateway : Gateway
+  const [, register] = REGISTRATIONS[0] as [string, Registration]
+  const app = await NestFactory.create(appModule(register, collector, true, gateway), {
+    logger: false
+  })
+  app.useLogger(app.get(PinoLoggerService))
+  app.useWebSocketAdapter(new Adapter(app))
+  await app.listen(0, LOOPBACK_HOST)
+  return { app, url: await app.getUrl(), collector }
 }
 
 /** The body of a GraphQL response to `{ field }`. */
