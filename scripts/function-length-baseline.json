@@ -1,6 +1,6 @@
 {
   "functions": {
-    "[\"src/server/filters/http-exception.filter.ts\",[\"member\",\"HttpExceptionFilter\",\"catch\"]]": 67,
+    "[\"src/server/filters/http-exception.filter.ts\",[\"member\",\"HttpExceptionFilter\",\"catch\"]]": 66,
     "[\"src/server/interceptors/http-logging.interceptor.ts\",[\"member\",\"HttpLoggingInterceptor\",\"logError\"]]": 51,
     "[\"src/server/middlewares/http-access-log.middleware.ts\",[\"member\",\"HttpAccessLogMiddleware\",\"logTerminal\"]]": 81,
     "[\"src/server/middlewares/http-access-log.middleware.ts\",[\"member\",\"HttpAccessLogMiddleware\",\"use\"]]": 93,
