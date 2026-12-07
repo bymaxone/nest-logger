@@ -33,6 +33,9 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
+//   - 2026-12-07 — server: 52,741 B real -> 52,771 B budget (51.53 KiB), measured + 30 by the same
+//     rule. A structured call given a message that is not a string writes text instead of throwing.
+//     The build without that change is 52,739 B, not the 52,765 B the entry below records.
 //   - 2026-12-07 — server: 52,765 B real -> 52,795 B budget (51.56 KiB), measured + 30 by the same
 //     rule. What the bytes bought: the HTTP interceptor and the exception filter step aside for a
 //     call that is not HTTP, so GraphQL and microservice handlers run again.
@@ -463,7 +466,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //     headroom defeats bloat detection; 1.0 KiB still absorbs years of
 //     constant/type growth while catching a real regression).
 const BUDGETS = [
-  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 52_795 },
+  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 52_771 },
   { name: 'shared (types + constants)', path: 'dist/shared/index.mjs', brotli: 1.0 * 1024 },
   {
     name: 'observability (metrics + health)',

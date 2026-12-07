@@ -108,6 +108,24 @@ describe.each(['names', 'paths'] as const)('binary values as text, %s', (redactS
     })
   })
 
+  describe('the message of a structured call', () => {
+    it.each([
+      ['info', 'a buffer', bytes, MARKER],
+      ['warnStructured', 'a buffer', bytes, MARKER],
+      ['info', 'a list', (): unknown => [bytes()], MARKER],
+      ['warnStructured', 'a number', (): unknown => 7, '7'],
+      ['info', 'a value with no text', (): unknown => Object.create(null), 'Unreadable log message']
+    ] as const)('writes text from %s given %s', async (method, _label, value, msg) => {
+      const { lines, all } = await written(
+        (logger) => logger[method]('PING_SENT', value() as string),
+        { redactStrategy }
+      )
+
+      clean(all)
+      expect(lines.map((line) => [line['logKey'], line['msg']])).toEqual([['PING_SENT', msg]])
+    })
+  })
+
   describe('the failure report of a destination', () => {
     it.each([
       ['a buffer', bytes, { type: 'UnknownError', message: MARKER }],

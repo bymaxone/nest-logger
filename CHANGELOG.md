@@ -16,6 +16,7 @@ heading here.
 
 - With `http.isEnabled`, GraphQL resolvers and microservice handlers failed before they ran: the global interceptor and exception filter read an HTTP request that such a call does not have. A GraphQL client received a `TypeError` message and a microservice caller `Internal server error`. Both now act on HTTP calls only; the handler runs, and its errors are answered and logged by Nest as with no filter.
 - `HttpExceptionFilter` bound to a WebSocket gateway logs the error and returns. It threw a `TypeError` in its place, which ends the process on `@nestjs/platform-ws` before 11.2.7.
+- `info(logKey, message)` and `warnStructured` given something that is not a string as the message, as code without types can do, no longer throw. The message is written as text: a binary value as `[Binary N bytes]`, a value with no text form as `Unreadable log message`, anything else as its text.
 
 ## [1.5.1] - 2026-11-30
 
