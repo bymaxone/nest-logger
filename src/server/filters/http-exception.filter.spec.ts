@@ -35,6 +35,7 @@ function run(exception: unknown, request: Partial<LoggableRequest> = {}): Outcom
   status.mockReturnValue(res)
   const req = { method: 'GET', url: '/path', headers: {}, ...request } as LoggableRequest
   const host = {
+    getType: () => 'http',
     switchToHttp: () => ({ getResponse: () => res, getRequest: () => req })
   } as unknown as ArgumentsHost
 

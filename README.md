@@ -354,6 +354,8 @@ For example, `createLoggerOptions()` can return `{ service: { name: this.cfg.get
 
 ## 🌐 HTTP Logging
 
+HTTP logging covers HTTP only. For a GraphQL resolver or a microservice handler, the interceptor and the exception filter step aside: they write no entry, the handler runs, and its errors are answered and logged by Nest as they are with no filter. Nest applies one `APP_FILTER` to an error, so where the library's filter is the one selected, another catch-all `APP_FILTER` of yours does not run for a GraphQL or microservice error either; import its module after `BymaxLoggerModule`, or, with `forRoot`, set `http.shouldCaptureExceptions: false`. Do not bind `HttpExceptionFilter` to a WebSocket gateway: there it only logs the error, and the client receives no `exception` event. A global filter does not reach a gateway, so an unbound gateway keeps Nest's reply. Where `HttpExceptionFilter` is bound to a whole gateway, a handler gets that reply back by binding `BaseWsExceptionFilter`: the handler's filter wins.
+
 Set `http.isEnabled: true`, then wire the access log with `applyAccessLog(app)` in `main.ts` (recommended, see below) or `applyRequestIdMiddleware(consumer)`. The access log is recorded from **middleware** and emits six `HTTP_REQUEST_*` keys; the exception filter adds the last two:
 
 | Log key                     | When                                                                                                  |

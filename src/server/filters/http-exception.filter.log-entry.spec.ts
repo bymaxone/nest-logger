@@ -38,6 +38,7 @@ function logEntry(exception: unknown): { entry: Record<string, unknown>; line: s
   const res = { status: () => res, json: () => undefined } as unknown as LoggableResponse
   const req = { method: 'POST', url: '/pay?token=query-secret', headers: {} } as LoggableRequest
   const host = {
+    getType: () => 'http',
     switchToHttp: () => ({ getResponse: () => res, getRequest: () => req })
   } as unknown as ArgumentsHost
 
