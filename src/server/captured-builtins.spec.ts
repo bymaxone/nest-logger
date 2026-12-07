@@ -407,7 +407,6 @@ const EXPECTED_TABLE = [
   ['Array', ['from', 'isArray']],
   ['ArrayBuffer', ['isView']],
   ['Buffer', ['byteLength', 'from']],
-  ['Buffer.prototype', ['readUInt8', 'subarray']],
   [
     'Array.prototype',
     ['at', 'filter', 'flatMap', 'forEach', 'join', 'map', 'push', 'reduce', 'shift', 'some', 'sort']

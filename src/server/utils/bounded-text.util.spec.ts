@@ -1,6 +1,6 @@
 /**
  * Pins the length of the text the logger writes: the limit, the suffix, and a cut that must not
- * split a surrogate pair.
+ * split a surrogate pair; and a byte ceiling that counts the escapes of the line.
  *
  * Layer: server/utils, tests.
  */
@@ -118,5 +118,55 @@ describe('cutBytes — a text cut to a byte ceiling', () => {
     expect(cutBytes('x'.repeat(100), 5)).toBe('xxxxx')
     expect(cutBytes('€'.repeat(100), 5)).toBe('€')
     expect(cutBytes('x'.repeat(100), 0)).toBe('')
+  })
+})
+
+describe('cutBytes — characters the line escapes into six bytes', () => {
+  const MARKER_BYTES = Buffer.byteLength(TEXT_TRUNCATED, 'utf-8')
+  /** The characters the line writes as a six-byte escape, built from code units. */
+  const ESCAPED = new RegExp(
+    `[${String.fromCharCode(0x7f)}-${String.fromCharCode(0x9f)}${String.fromCharCode(0x2028, 0x2029)}]`,
+    'g'
+  )
+  const sizeInLine = (text: string): number =>
+    Buffer.byteLength(text.replace(ESCAPED, 'xxxxxx'), 'utf-8')
+
+  it.each([
+    ['DEL', 0x7f],
+    ['a C1 control', 0x85],
+    ['a line separator', 0x2028]
+  ])('cuts a text of %s that fits only before the escape, as long as fits', (_label, code) => {
+    const text = String.fromCharCode(code).repeat(20)
+
+    const out = cutBytes(text, 100)
+
+    expect(out).toBe(
+      String.fromCharCode(code).repeat(Math.floor((100 - MARKER_BYTES) / 6)) + TEXT_TRUNCATED
+    )
+    expect(sizeInLine(out)).toBeLessThanOrEqual(100)
+  })
+
+  it.each([1, 6, 7, 20, 50, 99, 100, 101, 119])(
+    'holds a mixed text to a ceiling of %i and keeps the most that fits',
+    (ceiling) => {
+      const text = `ab${String.fromCharCode(0x7f, 0x2028)}cdé${String.fromCharCode(0x85)}`.repeat(
+        40
+      )
+      const room = ceiling >= MARKER_BYTES ? ceiling - MARKER_BYTES : ceiling
+
+      const out = cutBytes(text, ceiling)
+      const kept = out.endsWith(TEXT_TRUNCATED) ? out.slice(0, -TEXT_TRUNCATED.length) : out
+
+      expect(text.startsWith(kept)).toBe(true)
+      expect(sizeInLine(kept)).toBeLessThanOrEqual(room)
+      // Short of the room by less than one escape and one character.
+      expect(sizeInLine(kept)).toBeGreaterThan(room - 12)
+    }
+  )
+
+  it('does not cut a text that is exactly the ceiling once escaped', () => {
+    const text = String.fromCharCode(0x2028).repeat(2)
+
+    expect(cutBytes(text, 12)).toBe(text)
   })
 })

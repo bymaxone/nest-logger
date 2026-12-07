@@ -12,10 +12,11 @@ heading here.
 
 ## [Unreleased]
 
-## [1.5.3]
+## [1.5.3] - 2026-12-07
 
 ### Fixed
 
+- DEL, the C1 range (U+0085 among them), U+2028 and U+2029 are written as `\uXXXX` in the whole serialized line. JSON leaves them as they are, so one in a field other than `msg` and the stack reached the line raw, where a viewer can break the line or drive a terminal on it. The line parses to the same record. Each now takes six bytes, and `maxEntrySizeBytes` counts those six: a serialized field or an `exception.*` attribute that holds them can be replaced or cut where it was written whole, and `_originalSize` is its size in the line. A search of the raw text for the character itself no longer matches. Known limit, unchanged: the cut of the `exception.*` attributes does not count what JSON itself escapes (measured: 2.0 times the ceiling for a message of only quotes or backslashes, 6.0 times for only U+0001, 1.02 times for a stack of ordinary lines).
 - The search that hides a message wherever a stack repeats it, and the NestJS methods, no longer read past the end, or before the start, of what they hold, where a value planted on `Object.prototype` would be read as data: the search could miss a later copy, and the methods could take their `stack` or `context` from it when a call passed fewer params. This is hardening against prototype pollution, which `SECURITY.md` does not treat as a security boundary.
 
 ## [1.5.2] - 2026-12-07

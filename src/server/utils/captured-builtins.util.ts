@@ -117,7 +117,7 @@ const regExpExec = call.bind(RegExp.prototype.exec) as (
 const regExpReplace = call.bind(RegExp.prototype[Symbol.replace]) as (
   pattern: RegExp,
   text: string,
-  replacement: string
+  replacement: string | ((match: string) => string)
 ) => string
 
 /**
@@ -158,9 +158,12 @@ export function allMatches(pattern: RegExp, text: string): RegExpExecArray[] {
  * pattern gets its own `exec`, and the text is replaced through the replacing method captured at load.
  *
  * @param pattern - A global pattern.
- * @returns A function that replaces every match in a text with a string.
+ * @returns A function that replaces every match in a text with a string, or with what a function
+ * makes of the match.
  */
-export function replacer(pattern: RegExp): (text: string, replacement: string) => string {
+export function replacer(
+  pattern: RegExp
+): (text: string, replacement: string | ((match: string) => string)) => string {
   defineProperty(
     pattern,
     'exec',
@@ -211,7 +214,6 @@ export const GUARDED_BUILTINS: ReadonlyArray<readonly [object, ReadonlyArray<Mem
   [Array, ['from', 'isArray']],
   [ArrayBuffer, ['isView']],
   [Buffer, ['byteLength', 'from']],
-  [Buffer.prototype, ['readUInt8', 'subarray']],
   [
     Array.prototype,
     ['at', 'filter', 'flatMap', 'forEach', 'join', 'map', 'push', 'reduce', 'shift', 'some', 'sort']
