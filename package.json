@@ -135,15 +135,22 @@
     }
   },
   "devDependencies": {
+    "@apollo/server": "^5.5.4",
     "@arethetypeswrong/cli": "^0.18.5",
+    "@as-integrations/express5": "^1.1.2",
     "@bymax-one/nest-core": "1.7.2",
     "@commitlint/cli": "^21.0.2",
     "@commitlint/config-conventional": "^21.0.2",
     "@eslint/js": "^9.39.4",
+    "@nestjs/apollo": "^13.4.5",
     "@nestjs/common": "^11.1.20",
     "@nestjs/core": "^11.1.20",
+    "@nestjs/graphql": "^13.4.5",
+    "@nestjs/microservices": "11.2.12",
     "@nestjs/platform-express": "^11.1.20",
+    "@nestjs/platform-ws": "11.2.12",
     "@nestjs/testing": "^11.1.20",
+    "@nestjs/websockets": "11.2.12",
     "@opentelemetry/api": "^1.9.0",
     "@stryker-mutator/core": "^9",
     "@stryker-mutator/jest-runner": "^9",
@@ -152,6 +159,7 @@
     "@types/jest": "^30.0.0",
     "@types/node": "^24",
     "@types/supertest": "^7.2.0",
+    "@types/ws": "^8.18.2",
     "@typescript-eslint/eslint-plugin": "^8.59.3",
     "@typescript-eslint/parser": "^8.59.3",
     "eslint": "^9.39.4",
@@ -162,6 +170,7 @@
     "eslint-plugin-security": "^4.0.0",
     "express": "^5.2.1",
     "globals": "^17.6.0",
+    "graphql": "^16.15.0",
     "husky": "^9.1.7",
     "jest": "^30.4.2",
     "lint-staged": "^17.0.7",
@@ -178,7 +187,8 @@
     "ts-node": "^10.9.2",
     "tsup": "^9.0.0",
     "tsx": "^4.19.2",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "ws": "^8.23.1"
   },
   "keywords": [
     "nestjs",

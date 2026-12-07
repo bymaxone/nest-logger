@@ -1,0 +1,116 @@
+/**
+ * E2E: HTTP logging covers HTTP only. The interceptor and the exception filter the module registers
+ * globally also meet GraphQL resolvers, microservice handlers and, when bound by hand, gateway
+ * handlers; there they pass the call through, so the handler runs and the client receives what Nest
+ * sends without them.
+ *
+ * Layer: e2e, server (`HttpLoggingInterceptor`, `HttpExceptionFilter`).
+ */
+import {
+  graphql,
+  hybridApp,
+  INTERNAL,
+  REGISTRATIONS,
+  REJECTED,
+  send,
+  tcpApp,
+  wsSend
+} from './support/transport-apps'
+
+describe.each(REGISTRATIONS)('Logger E2E — non-HTTP transports, %s', (label, register) => {
+  const capturesExceptions = label !== 'forRoot without exception capture'
+  let hybrid: Awaited<ReturnType<typeof hybridApp>>
+
+  beforeAll(async () => {
+    hybrid = await hybridApp(register)
+  })
+
+  afterAll(async () => {
+    hybrid.client.close()
+    await hybrid.app.close()
+  })
+
+  /** The entries written from now on, read when the returned function is called. */
+  const written = (): (() => Array<Record<string, unknown>>) => {
+    const before = hybrid.collector.payloads.length
+    return () => hybrid.collector.entries().slice(before)
+  }
+
+  it('logs an HTTP request and answers its error (the control)', async () => {
+    const since = written()
+    const ok = await fetch(`${hybrid.url}/ping`)
+    const rejected = await fetch(`${hybrid.url}/rejected`)
+
+    expect([ok.status, await ok.json()]).toEqual([200, { pong: true }])
+    expect(await rejected.json()).toMatchObject({ message: REJECTED })
+    const logKeys = since().map((entry) => entry['logKey'])
+    expect(logKeys).toContain('HTTP_REQUEST_SUCCESS')
+    expect(logKeys.includes('HTTP_EXCEPTION_HANDLED')).toBe(capturesExceptions)
+  })
+
+  it('runs a GraphQL resolver and writes no HTTP line for it', async () => {
+    const since = written()
+
+    const body = await graphql(hybrid.url, 'ping')
+
+    expect(body).toEqual({ data: { ping: 'pong' } })
+    expect(JSON.stringify(since())).not.toContain('HTTP_')
+  })
+
+  it('answers a GraphQL error with the error the resolver threw', async () => {
+    const body = await graphql(hybrid.url, 'rejected')
+
+    expect(body.errors?.map((error) => error.message)).toEqual([REJECTED])
+  })
+
+  it('runs a TCP handler of the hybrid application and keeps the RpcException', async () => {
+    await expect(send(hybrid.client, 'ping')).resolves.toBe('pong')
+    await expect(send(hybrid.client, 'rejected')).resolves.toEqual({
+      rejectedWith: { status: 'error', message: REJECTED }
+    })
+  })
+
+  it('sends no detail of an unknown error to a TCP client, and Nest logs it', async () => {
+    const since = written()
+
+    const reply = await send(hybrid.client, 'failed')
+
+    expect(reply).toEqual({
+      rejectedWith: { status: 'error', message: 'Internal server error' }
+    })
+    expect(since().map((entry) => entry['msg'])).toContain(INTERNAL)
+  })
+
+  it('runs a gateway handler', async () => {
+    await expect(wsSend(hybrid.url, 'ping', 3_000)).resolves.toBe(
+      JSON.stringify({ event: 'pong', data: 'pong' })
+    )
+  })
+
+  it('leaves the error of a gateway handler the filter is bound to in the log of Nest', async () => {
+    const since = written()
+
+    await wsSend(hybrid.url, 'bound', 500)
+
+    expect(since().map((entry) => entry['msg'])).toContain(REJECTED)
+  })
+})
+
+describe.each(REGISTRATIONS)('Logger E2E — a TCP microservice, %s', (_label, register) => {
+  let service: Awaited<ReturnType<typeof tcpApp>>
+
+  beforeAll(async () => {
+    service = await tcpApp(register)
+  })
+
+  afterAll(async () => {
+    await service.close()
+  })
+
+  it('runs the handler and keeps the RpcException', async () => {
+    await expect(send(service.client, 'ping')).resolves.toBe('pong')
+    await expect(send(service.client, 'rejected')).resolves.toEqual({
+      rejectedWith: { status: 'error', message: REJECTED }
+    })
+  })
+})

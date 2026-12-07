@@ -55,7 +55,8 @@ const INTERNAL_ERROR_BODY = {
 }
 
 /**
- * Logs and renders any exception that escapes the request pipeline.
+ * Logs and renders any exception that escapes the HTTP request pipeline. It does not handle the
+ * exceptions of other transports (GraphQL, microservices, WebSocket gateways).
  */
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -80,20 +81,24 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
   /**
    * Log the exception at the status-appropriate level and write the JSON
-   * response.
+   * response. Outside HTTP nothing is logged or written here.
    *
    * @param exception - The thrown value (anything).
-   * @param host - The arguments host (switched to HTTP).
+   * @param host - The arguments host.
+   * @throws The exception itself, when the host is a WebSocket one.
    */
   catch(exception: unknown, host: ArgumentsHost): void {
+    // A gateway counts a bound filter as the answer whatever it returns, so only a throw reaches the
+    // log of Nest. Elsewhere, returning nothing lets Nest answer and log as with no filter, while a
+    // rethrow would leave a microservice caller without a reply.
+    if (host.getType<string>() === 'ws') throw exception
+    if (host.getType<string>() !== 'http') return
     const ctx = host.switchToHttp()
     const res = ctx.getResponse<LoggableResponse>()
     const req = ctx.getRequest<LoggableRequest>()
-    // `id` for an ORM principal, `sub` for a JWT one — see LoggableRequest. Reading
-    // only `id` dropped the acting user from every JWT-authenticated error entry.
+    // `id` for an ORM principal, `sub` for a JWT one — see LoggableRequest.
     const userId = req.user?.sub ?? req.user?.id
-    // Strip the query string: it may carry secrets and cannot be redacted as a
-    // substring once embedded in the logged `url` string.
+    // The query string may carry secrets that cannot be redacted inside the logged `url`.
     const url = scrubSecretSegments(stripQueryString(req.url), this.secretPathSegments)
 
     if (exception instanceof HttpException) {
@@ -108,12 +113,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
         bodyParserType: parserError?.bodyParserType
       }
       if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
-        // sanitizeError guarantees (1) no-throw on a hostile exception and (2)
-        // node_modules/ stack scrubbing. The node it produces keeps the cause chain,
-        // `AggregateError.errors` and the exception's own fields, such as the
-        // response body, all the way to the entry: `errorStructured` hands it to the
-        // `err` serializer, and the name redaction walks it like the rest of the
-        // record.
+        // sanitizeError never throws, scrubs node_modules/ frames, and keeps the cause chain,
+        // `AggregateError.errors` and the exception's own fields, such as the response body,
+        // for the `err` serializer and the name redaction.
         this.logger.errorStructured(
           RESERVED_LOG_KEYS.HTTP_EXCEPTION_UNHANDLED,
           sanitizeError(exception),

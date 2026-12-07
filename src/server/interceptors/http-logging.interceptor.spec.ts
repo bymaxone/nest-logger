@@ -76,6 +76,7 @@ async function run(spec: RequestSpec = {}): Promise<Run> {
   })
   const interceptor = new HttpLoggingInterceptor(logger, options)
   const context = {
+    getType: () => 'http',
     switchToHttp: () => ({
       getRequest: () => ({
         method: 'GET',
@@ -434,6 +435,7 @@ describe('HttpLoggingInterceptor unit', () => {
 
   function makeCtx(statusCode: number): ExecutionContext {
     return {
+      getType: () => 'http',
       switchToHttp: () => ({
         getRequest: () => ({ method: 'GET', url: '/probe', ip: '127.0.0.1', headers: {} }),
         getResponse: () => ({ statusCode })
@@ -486,6 +488,7 @@ describe('HttpLoggingInterceptor unit', () => {
       } as never)
       const query = '?code=SECRET-CODE&token=SECRET-TOKEN'
       const ctx = {
+        getType: () => 'http',
         switchToHttp: () => ({
           getRequest: () => ({
             method: 'GET',
@@ -519,6 +522,7 @@ describe('HttpLoggingInterceptor unit', () => {
   function makeClaimedCtx(req: object): ExecutionContext {
     markRecorderActive(req)
     return {
+      getType: () => 'http',
       switchToHttp: () => ({
         getRequest: () => req,
         getResponse: () => ({ statusCode: 200 })
