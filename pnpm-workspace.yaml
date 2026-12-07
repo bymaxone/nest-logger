@@ -11,6 +11,9 @@ allowBuilds:
   # npm_config_build_from_source=true and otherwise does nothing; the prebuilt
   # binary arrives as a platform-specific optional dependency.
   '@parcel/watcher': false
+  # Denied. Reached through @apollo/server, a test-only dependency of the GraphQL
+  # specs; its postinstall is not needed to run them.
+  '@apollo/protobufjs': false
 
 # Forced versions for vulnerable transitive dev dependencies. These live here and
 # NOT in package.json: pnpm 11 no longer reads the `pnpm` field of package.json, so
@@ -36,8 +39,12 @@ overrides:
   # core, glob 13) are floored to 11. The 9.x copy came through glob 10 (jest coverage's test-exclude
   # 7), and glob 10 on minimatch 11 matches NOTHING and says nothing, so test-exclude is moved to 8.
   # Never floor minimatch under a glob 10: glob is floored to 14 below, which is what makes it safe.
-  # REMOVE when the parents above ask for >= 11.0.1.
-  'minimatch@10': '^11.0.1'
+  # REMOVE when the parents above ask for >= 11.0.10.
+  #
+  # GHSA-3924-r96c-gp9w (low, minimatch 11.0.6 to 11.0.9) raises the minimatch floor to 11.0.10. The 11
+  # line needs its own entry: parents that ask for ^11 are not matched by the selectors for older majors.
+  'minimatch@10': '^11.0.10'
+  'minimatch@11': '^11.0.10'
   'test-exclude@7': '^8.0.0'
   # glob: GHSA-3g3m-2fjr-6pw4, vulnerable >= 9 < 14.0.2 and patched only in 14.0.2, with no backport. Reached
   # only through test, mutation and lint tooling: jest reporters, jest-config and jest-runtime, and
@@ -47,7 +54,7 @@ overrides:
   # REMOVE the glob and minimatch entries when the parents' own ranges are above the floors.
   'glob@10': '^14.0.2'
   'glob@13': '^14.0.2'
-  'minimatch@9': '^11.0.1'
+  'minimatch@9': '^11.0.10'
   'esbuild': '^0.28.1'
   # A range here is NOT evidence that a package is patched. An override is a floor
   # on resolution, and nothing re-resolves a lockfile that already satisfies the
@@ -136,3 +143,10 @@ overrides:
   # consumer who installs it resolves fast-copy in their own tree, where this floor does
   # not apply.
   'fast-copy': '^4.1.0'
+  # The two below are reached through the GraphQL test dependencies, which pin them
+  # exactly or below the fix. Test-only: nothing of either ships.
+  # ws 8.23.0, pinned by @nestjs/graphql and graphql-ws. GHSA-37g9-w4hg-h9qr (high).
+  'ws@8': '^8.23.0'
+  # @graphql-tools/utils 12.0.2, under @nestjs/graphql and @apollo/server.
+  # GHSA-7mx3-vvmw-hjmv (high, patched 12.0.1) and GHSA-c4qx-w738-7hr3 (high, 12.0.2).
+  '@graphql-tools/utils': '^12.0.2'

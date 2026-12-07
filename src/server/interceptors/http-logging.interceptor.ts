@@ -85,29 +85,30 @@ export class HttpLoggingInterceptor implements NestInterceptor {
 
   /**
    * Emit the START entry, then attach success/redirect/error logging to the
-   * downstream observable while always re-propagating any thrown exception.
+   * downstream observable while always re-propagating any thrown exception. A call
+   * that is not HTTP is forwarded untouched.
    *
-   * @param context - The current execution context (HTTP).
+   * @param context - The current execution context.
    * @param next - The downstream call handler.
    * @returns The (unmodified) response stream.
    */
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
+    // Outside HTTP, `switchToHttp()` does not yield a request and a response.
+    if (context.getType() !== 'http') return next.handle()
+
     const http = context.switchToHttp()
     const req = http.getRequest<LoggableRequest>()
     const res = http.getResponse<LoggableResponse>()
 
-    // The middleware runs before guards and already claimed this request, so it
-    // emits START and the terminal entry. Emitting here too would double every
-    // line for the requests BOTH can see, while still leaving the ones only the
-    // middleware sees uncovered.
+    // A request the middleware already claimed gets its START and terminal entry
+    // there; emitting here too would double both.
     if (isRecorderActive(req)) {
       return this.recordOnly(req, next)
     }
 
     const { method, url, ip } = req
 
-    // Excluded paths (health checks, metrics) bypass logging entirely — no START
-    // and no terminal entry — so monitoring traffic does not flood the logs.
+    // Excluded paths (health checks, metrics) get no access entry.
     if (this.isExcluded(stripQueryString(url))) {
       return next.handle()
     }

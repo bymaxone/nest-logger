@@ -14,6 +14,8 @@ heading here.
 
 ### Fixed
 
+- With `http.isEnabled`, GraphQL resolvers and microservice handlers failed before they ran: the global interceptor and exception filter read an HTTP request that such a call does not have. A GraphQL client received a `TypeError` message and a microservice caller `Internal server error`. Both now act on HTTP calls only; the handler runs, and its errors are answered and logged by Nest as with no filter.
+- `HttpExceptionFilter` bound to a WebSocket gateway logs the error and returns. It threw a `TypeError` in its place, which ends the process on `@nestjs/platform-ws` before 11.2.7.
 - `info(logKey, message)` and `warnStructured` given something that is not a string as the message, as code without types can do, no longer throw. The message is written as text: a binary value as `[Binary N bytes]`, a value with no text form as `Unreadable log message`, anything else as its text.
 
 ## [1.5.1] - 2026-11-30
@@ -31,6 +33,8 @@ heading here.
 - The README no longer says that the built-in guard leaves out the members the redaction of names, the error-text exemption, the error parts, the mixin merge, the truncation and the bounded text call. `src/server/builtins-scan.spec.ts` holds the guard's table to the calls of the files it scans, and names with a reason each member it leaves out.
 
 ## [1.5.0] - 2026-11-28
+
+Security advisory: [GHSA-rr35-hxxc-qv38](https://github.com/bymaxone/nest-logger/security/advisories/GHSA-rr35-hxxc-qv38).
 
 ### Breaking
 
@@ -108,6 +112,8 @@ heading here.
 - Redacting a very large object, in bindings or in the message, takes time in proportion to what the walk reads: about 200 ms was measured for a flat object of 200,000 keys.
 
 ## [1.4.35] - 2026-11-27
+
+Security advisory: [GHSA-2c5v-rj5q-m935](https://github.com/bymaxone/nest-logger/security/advisories/GHSA-2c5v-rj5q-m935).
 
 ### Breaking
 

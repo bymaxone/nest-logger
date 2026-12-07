@@ -40,6 +40,7 @@ function handled(
   } as unknown as LoggableResponse
   const req = { method: 'GET', headers: {}, ...request } as LoggableRequest
   const host = {
+    getType: () => 'http',
     switchToHttp: () => ({ getResponse: () => res, getRequest: () => req })
   } as unknown as ArgumentsHost
 

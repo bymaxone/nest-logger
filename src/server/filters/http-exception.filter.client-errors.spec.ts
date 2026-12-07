@@ -36,6 +36,7 @@ function run(exception: unknown): {
   status.mockReturnValue(res)
   const req = { method: 'GET', url: '/shape', headers: {} } as LoggableRequest
   const host = {
+    getType: () => 'http',
     switchToHttp: () => ({ getResponse: () => res, getRequest: () => req })
   } as unknown as ArgumentsHost
 
