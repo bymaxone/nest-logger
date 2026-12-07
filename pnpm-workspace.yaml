@@ -11,6 +11,9 @@ allowBuilds:
   # npm_config_build_from_source=true and otherwise does nothing; the prebuilt
   # binary arrives as a platform-specific optional dependency.
   '@parcel/watcher': false
+  # Denied. Reached through @apollo/server, a test-only dependency of the GraphQL
+  # specs; its postinstall is not needed to run them.
+  '@apollo/protobufjs': false
 
 # Forced versions for vulnerable transitive dev dependencies. These live here and
 # NOT in package.json: pnpm 11 no longer reads the `pnpm` field of package.json, so
@@ -140,3 +143,10 @@ overrides:
   # consumer who installs it resolves fast-copy in their own tree, where this floor does
   # not apply.
   'fast-copy': '^4.1.0'
+  # The two below are reached through the GraphQL test dependencies, which pin them
+  # exactly or below the fix. Test-only: nothing of either ships.
+  # ws 8.23.0, pinned by @nestjs/graphql and graphql-ws. GHSA-37g9-w4hg-h9qr (high).
+  'ws@8': '^8.23.0'
+  # @graphql-tools/utils 12.0.2, under @nestjs/graphql and @apollo/server.
+  # GHSA-7mx3-vvmw-hjmv (high, patched 12.0.1) and GHSA-c4qx-w738-7hr3 (high, 12.0.2).
+  '@graphql-tools/utils': '^12.0.2'
