@@ -22,7 +22,7 @@ heading here.
 
 ### Documentation
 
-- The README says that under `redactStrategy: 'paths'` a path that hides an error's message does not cover its stack: list the stack path too.
+- The README says that under `redactStrategy: 'paths'` a path that hides an error's message does not always cover its stack: list the stack path too.
 
 ## [1.5.1] - 2026-11-30
 
