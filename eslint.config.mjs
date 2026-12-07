@@ -154,7 +154,12 @@ export default [
       ],
 
       // Security plugin rules
-      'security/detect-object-injection': 'warn',
+      //
+      // `detect-object-injection` is off for the library sources: it reports every `object[name]` access,
+      // has no option and recognizes no form as safe, and the plugin's own README says its reports need
+      // human triage (https://github.com/eslint-community/eslint-plugin-security). The guard of each such
+      // access is listed in docs/lint-exceptions.md.
+      'security/detect-object-injection': 'off',
       'security/detect-non-literal-regexp': 'warn',
       'security/detect-possible-timing-attacks': 'error',
 
@@ -193,6 +198,14 @@ export default [
     rules: {
       'no-control-regex': 'off'
     }
+  },
+
+  // The one file that builds a regular expression from text: each part is escaped first, so the source
+  // holds literals joined by `|` (https://github.com/eslint-community/eslint-plugin-security/blob/main/docs/rules/detect-non-literal-regexp.md).
+  // See docs/lint-exceptions.md.
+  {
+    files: ['src/server/utils/normalize-url.util.ts'],
+    rules: { 'security/detect-non-literal-regexp': 'off' }
   },
 
   // Node.js ESM scripts. `.cjs` under `scripts/` belongs to the CommonJS block
@@ -425,10 +438,8 @@ export default [
 
   // Formatting is an ERROR, on every path the lint invocation reaches.
   //
-  // `'error'` and not `--max-warnings 0`: that flag raises EVERY warning, and
-  // `security/detect-object-injection` is a warning on purpose in the scripts and
-  // spec blocks. Formatting has to be able to fail the build without dragging an
-  // unrelated rule up with it.
+  // `'error'`, so formatting fails an editor and the pre-commit hook too, which run eslint without the
+  // `--max-warnings 0` of `pnpm lint`.
   //
   // `ci.yml` passes `run-format-check: false` and points here for the guarantee,
   // so this rule is the only thing gating formatting in CI. It has to cover every

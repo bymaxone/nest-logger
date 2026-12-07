@@ -12,6 +12,12 @@ heading here.
 
 ## [Unreleased]
 
+## [1.5.3]
+
+### Fixed
+
+- The library no longer reads past the end, or before the start, of what it holds, where a value planted on `Object.prototype` would be read as data: the search that hides a message wherever a stack repeats it could miss a later copy, and the NestJS methods could take their `stack` or `context` from it when a call passed fewer params. This is hardening against prototype pollution, which `SECURITY.md` does not treat as a security boundary.
+
 ## [1.5.2] - 2026-12-07
 
 ### Fixed
@@ -3729,6 +3735,7 @@ published `dist/` is identical — no runtime behaviour changes for consumers.
   `release.yml`, Dependabot, and issue templates
 
 [Unreleased]: https://github.com/bymaxone/nest-logger/compare/v1.5.2...HEAD
+[1.5.3]: https://github.com/bymaxone/nest-logger/compare/v1.5.2...v1.5.3
 [1.5.2]: https://github.com/bymaxone/nest-logger/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/bymaxone/nest-logger/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/bymaxone/nest-logger/compare/v1.4.40...v1.5.0

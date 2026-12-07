@@ -331,3 +331,27 @@ describe('occurrences', () => {
     expect(occurrences(stack, message)).toEqual(spans)
   })
 })
+
+describe('occurrences beside a polluted Object.prototype', () => {
+  /*
+   * The search reads no index outside what it holds: a value planted at one would otherwise stand for
+   * a character past the end of the message, or for a span before the first one.
+   */
+  it.each([
+    ['the index one past the end of the message', '3', ' '],
+    ['the index before the first span', '-1', [0, 99]]
+  ] as const)('lists every occurrence with a value at %s', (_where, key, planted) => {
+    Object.defineProperty(Object.prototype, key, { value: planted, configurable: true })
+    let spans: unknown
+    try {
+      spans = occurrences('SEC and SEC', 'SEC')
+    } finally {
+      Reflect.deleteProperty(Object.prototype, key)
+    }
+
+    expect(spans).toEqual([
+      [0, 3],
+      [8, 11]
+    ])
+  })
+})

@@ -201,3 +201,32 @@ describe('the variadic methods with an object message whose members throw', () =
     expect(entries()[0]).not.toHaveProperty('message')
   })
 })
+
+describe('the NestJS trailing params beside a polluted Object.prototype', () => {
+  /*
+   * A call with fewer params than the contract has reads none from the prototype: a value planted at
+   * the index past the end, or before the start, is neither the stack nor the context of the entry.
+   */
+  it.each([
+    ['error', '0'],
+    ['error', '1'],
+    ['log', '-1']
+  ] as const)('writes %s() the same with a value at index %s', (method, key) => {
+    const { service, entries } = createPipeline()
+    service.setContext('Svc')
+    Object.defineProperty(Object.prototype, key, {
+      value: 'planted',
+      writable: true,
+      configurable: true
+    })
+    try {
+      service[method]('failed')
+    } finally {
+      Reflect.deleteProperty(Object.prototype, key)
+    }
+
+    const [entry] = entries()
+    expect(entry).toMatchObject({ context: 'Svc', msg: 'failed' })
+    expect(JSON.stringify(entry)).not.toContain('planted')
+  })
+})
