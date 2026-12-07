@@ -1,5 +1,6 @@
 /**
- * The enhancers outside HTTP: neither reads a request or a response, nor writes an entry.
+ * The enhancers outside HTTP: neither reads a request or a response; only the filter, on a ws
+ * host, writes an entry.
  *
  * Layer: server/interceptors.
  */
@@ -16,6 +17,7 @@ import { HttpLoggingInterceptor } from './http-logging.interceptor'
 function loggerDouble(): { logger: PinoLoggerService; calls: jest.Mock } {
   const calls = jest.fn()
   const logger = {
+    error: calls,
     info: calls,
     infoStructured: calls,
     warnStructured: calls,
@@ -59,18 +61,11 @@ describe('HttpExceptionFilter outside HTTP', () => {
     expect(calls).not.toHaveBeenCalled()
   })
 
-  it('throws the exception of a ws host again, the same value', () => {
+  it('logs the exception of a ws host and returns, because a throw can end the process', () => {
     const { logger, calls } = loggerDouble()
     const exception = new Error('boom')
-    let thrown: unknown
 
-    try {
-      new HttpExceptionFilter(logger).catch(exception, contextOf('ws'))
-    } catch (error: unknown) {
-      thrown = error
-    }
-
-    expect(thrown).toBe(exception)
-    expect(calls).not.toHaveBeenCalled()
+    expect(() => new HttpExceptionFilter(logger).catch(exception, contextOf('ws'))).not.toThrow()
+    expect(calls.mock.calls).toEqual([[exception]])
   })
 })

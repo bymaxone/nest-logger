@@ -55,7 +55,7 @@ const INTERNAL_ERROR_BODY = {
 }
 
 /**
- * Logs and renders any exception that escapes the HTTP request pipeline. It does not handle the
+ * Logs and renders any exception that escapes the HTTP request pipeline. It does not answer the
  * exceptions of other transports (GraphQL, microservices, WebSocket gateways).
  */
 @Catch()
@@ -81,17 +81,15 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
   /**
    * Log the exception at the status-appropriate level and write the JSON
-   * response. Outside HTTP nothing is logged or written here.
+   * response. Outside HTTP no response is written, and only a WebSocket exception is logged.
    *
    * @param exception - The thrown value (anything).
    * @param host - The arguments host.
-   * @throws The exception itself, when the host is a WebSocket one.
    */
   catch(exception: unknown, host: ArgumentsHost): void {
-    // A gateway counts a bound filter as the answer whatever it returns, so only a throw reaches the
-    // log of Nest. Elsewhere, returning nothing lets Nest answer and log as with no filter, while a
-    // rethrow would leave a microservice caller without a reply.
-    if (host.getType<string>() === 'ws') throw exception
+    // Outside HTTP, returning lets Nest answer as with no filter. A gateway counts a bound filter as
+    // the answer, so there the error is logged here: before 11.2.7, a throw can end the process.
+    if (host.getType<string>() === 'ws') this.logger.error(exception)
     if (host.getType<string>() !== 'http') return
     const ctx = host.switchToHttp()
     const res = ctx.getResponse<LoggableResponse>()

@@ -1,7 +1,7 @@
 /**
  * E2E: HTTP logging covers HTTP only. For GraphQL resolvers and microservice handlers the
  * interceptor and the exception filter step aside, so the handler runs and the client receives what
- * Nest sends without them. Bound by hand to a gateway, the filter leaves the error to Nest's log.
+ * Nest sends without them. Bound by hand to a gateway, the filter logs the error.
  *
  * Layer: e2e, server (`HttpLoggingInterceptor`, `HttpExceptionFilter`).
  */
@@ -106,7 +106,7 @@ describe.each(REGISTRATIONS)('Logger E2E — non-HTTP transports, %s', (label, r
     ])
   })
 
-  it('leaves the error of a gateway handler the filter is bound to in the log of Nest', async () => {
+  it('logs the error of a gateway handler the filter is bound to', async () => {
     const since = written()
     const before = exceptionEvents.length
 
