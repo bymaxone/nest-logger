@@ -33,28 +33,19 @@ jobs:
   full:
     uses: bymaxone/.github/.github/workflows/mutation-full.yml@v1
     with:
-      # The ceiling is per shard job. Run 44096688399, on eight shards, took between 9.6 and 31.7 minutes
-      # for them, the slowest 31.7. Run 44819362291, on the same eight shards, took between 14 and 51
-      # minutes, the slowest 51 (shard 5), so 60 left 1.2 times the slowest and 77 leaves 1.5 times it (76.5). A
-      # run the ceiling cancels leaves no score and no baseline for the week, and nothing blocks on this
-      # job, so an over-wide ceiling costs only the minutes it uses. Run 45375562146, on the same eight
-      # shards, ran shard 7 (12 files, 1,090 mutants, 3,615 tests) into 77 minutes and was cancelled, with
-      # 14 test-runner restarts for memory, while the other seven finished in 31 to 63. Run 44940017967 took
-      # 50 minutes for the same shard, with 2 restarts, 994 mutants and 2,897 tests. 120 leaves 1.5 times the
-      # 77 minutes that run was cancelled at.
+      # The ceiling is per shard job. A run it cancels leaves no score and no baseline, so a wide
+      # ceiling costs only the minutes it uses.
       timeout-minutes: 120
       # A unit test the cold run did not run fails the job. The specs that judge no mutant are
       # listed, with the reason, in scripts/mutation-inventory.exempt.json.
       inventory: enforce
-      # Eight shards of two workers each. A Stryker test runner ran out of memory and was restarted seven
-      # times in run 44084298228 (once in each of shards 2, 3 and 4, four times in shard 6) and four times in
-      # run 44096688399 (three in shard 4, one in shard 8). A restart reruns the mutants in flight, and
-      # both runs finished every shard, so the restarts are accepted. Mutants per shard range from 234 to 946,
-      # because the plan weights shards by test executions and not by mutants. Peak memory on the 16 GB
-      # runner was 10.7 GiB with two workers and their parent, which points to a worker's own heap filling
-      # and not to the runner. Run 44096688399 set `maxTestRunnerReuse` to 50: shard 6 went from 25.8 to 14.0
-      # minutes and from four restarts to none, and the single-file shard went from 24.1 to 31.7 minutes, so
-      # the option is not set. The shard count and the concurrency are passed here, not written into
-      # stryker.config.json, which the per-push incremental job and local runs share.
-      shards: 8
+      # Sixteen shards of two workers each. The plan weights shards by test executions, not by mutants
+      # or time. In run 47910073118, on eight shards, shard 7 held 1,373 mutants against 387 to 692 in
+      # the others, restarted a test runner out of memory 20 times and was cancelled at 120 minutes.
+      # Restarts rerun the mutants in flight. Peak memory on the 16 GB runner was 10 to 11 GiB, which
+      # points to a worker's own heap filling and not to the runner. `maxTestRunnerReuse` is not set:
+      # at 50, in run 44096688399, one shard got faster and the single-file shard slower. The shard
+      # count and the concurrency are passed here, not written into stryker.config.json, which the
+      # per-push incremental job and local runs share.
+      shards: 16
       concurrency: 2
