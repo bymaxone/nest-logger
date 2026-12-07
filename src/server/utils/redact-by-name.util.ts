@@ -57,7 +57,6 @@
  *
  * @see {@link createNameRedactor}
  */
-import { cutIfText } from './bounded-text.util'
 import { capturedSet, setAdd, setHas, weakSetAdd, weakSetHas } from './captured-builtins.util'
 import { censorRawHeaders } from './censor-raw-headers.util'
 import {
@@ -65,12 +64,11 @@ import {
   errorTextField,
   headerMessage,
   isCensored,
-  messageCensor,
   readField,
   rulesBelow,
   rulesForOutput
 } from './error-text-exemption.util'
-import { foldedNames, foldName, matchesKey } from './fold-key.util'
+import { foldedNames, matchesKey } from './fold-key.util'
 import { isError } from './is-error.util'
 import { ALL_OWN_FIELDS, withBinaryAsSize, type OwnFieldPolicy } from './own-field-policy.util'
 import { cloneError } from './redact-error-clone.util'

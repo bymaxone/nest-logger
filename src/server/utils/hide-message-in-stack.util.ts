@@ -50,9 +50,12 @@ export function occurrences(stack: string, message: string): Span[] {
     if (stack[i] === searched[matched]) matched += 1
     if (matched === searched.length) {
       const start = i + 1 - searched.length
-      const last = spans[spans.length - 1]
+      // `at` reads nothing from the prototype for a list that holds no span yet.
+      const last = spans.at(-1)
       if (last !== undefined && start < last[1]) last[1] = i + 1
       else spans.push([start, i + 1])
+      // Fall back now, so the next character is never compared with one past the end of the message.
+      matched = table[searched.length - 1] as number
     }
   }
   return spans

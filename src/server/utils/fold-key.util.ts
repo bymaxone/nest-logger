@@ -162,13 +162,11 @@ function foldStrict(key: string): string {
 /** `folded` with the look-alikes read as the Latin letters, and the i-like ones too when `all` is set. */
 function withLookalikes(folded: string, all: boolean): string {
   let read = folded
-  for (let at = 0; at < LOOKALIKE_PAIRS.length; at++) {
-    const [letter, latin] = LOOKALIKE_PAIRS[at] as readonly [string, string]
+  for (const [letter, latin] of LOOKALIKE_PAIRS) {
     read = replaceAllText(read, letter, latin)
   }
   if (all) {
-    for (let at = 0; at < I_LIKE_PAIRS.length; at++) {
-      const [letter, latin] = I_LIKE_PAIRS[at] as readonly [string, string]
+    for (const [letter, latin] of I_LIKE_PAIRS) {
       read = replaceAllText(read, letter, latin)
     }
   }
@@ -308,7 +306,7 @@ function matchesName(letters: readonly string[], name: readonly string[]): boole
         continue
       }
       if (isAscii(letter)) {
-        if (name[position] === letter) setAdd(next, position + 1)
+        if (name.at(position) === letter) setAdd(next, position + 1)
         continue
       }
       setAdd(next, position + 1)

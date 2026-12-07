@@ -296,6 +296,16 @@ describe('guardChildBindings', () => {
 })
 
 describe('guardChildBindings and the serializers of a child', () => {
+  /*
+   * The types refuse a string as `serializers`, but Pino copies its indexes without a complaint, so
+   * a child given one is built and logs as before.
+   */
+  it('builds a child whose serializers are a primitive', () => {
+    const line = childLine({}, { serializers: 'ab' as never }, { account: 'a1' })
+
+    expect(line['account']).toBe('a1')
+  })
+
   it("replaces an inherited serializer under 'names' with an empty entry that is not msg", () => {
     const { logger, lines } = build()
     const parent = logger.child({}, { serializers: { account: () => 'parent' } })

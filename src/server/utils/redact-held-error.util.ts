@@ -119,7 +119,7 @@ function commonForm(safe: unknown, written: unknown, how: Comparison): unknown {
   if (Array.isArray(written)) {
     if (!Array.isArray(safe)) return censor
     return written.map((member: unknown, at) =>
-      at < safe.length ? commonForm(safe[at], member, how) : censor
+      at < safe.length ? commonForm(Reflect.get(safe, at), member, how) : censor
     )
   }
   if (Array.isArray(safe)) return censor

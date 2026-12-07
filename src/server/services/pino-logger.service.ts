@@ -366,7 +366,26 @@ function emitRecord(
   payload: Record<string, unknown>,
   msg: string
 ): void {
-  if (pinoBuiltinsIntact()) pino[level](payload, msg)
+  if (!pinoBuiltinsIntact()) return
+  switch (level) {
+    case 'info':
+      pino.info(payload, msg)
+      break
+    case 'warn':
+      pino.warn(payload, msg)
+      break
+    case 'debug':
+      pino.debug(payload, msg)
+      break
+    case 'trace':
+      pino.trace(payload, msg)
+      break
+    case 'fatal':
+      pino.fatal(payload, msg)
+      break
+    default:
+      pino.error(payload, msg)
+  }
 }
 
 /**
@@ -453,8 +472,11 @@ export class PinoLoggerService implements NestLoggerService, OnApplicationShutdo
     // sits at index 0 and the context at index 1. Resolve the context
     // positionally (not "last string wins") so a 2-arg `error(msg, stack)` call
     // keeps the instance context instead of mistaking the stack for it.
-    const stack = typeof optionalParams[0] === 'string' ? optionalParams[0] : undefined
-    const context = typeof optionalParams[1] === 'string' ? optionalParams[1] : this.context
+    // `at` reads nothing from the prototype for a param the call did not pass.
+    const first = optionalParams.at(0)
+    const second = optionalParams.at(1)
+    const stack = typeof first === 'string' ? first : undefined
+    const context = typeof second === 'string' ? second : this.context
     // A plain-object message is the entry's fields, as in `emitNestStyle`.
     const { fields, text, payload } = readObjectMessage(message)
     // Hidden before it is attached: the field is written once.
@@ -651,7 +673,7 @@ export class PinoLoggerService implements NestLoggerService, OnApplicationShutdo
 
   /** Resolve the context: last string param wins, else the instance context. */
   private resolveContext(optionalParams: unknown[]): string | undefined {
-    const last = optionalParams[optionalParams.length - 1]
+    const last = optionalParams.at(-1)
     return typeof last === 'string' ? last : this.context
   }
 

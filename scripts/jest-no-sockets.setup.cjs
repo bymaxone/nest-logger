@@ -18,14 +18,13 @@ const net = require('node:net')
 const path = require('node:path')
 
 const SRC = path.resolve(__dirname, '..', 'src') + path.sep
-/** What makes a datagram socket, whatever method would then open it. */
-const DATAGRAM = ['createSocket', 'Socket']
 const { testPath } = expect.getState()
 
 if (typeof testPath === 'string' && testPath.startsWith(SRC)) {
   const listen = net.Server.prototype.listen
   const connect = net.Socket.prototype.connect
-  const datagram = Object.fromEntries(DATAGRAM.map((name) => [name, dgram[name]]))
+  // What makes a datagram socket, whatever method would then open it.
+  const { createSocket, Socket } = dgram
 
   net.Server.prototype.listen = function refuseToListen() {
     throw new Error(
@@ -40,17 +39,18 @@ if (typeof testPath === 'string' && testPath.startsWith(SRC)) {
     )
   }
 
-  for (const name of DATAGRAM) {
-    dgram[name] = function refuseDatagram() {
-      throw new Error(
-        'A unit spec opens no socket, so it cannot open a datagram socket. Use doubles, or move ' +
-          'the case to test/e2e.'
-      )
-    }
+  function refuseDatagram() {
+    throw new Error(
+      'A unit spec opens no socket, so it cannot open a datagram socket. Use doubles, or move ' +
+        'the case to test/e2e.'
+    )
   }
+  dgram.createSocket = refuseDatagram
+  dgram.Socket = refuseDatagram
 
   afterAll(() => {
-    for (const name of DATAGRAM) dgram[name] = datagram[name]
+    dgram.createSocket = createSocket
+    dgram.Socket = Socket
     net.Server.prototype.listen = listen
     net.Socket.prototype.connect = connect
   })
