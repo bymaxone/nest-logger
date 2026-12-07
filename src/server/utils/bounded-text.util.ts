@@ -82,7 +82,7 @@ export function cutBytes(text: string, maxBytes: number): string {
   const room = marked ? maxBytes - markerBytes : maxBytes
   // The longest prefix that fits, by halving: no code unit takes less than one byte.
   let low = 0
-  let high = Math.min(text.length, room)
+  let high = room
   while (low < high) {
     const middle = (low + high + 1) >>> 1
     if (valueBytes(wholePrefix(text, middle)) <= room) low = middle
