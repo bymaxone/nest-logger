@@ -10,6 +10,7 @@
  * wire format Pino writes — a multi-byte string can blow the budget with fewer
  * characters than the limit suggests.
  */
+import { writtenBytes } from './bounded-text.util'
 import { stringify, weakMapGet, weakMapSet } from './captured-builtins.util'
 import { RESERVED_LOG_KEYS } from '../../shared/constants/reserved-log-keys.constants'
 
@@ -27,7 +28,7 @@ export interface TruncatedEntry {
   _truncated: true
   /** Reserved log key so aggregators can detect/alert on truncated entries. */
   _logKey: typeof RESERVED_LOG_KEYS.LOGGER_ENTRY_TRUNCATED
-  /** Byte size (UTF-8) of the original serialized value, or `-1` when it could not be measured. */
+  /** Bytes (UTF-8) the original serialized value takes in the line, or `-1` when it could not be measured. */
   _originalSize: number
   /** First {@link PREVIEW_LENGTH} characters of the original serialized JSON. */
   _preview: string
@@ -99,7 +100,7 @@ export function createSizeBoundedSerializer<T>(
     if (json === undefined) {
       return serialized
     }
-    const byteSize = Buffer.byteLength(json, 'utf-8')
+    const byteSize = writtenBytes(json)
     if (byteSize > maxBytes) {
       onTruncate?.()
       return {

@@ -40,6 +40,7 @@ import {
   createTextCensor,
   ENTRY_TEXT_FINISHER
 } from './utils/entry-text-finisher.util'
+import { escapeJsonLine } from './utils/escape-log-text.util'
 import { guardChildBindings } from './utils/guard-child-bindings.util'
 import { messageSerializers, redactMessageOutput } from './utils/guard-message-values.util'
 import { mixinMergeFor } from './utils/merge-mixin-safely.util'
@@ -674,6 +675,15 @@ export const UNSET_PINO_NAMES: Readonly<Record<string, false | undefined>> = {
   onChild: undefined
 }
 
+/** Pino's other hook, with an own value for the same reason as `UNSET_PINO_NAMES`. */
+const UNSET_PINO_HOOKS: Readonly<Record<string, undefined>> = { logMethod: undefined }
+
+/** What every instance is given: the unset names, and the escape as the last step of each line. */
+const FIXED_PINO_OPTIONS = {
+  ...UNSET_PINO_NAMES,
+  hooks: { ...UNSET_PINO_HOOKS, streamWrite: escapeJsonLine }
+}
+
 /**
  * Refuses what the options must not carry into a logger: a built-in the names are read with that was
  * replaced (a logger built then would carry the answer for good), and a censor beyond the string limit.
@@ -732,7 +742,7 @@ export function buildPinoInstance(
   const pinoOptions: LoggerOptions = {
     level: options.level,
     ...(redactOption === undefined ? {} : { redact: { ...redactOption, remove: false } }),
-    ...UNSET_PINO_NAMES,
+    ...FIXED_PINO_OPTIONS,
     // Resource identity, resolved ONCE here rather than per entry: Pino pre-serializes `base` into
     // the instance's chindings, so the extra attributes cost one string at construction.
     base: buildResourceBindings(

@@ -151,8 +151,11 @@ the same string.
   terminal and destinations that re-render the parsed text (`pino-pretty` among them), where a raw
   break **or** an ANSI sequence such as `ESC E` prints a line indistinguishable from a genuine
   entry. The scrubbed stack carries the same escaping with
-  its newlines preserved. Structured fields are untouched, so `err.message` still carries the
-  verbatim text.
+  its newlines preserved.
+- **No serialized line carries those characters raw.** As its last step the logger writes DEL, the
+  C1 range, U+2028 and U+2029 as `\uXXXX` in the whole line, whatever field, key or binding holds
+  them. The line parses to the same record, so `err.message` and the other structured fields keep
+  their text: a destination that parses the line and renders a value gets the characters back.
 - Every value is read exactly once and pinned (snapshot), so a stateful getter cannot answer clean
   to inspection and dirty to serialization.
 

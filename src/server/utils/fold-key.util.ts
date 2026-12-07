@@ -105,7 +105,7 @@ const LOOKALIKES: ReadonlyMap<string, string> = new Map(
   }).flatMap(([latin, letters]) => [...letters].map((letter): [string, string] => [letter, latin]))
 )
 
-/** The look-alikes as pairs, walked by index: a `for...of` over the map reads an iterator a program may replace. */
+/** The look-alikes as pairs, taken once at load: walking the array does not read the map's iterator again. */
 const LOOKALIKE_PAIRS: ReadonlyArray<readonly [string, string]> = Array.from(LOOKALIKES)
 
 /**
@@ -116,7 +116,7 @@ const I_LIKE: ReadonlyMap<string, string> = new Map(
   [...'\u0456\u03b9\u0131\u026a\u0269'].map((letter): [string, string] => [letter, 'i'])
 )
 
-/** The letters drawn like an I as pairs, walked by index. */
+/** The letters drawn like an I as pairs, taken once at load like the look-alikes. */
 const I_LIKE_PAIRS: ReadonlyArray<readonly [string, string]> = Array.from(I_LIKE)
 
 /**

@@ -112,9 +112,9 @@ export interface PrettyViewOptions {
    * carrying user input — `{tenantId}`, `{userId}`, a header, a query value. If
    * you need one of those visible, leave it in the record instead of the format
    * string. That closes THIS path — the raw placeholder — and no more: a metadata
-   * value is not safe terminal text either, because `JSON.stringify` escapes only
-   * C0 and emits DEL, the C1 range (U+0085 NEL included), U+2028 and U+2029
-   * verbatim. Only `msg` and the stack carry the one-entry-one-line guarantee.
+   * value is not safe terminal text either: the line carries DEL, the C1 range,
+   * U+2028 and U+2029 escaped, but this destination renders the parsed value, where
+   * they are back. Only the normalized message and the stack are safe to render as they are.
    */
   messageFormat?: string
   /** Timestamp format, or `false` to leave it raw. Default: `'SYS:HH:MM:ss.l'`. */

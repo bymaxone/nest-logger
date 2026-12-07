@@ -238,3 +238,34 @@ describe('createSizeBoundedSerializer', () => {
     })
   })
 })
+
+/*
+ * The ceiling bounds what is written. The line escapes DEL, the C1 range, U+2028 and U+2029 into
+ * six bytes each, so a value is measured at that size and not at the size JSON gives it.
+ */
+describe('a value of characters the line escapes', () => {
+  const CEILING = 100
+  const written = (character: string): number =>
+    Buffer.byteLength('{"v":""}', 'utf-8') + 6 * [...character].length
+
+  it.each([
+    ['DEL', 0x7f],
+    ['a C1 control', 0x85],
+    ['a line separator', 0x2028]
+  ])('is replaced when %s fits before the escape and not after', (_label, code) => {
+    const onTruncate = jest.fn()
+    const value = { v: String.fromCharCode(code).repeat(16) }
+
+    const result = createSizeBoundedSerializer(identity, CEILING, onTruncate)(value)
+
+    expect(Buffer.byteLength(JSON.stringify(value), 'utf-8')).toBeLessThanOrEqual(CEILING)
+    expect(result).toMatchObject({ _truncated: true, _originalSize: written(value.v) })
+    expect(onTruncate).toHaveBeenCalledTimes(1)
+  })
+
+  it('passes when it is exactly the ceiling once escaped', () => {
+    const value = { v: String.fromCharCode(0x2028).repeat(15) + 'xx' }
+
+    expect(createSizeBoundedSerializer(identity, CEILING)(value)).toBe(value)
+  })
+})

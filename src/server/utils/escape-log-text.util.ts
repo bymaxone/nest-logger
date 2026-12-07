@@ -20,7 +20,7 @@
  * `ILogDestination` too. Sanitizing inside `PrettyDevDestination` would protect
  * only the destination this library happens to ship.
  */
-import { cutText } from './bounded-text.util'
+import { cutText, replaceRawInJson } from './bounded-text.util'
 import { capturedSet } from './captured-builtins.util'
 
 /**
@@ -96,6 +96,18 @@ export function toSingleLineMessage(text: string): string {
  */
 export function toBoundedMessage(text: string): string {
   return cutText(toSingleLineMessage(text))
+}
+
+/**
+ * Escape, in a serialized JSON line, the characters JSON leaves raw. They can only stand inside a
+ * string there, so the `\uXXXX` escape parses to the same record.
+ *
+ * @internal The `streamWrite` hook of the logger. NOT re-exported by the package barrel.
+ * @param line - One serialized entry.
+ * @returns The line with none of those characters raw.
+ */
+export function escapeJsonLine(line: string): string {
+  return replaceRawInJson(line, toEscapeSequence)
 }
 
 /**
