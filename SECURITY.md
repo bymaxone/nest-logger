@@ -72,8 +72,8 @@ Under `redactStrategy: 'paths'`, or with every redaction off, a typed array that
 
 Stacks and binary values:
 
-- A `stack` that your code defines as an enumerable own property of an error keeps the text you put in it. Redaction treats it like any stack: `node_modules` frames are dropped, control characters are escaped and a long stack is cut. A message that redaction hides is hidden in it too under `redactStrategy: 'names'`, and under `'paths'` for an error under `err`. On another error under `'paths'`, a path censors only the field it names, so the stack needs its own path.
-- Redaction keeps your own `stack` on an error outside `err` whose non-enumerable `message` getter throws, such as a class getter, and trims it the same way. Under `'names'`, when redaction hides `message`, that whole stack is censored.
+- A `stack` that your code defines as an enumerable own property of an error can keep the text you put in it, as can the `stack` of an error outside `err` whose `message` getter throws.
+- Hiding `message` does not always remove the same text from `stack`. Under `redactStrategy: 'paths'`, give `stack` its own path.
 - With every redaction off (`shouldDisableDefaultRedact: true`, no `redactPaths`, `errorOwnFields` not `'safe'`) and no `maxStringLength`, a Buffer held in an object inside `err` is written as bytes.
 - A structured call such as `info(logKey, message)` given a Buffer as the message throws. What the raw logger under `redactStrategy: 'paths'` does with a Buffer is in the Binary values section of the README.
 - A plain object under `err` whose `message` is an array with a `length` near 2^31 exhausts memory under either `redactStrategy`, unless every redaction is off and `maxStringLength` is not set.
