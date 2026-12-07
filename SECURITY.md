@@ -11,6 +11,13 @@ Only the most recent minor receives security fixes; upgrade to it.
 | `1.5.x` | ✅ Active — receives security fixes |
 | `< 1.5` | ❌ End-of-life                      |
 
+## Published advisories
+
+| Advisory                                                                                               | Summary                                                                  | Fixed in |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | -------- |
+| [GHSA-rr35-hxxc-qv38](https://github.com/bymaxone/nest-logger/security/advisories/GHSA-rr35-hxxc-qv38) | Binary values given to the logger are written to logs with their content | `1.5.0`  |
+| [GHSA-2c5v-rj5q-m935](https://github.com/bymaxone/nest-logger/security/advisories/GHSA-2c5v-rj5q-m935) | Raw logger bindings are not redacted by name                             | `1.4.35` |
+
 ## Reporting a vulnerability
 
 **Do not report security issues through public GitHub Issues, Discussions, or pull requests.** Public reports give attackers a window between disclosure and patch deployment.

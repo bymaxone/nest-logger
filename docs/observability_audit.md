@@ -5,8 +5,8 @@
 > **Scope:** structured logging, request context, OpenTelemetry correlation, semantic
 > conventions, PII/security, cardinality, sampling, performance, tests
 > **Status:** **P0 remediated in `1.2.0`** (2026-08-12) — see the
-> [implementation status](#p0-implementation-status) below. P1/P2 remain open and
-> are unchanged from the original audit.
+> [implementation status](#p0-implementation-status) below. The P1/P2 lists are the original
+> ones and are not kept up to date; see the [final audit](./observability_final_audit.md).
 > **Reference points:** OpenTelemetry Semantic Conventions **1.44.0**, OTel Logs Data Model
 > (stable), `@opentelemetry/api` **1.9.1** (installed), `@opentelemetry/api-logs` **0.221.0**
 > (alpha), Pino **10.x**, NestJS **11**

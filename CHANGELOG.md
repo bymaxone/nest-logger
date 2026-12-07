@@ -28,6 +28,8 @@ heading here.
 
 ## [1.5.0] - 2026-11-28
 
+Security advisory: [GHSA-rr35-hxxc-qv38](https://github.com/bymaxone/nest-logger/security/advisories/GHSA-rr35-hxxc-qv38).
+
 ### Breaking
 
 - A binary value given as the message of a NestJS method such as `log`, alone, in a list or as the message of an error, is written as its size (`[Binary 42 bytes]`). Migration: convert before you log, for example `logger.log(buffer.toString('utf-8'))`.
@@ -104,6 +106,8 @@ heading here.
 - Redacting a very large object, in bindings or in the message, takes time in proportion to what the walk reads: about 200 ms was measured for a flat object of 200,000 keys.
 
 ## [1.4.35] - 2026-11-27
+
+Security advisory: [GHSA-2c5v-rj5q-m935](https://github.com/bymaxone/nest-logger/security/advisories/GHSA-2c5v-rj5q-m935).
 
 ### Breaking
 
