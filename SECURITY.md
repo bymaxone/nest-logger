@@ -68,13 +68,13 @@ Code that runs inside the host process is trusted, as in Node's own threat model
 
 ## Known limits
 
-Under `redactStrategy: 'paths'`, a binary value that a `toJSON` returns into the message argument or a `%o`, `%O` or `%j` placeholder of the raw logger, or a child bindings field, is written byte by byte. Record fields, the metadata of a service call among them, write its size, unless every redaction is off and `maxStringLength` is not set: then they write its bytes. Return a plain value from `toJSON` instead.
+Under `redactStrategy: 'paths'`, a typed array that a `toJSON` returns into the raw logger's message argument, child bindings or `%o`, `%O` or `%j` placeholder is written byte by byte. Record fields, the metadata of a service call among them, write its size, unless every redaction is off and `maxStringLength` is not set: then they write its bytes. Return a plain value from `toJSON` instead.
 
 Stacks and binary values:
 
-- A `stack` that your code defines as an enumerable own property of an error keeps the text you put in it. It is written like any stack: `node_modules` frames are dropped, control characters are escaped, a long stack is cut, and a message that redaction hides is hidden in it too.
-- An error outside `err` whose non-enumerable `message` getter throws, such as a class getter, keeps a `stack` that your code defined on it, treated the same way.
-- With every redaction off (`shouldDisableDefaultRedact: true`, no `redactPaths`, `errorOwnFields` not `'safe'`) and no `maxStringLength`, a Buffer held in an object inside `err`, or in a thrown plain object, is written as bytes.
+- A `stack` that your code defines as an enumerable own property of an error keeps the text you put in it. Redaction treats it like any stack: `node_modules` frames are dropped, control characters are escaped, a long stack is cut, and a message that redaction hides is hidden in it too.
+- Redaction keeps your own `stack` on an error outside `err` whose non-enumerable `message` getter throws, such as a class getter, and treats it the same way.
+- With every redaction off (`shouldDisableDefaultRedact: true`, no `redactPaths`, `errorOwnFields` not `'safe'`) and no `maxStringLength`, a Buffer held in an object inside `err` is written as bytes.
 - A structured call such as `info(logKey, message)` given a Buffer as the message throws. What the raw logger under `redactStrategy: 'paths'` does with a Buffer is in the Binary values section of the README.
 - A plain object under `err` whose `message` is an array with a `length` near 2^31 exhausts memory under either `redactStrategy`, unless every redaction is off and `maxStringLength` is not set.
 
