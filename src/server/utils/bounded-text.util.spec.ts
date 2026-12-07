@@ -170,3 +170,36 @@ describe('cutBytes — characters the line escapes into six bytes', () => {
     expect(cutBytes(text, 12)).toBe(text)
   })
 })
+
+/*
+ * The ceiling is on the bytes of the line, so a text is measured as JSON writes it there.
+ */
+describe('cutBytes — characters JSON escapes', () => {
+  const MARKER_BYTES = Buffer.byteLength(TEXT_TRUNCATED, 'utf-8')
+  const inLine = (text: string): number => Buffer.byteLength(JSON.stringify(text), 'utf-8') - 2
+
+  it.each([
+    ['U+0001', String.fromCharCode(1), 6],
+    ['a backslash', String.fromCharCode(92), 2],
+    ['a quote', '"', 2],
+    ['a newline', String.fromCharCode(10), 2],
+    ['a surrogate with no partner', String.fromCharCode(0xd800), 6]
+  ])('keeps a text of %s that is exactly the ceiling, and cuts one more', (_label, ch, size) => {
+    const fits = ch.repeat(10)
+
+    expect(cutBytes(fits, 10 * size)).toBe(fits)
+    const out = cutBytes(`${fits}x`, 10 * size)
+
+    expect(out.endsWith(TEXT_TRUNCATED)).toBe(true)
+    expect(inLine(out)).toBeLessThanOrEqual(10 * size)
+  })
+
+  it.each([
+    ['U+0001', String.fromCharCode(1), 6],
+    ['a backslash', String.fromCharCode(92), 2]
+  ])('keeps as many of %s as fit beside the marker', (_label, ch, size) => {
+    const out = cutBytes(ch.repeat(100), 100)
+
+    expect(out).toBe(ch.repeat(Math.floor((100 - MARKER_BYTES) / size)) + TEXT_TRUNCATED)
+  })
+})

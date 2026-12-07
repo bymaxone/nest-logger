@@ -7,7 +7,7 @@
  * {@link MAX_TEXT_LENGTH} characters long and ends with {@link TEXT_TRUNCATED} when it was cut.
  */
 
-import { replacer } from './captured-builtins.util'
+import { replacer, stringify } from './captured-builtins.util'
 
 /** Longest stack or message written to an entry, in characters. */
 export const MAX_TEXT_LENGTH = 16_384
@@ -18,7 +18,7 @@ export const TEXT_TRUNCATED = '…[truncated]'
 /** What JSON writes as it is and a viewer can act on: DEL, the C1 range and the two separators. */
 export const replaceRawInJson = replacer(/[\u007F-\u009F\u2028\u2029]/g)
 
-/** The UTF-8 bytes `text` takes in the line, where each of those characters is a six-byte escape. */
+/** The UTF-8 bytes serialized JSON takes in the line, where each of those is a six-byte escape. */
 export function writtenBytes(text: string): number {
   return Buffer.byteLength(replaceRawInJson(text, '??????'), 'utf-8')
 }
@@ -59,9 +59,14 @@ function wholePrefix(text: string, length: number): string {
   return last >= 0xd800 && last <= 0xdbff ? head.slice(0, -1) : head
 }
 
+/** {@link writtenBytes} of `text` as a string value there, without its quotes. */
+function valueBytes(text: string): number {
+  return writtenBytes(stringify(text)) - 2
+}
+
 /**
  * A text cut so that it takes at most `maxBytes` UTF-8 bytes in the line, marker included, at a
- * character boundary. The size counts the escapes of the line ({@link writtenBytes}).
+ * character boundary. The size counts the escapes of JSON and of the line.
  *
  * @internal Shared across the logger. NOT re-exported by the package barrel.
  * @param text - The text.
@@ -71,7 +76,7 @@ function wholePrefix(text: string, length: number): string {
  *   whole-character prefix that fits, with no marker.
  */
 export function cutBytes(text: string, maxBytes: number): string {
-  if (writtenBytes(text) <= maxBytes) return text
+  if (valueBytes(text) <= maxBytes) return text
   const markerBytes = Buffer.byteLength(TEXT_TRUNCATED, 'utf-8')
   const marked = maxBytes >= markerBytes
   const room = marked ? maxBytes - markerBytes : maxBytes
@@ -80,7 +85,7 @@ export function cutBytes(text: string, maxBytes: number): string {
   let high = Math.min(text.length, room)
   while (low < high) {
     const middle = (low + high + 1) >>> 1
-    if (writtenBytes(wholePrefix(text, middle)) <= room) low = middle
+    if (valueBytes(wholePrefix(text, middle)) <= room) low = middle
     else high = middle - 1
   }
   // Through UTF-8 and back, so a surrogate with no partner is written as the replacement character.

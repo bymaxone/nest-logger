@@ -59,6 +59,21 @@ describe('the serialized line', () => {
     expect(Buffer.byteLength(written, 'utf-8')).toBeLessThanOrEqual(256)
   })
 
+  it.each([
+    ['U+0001', String.fromCharCode(1)],
+    ['backslashes', String.fromCharCode(92)]
+  ])('holds an exception message of %s to the ceiling in the line', async (_label, ch) => {
+    const [line] = await linesOf((pino) => pino.error({ err: new Error(ch.repeat(600)) }, 'm'), {
+      maxEntrySizeBytes: 256,
+      errorFormat: 'semconv'
+    })
+    const written = /"exception\.message":"((?:[^"\\]|\\.)*)"/.exec(line ?? '')?.[1] ?? ''
+
+    expect(written).toContain('[truncated]')
+    expect(Buffer.byteLength(written, 'utf-8')).toBeLessThanOrEqual(256)
+    expect(Buffer.byteLength(written, 'utf-8')).toBeGreaterThan(256 - 6)
+  })
+
   it('does not take a logMethod planted on Object.prototype', async () => {
     const planted = jest.fn()
     Object.defineProperty(Object.prototype, 'logMethod', { configurable: true, value: planted })
