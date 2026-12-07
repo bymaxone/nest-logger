@@ -920,7 +920,7 @@ The extra paths are **merged** with the defaults, never replacing them.
 > [!IMPORTANT]
 > A path's **leaf name** is also fed to the name walk, so `redactPaths: ['user.ssn']` censors `ssn` wherever it appears, not only under `user`. That is deliberate: paths are applied by Pino's stringifier, after the per-field size bound, and without this a field covered only by a path could surface inside a truncation envelope's `_preview`. An **array index is not a name**: `redactPaths: ['tokens[0]']` censors the whole `tokens` array, while the quoted form `['obj["0"]']` stays a name.
 
-> Under `redactStrategy: 'paths'` a host-added name covers **only the paths you list**, at that depth, not wherever the name appears; the leaf-name rule above is a property of the default `'names'` strategy.
+> Under `redactStrategy: 'paths'` a host-added name covers **only the paths you list**, at that depth, not wherever the name appears; the leaf-name rule above is a property of the default `'names'` strategy. Hiding an error's message does not always remove the same text from its stack: list the error's stack path next to its message path.
 
 ### Disabling defaults (not recommended)
 

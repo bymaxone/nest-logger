@@ -84,7 +84,7 @@ Convert such values to text before you log them.
 
 These are not vulnerabilities in `@bymax-one/nest-logger` itself:
 
-- Issues only reproducible in versions older than `1.4.0`
+- Issues only reproducible in versions older than `1.5.0`
 - Misconfigurations in the **consuming application** (e.g., disabling default redact paths via `shouldDisableDefaultRedact: true`, passing secrets as log metadata) unless they reproduce with the documented default configuration
 - Issues in optional peer dependencies (`pino-pretty`, `@opentelemetry/api`) when the upstream maintainer has already accepted them or when the dependency is not exercised by the library
 - Self-XSS, social engineering, denial of service via legitimate authenticated load
