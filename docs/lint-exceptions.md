@@ -1,15 +1,15 @@
 # Lint exceptions
 
-The lint rules that are off for a reason of their own, why they are off, and what guards the risk
+The security lint rules that are off for a reason of their own, why they are off, and what guards the risk
 instead. `pnpm lint` runs with `--max-warnings 0`.
 
 ## `security/detect-object-injection`, off for the library sources
 
-The rule reports every `object[name]` access whose name is not a literal. It has no option and
+The rule reports every `object[name]` access whose name is a plain variable. It has no option and
 recognizes no form as safe, and the plugin's own
 [README](https://github.com/eslint-community/eslint-plugin-security) says the project "finds a lot of
 false positives which need triage by a human". Rewriting an access as `Reflect.get` would hide it from
-the rule without changing what it reads, so no access was rewritten for that.
+the rule without changing what it reads.
 
 The plugin's
 [advice on square-bracket notation](https://github.com/eslint-community/eslint-plugin-security/blob/main/docs/the-dangers-of-square-bracket-notation.md)
@@ -65,4 +65,4 @@ result = result.replace(new RegExp(alternation, 'g'), SECRET_PLACEHOLDER)
 ```
 
 The source is an alternation of literals: it has no quantifier and no group, so nothing in it can
-nest or repeat. The rule stays on for every other file.
+nest or repeat. The rule stays on for every other library source.

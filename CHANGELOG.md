@@ -16,7 +16,7 @@ heading here.
 
 ### Fixed
 
-- The library no longer reads past the end, or before the start, of what it holds, where a value planted on `Object.prototype` would be read as data: the search that hides a message wherever a stack repeats it could miss a later copy, and the NestJS methods could take their `stack` or `context` from it when a call passed fewer params. This is hardening against prototype pollution, which `SECURITY.md` does not treat as a security boundary.
+- The search that hides a message wherever a stack repeats it, and the NestJS methods, no longer read past the end, or before the start, of what they hold, where a value planted on `Object.prototype` would be read as data: the search could miss a later copy, and the methods could take their `stack` or `context` from it when a call passed fewer params. This is hardening against prototype pollution, which `SECURITY.md` does not treat as a security boundary.
 
 ## [1.5.2] - 2026-12-07
 
