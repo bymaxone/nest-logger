@@ -93,7 +93,7 @@ export class HttpLoggingInterceptor implements NestInterceptor {
    * @returns The (unmodified) response stream.
    */
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    // A resolver, a message handler or a gateway has no request or response to read.
+    // Outside HTTP, `switchToHttp()` does not yield a request and a response.
     if (context.getType() !== 'http') return next.handle()
 
     const http = context.switchToHttp()
@@ -108,7 +108,7 @@ export class HttpLoggingInterceptor implements NestInterceptor {
 
     const { method, url, ip } = req
 
-    // Excluded paths (health checks, metrics) get no entry at all.
+    // Excluded paths (health checks, metrics) get no access entry.
     if (this.isExcluded(stripQueryString(url))) {
       return next.handle()
     }

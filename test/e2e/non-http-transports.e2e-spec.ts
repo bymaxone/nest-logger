@@ -1,12 +1,12 @@
 /**
- * E2E: HTTP logging covers HTTP only. The interceptor and the exception filter the module registers
- * globally also meet GraphQL resolvers, microservice handlers and, when bound by hand, gateway
- * handlers; there they pass the call through, so the handler runs and the client receives what Nest
- * sends without them.
+ * E2E: HTTP logging covers HTTP only. For GraphQL resolvers and microservice handlers the
+ * interceptor and the exception filter step aside, so the handler runs and the client receives what
+ * Nest sends without them. Bound by hand to a gateway, the filter leaves the error to Nest's log.
  *
  * Layer: e2e, server (`HttpLoggingInterceptor`, `HttpExceptionFilter`).
  */
 import {
+  exceptionEvents,
   graphql,
   hybridApp,
   INTERNAL,
@@ -63,6 +63,15 @@ describe.each(REGISTRATIONS)('Logger E2E — non-HTTP transports, %s', (label, r
     expect(body.errors?.map((error) => error.message)).toEqual([REJECTED])
   })
 
+  it('answers an unknown GraphQL error as with no filter, and Nest logs it', async () => {
+    const since = written()
+
+    const body = await graphql(hybrid.url, 'failed')
+
+    expect(body.errors?.map((error) => error.message)).toEqual([INTERNAL])
+    expect(since().map((entry) => entry['msg'])).toContain(INTERNAL)
+  })
+
   it('runs a TCP handler of the hybrid application and keeps the RpcException', async () => {
     await expect(send(hybrid.client, 'ping')).resolves.toBe('pong')
     await expect(send(hybrid.client, 'rejected')).resolves.toEqual({
@@ -87,12 +96,24 @@ describe.each(REGISTRATIONS)('Logger E2E — non-HTTP transports, %s', (label, r
     )
   })
 
+  it('raises the exception event of Nest for a gateway error when no filter is bound', async () => {
+    const before = exceptionEvents.length
+
+    await wsSend(hybrid.url, 'rejected', 500)
+
+    expect(exceptionEvents.slice(before)).toEqual([
+      expect.objectContaining({ status: 'error', message: REJECTED })
+    ])
+  })
+
   it('leaves the error of a gateway handler the filter is bound to in the log of Nest', async () => {
     const since = written()
+    const before = exceptionEvents.length
 
     await wsSend(hybrid.url, 'bound', 500)
 
     expect(since().map((entry) => entry['msg'])).toContain(REJECTED)
+    expect(exceptionEvents.slice(before)).toEqual([])
   })
 })
 

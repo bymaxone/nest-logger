@@ -113,9 +113,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
         bodyParserType: parserError?.bodyParserType
       }
       if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
-        // sanitizeError never throws, scrubs node_modules/ frames, and keeps the cause chain,
-        // `AggregateError.errors` and the exception's own fields, such as the response body,
-        // for the `err` serializer and the name redaction.
+        // sanitizeError, so that a hostile exception cannot throw here and node_modules/ frames
+        // are scrubbed.
         this.logger.errorStructured(
           RESERVED_LOG_KEYS.HTTP_EXCEPTION_UNHANDLED,
           sanitizeError(exception),

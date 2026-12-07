@@ -35,7 +35,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // Calibration history (newest first):
 //   - 2026-12-07 — server: 52,765 B real -> 52,795 B budget (51.56 KiB), measured + 30 by the same
 //     rule. What the bytes bought: the HTTP interceptor and the exception filter step aside for a
-//     call that is not HTTP, so GraphQL, microservice and gateway handlers run again.
+//     call that is not HTTP, so GraphQL and microservice handlers run again.
 //   - 2026-12-03 — server: 52,672 B real -> 52,702 B budget (51.47 KiB), measured + 30 by the same
 //     rule, as approved by the project manager. What the 15 B over the previous budget bought: the
 //     operands that sat under a type assertion inside a function are held in locals first, so

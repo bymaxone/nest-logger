@@ -1,8 +1,8 @@
 /**
- * Real applications that serve one set of handlers over HTTP, GraphQL, TCP and WebSocket, with the
- * logger module imported, so the enhancers it registers globally meet every transport.
+ * Real applications that serve HTTP, GraphQL, TCP and WebSocket handlers, with the logger module
+ * imported.
  *
- * Layer: e2e support, used by the non-HTTP transport spec.
+ * Layer: e2e support.
  */
 import 'reflect-metadata'
 import type { AddressInfo, Server } from 'node:net'
@@ -51,7 +51,7 @@ export class Collector implements ILogDestination {
   }
 }
 
-/** The text of the errors the handlers throw. */
+/** The message of a rejection. */
 export const REJECTED = 'handler-said-no'
 
 /** The message of an error that is not meant for a client. */
@@ -96,13 +96,30 @@ class Queries {
   rejected(): never {
     throw new BadRequestException(REJECTED)
   }
+
+  @Query('failed')
+  failed(): never {
+    throw new Error(INTERNAL)
+  }
 }
+
+/** What Nest emits as `exception` on a gateway socket; socket.io sends it on, `ws` keeps it local. */
+export const exceptionEvents: unknown[] = []
 
 @WebSocketGateway()
 class Gateway {
+  handleConnection(socket: WebSocket): void {
+    socket.on('exception', (event: unknown) => exceptionEvents.push(event))
+  }
+
   @SubscribeMessage('ping')
   ping(): { event: string; data: string } {
     return { event: 'pong', data: 'pong' }
+  }
+
+  @SubscribeMessage('rejected')
+  rejected(): never {
+    throw new WsException(REJECTED)
   }
 
   @UseFilters(HttpExceptionFilter)
@@ -118,7 +135,7 @@ class FilterByHand {}
 
 type Registration = (options: BymaxLoggerModuleOptions) => Array<DynamicModule | Type>
 
-/** The ways an application imports the module, each of which registers the enhancers. */
+/** The ways an application imports the module. */
 export const REGISTRATIONS: ReadonlyArray<[string, Registration]> = [
   ['forRoot', (options) => [BymaxLoggerModule.forRoot(options)]],
   [
@@ -143,7 +160,7 @@ function appModule(register: Registration, collector: Collector, isHttpServed: b
     ? [
         GraphQLModule.forRoot<ApolloDriverConfig>({
           driver: ApolloDriver,
-          typeDefs: 'type Query { ping: String rejected: String }',
+          typeDefs: 'type Query { ping: String rejected: String failed: String }',
           playground: false
         })
       ]

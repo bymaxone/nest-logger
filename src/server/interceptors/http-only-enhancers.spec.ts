@@ -10,7 +10,7 @@ import { resolveOptions } from '../config/resolve-options'
 
 import { HttpLoggingInterceptor } from './http-logging.interceptor'
 
-/** A logger whose every call is recorded. */
+/** A logger double. */
 function loggerDouble(): { logger: PinoLoggerService; calls: jest.Mock } {
   const calls = jest.fn()
   const logger = {
