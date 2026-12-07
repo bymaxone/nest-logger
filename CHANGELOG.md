@@ -12,11 +12,17 @@ heading here.
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-07
+
 ### Fixed
 
 - With `http.isEnabled`, GraphQL resolvers and microservice handlers failed before they ran: the global interceptor and exception filter read an HTTP request that such a call does not have. A GraphQL client received a `TypeError` message and a microservice caller `Internal server error`. Both now act on HTTP calls only; the handler runs, and its errors are answered and logged by Nest as with no filter.
-- `HttpExceptionFilter` bound to a WebSocket gateway logs the error and returns. It threw a `TypeError` in its place, which ends the process on `@nestjs/platform-ws` before 11.2.7.
+- `HttpExceptionFilter` bound to a WebSocket gateway logs the error and returns. It threw a `TypeError` in its place, which can end the process on `@nestjs/platform-ws` before 11.2.7.
 - `info(logKey, message)` and `warnStructured` given something that is not a string as the message, as code without types can do, no longer throw. The message is written as text: a binary value as `[Binary N bytes]`, a value with no text form as `Unreadable log message`, anything else as its text.
+
+### Documentation
+
+- The README says that under `redactStrategy: 'paths'` a path that hides an error's message does not cover its stack: list the stack path too.
 
 ## [1.5.1] - 2026-11-30
 
@@ -3722,7 +3728,8 @@ published `dist/` is identical — no runtime behaviour changes for consumers.
 - Professional CI suite: `ci.yml`, `bench.yml`, `codeql.yml`, `scorecard.yml`,
   `release.yml`, Dependabot, and issue templates
 
-[Unreleased]: https://github.com/bymaxone/nest-logger/compare/v1.5.1...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-logger/compare/v1.5.2...HEAD
+[1.5.2]: https://github.com/bymaxone/nest-logger/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/bymaxone/nest-logger/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/bymaxone/nest-logger/compare/v1.4.40...v1.5.0
 [1.4.40]: https://github.com/bymaxone/nest-logger/compare/v1.4.39...v1.4.40
