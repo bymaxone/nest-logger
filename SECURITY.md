@@ -11,6 +11,13 @@ Only the most recent minor receives security fixes; upgrade to it.
 | `1.5.x` | ✅ Active — receives security fixes |
 | `< 1.5` | ❌ End-of-life                      |
 
+## Published advisories
+
+| Advisory                                                                                               | Summary                                                                  | Fixed in |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | -------- |
+| [GHSA-rr35-hxxc-qv38](https://github.com/bymaxone/nest-logger/security/advisories/GHSA-rr35-hxxc-qv38) | Binary values given to the logger are written to logs with their content | `1.5.0`  |
+| [GHSA-2c5v-rj5q-m935](https://github.com/bymaxone/nest-logger/security/advisories/GHSA-2c5v-rj5q-m935) | Raw logger bindings are not redacted by name                             | `1.4.35` |
+
 ## Reporting a vulnerability
 
 **Do not report security issues through public GitHub Issues, Discussions, or pull requests.** Public reports give attackers a window between disclosure and patch deployment.
@@ -61,15 +68,15 @@ Code that runs inside the host process is trusted, as in Node's own threat model
 
 ## Known limits
 
-Under `redactStrategy: 'paths'`, a binary value that a `toJSON` returns into the message argument or a `%o`, `%O` or `%j` placeholder of the raw logger, or a child bindings field, is written byte by byte. Record fields and service calls write its size. Return a plain value from `toJSON` instead.
+Under `redactStrategy: 'paths'`, or with every redaction off, a typed array that a `toJSON` returns into the raw logger's message argument, child bindings or `%o`, `%O` or `%j` placeholder is written byte by byte. Record fields, the metadata of a service call among them, write its size, unless every redaction is off and `maxStringLength` is not set: then they write its bytes. Return a plain value from `toJSON` instead.
 
 Stacks and binary values:
 
-- A `stack` that your code defines as an enumerable own property is a field of yours and is written as defined, whatever text it holds.
-- An error outside `err` whose `message` getter throws keeps a `stack` that your code defined on it, unchanged.
-- With every redaction off (`shouldDisableDefaultRedact: true`, no `redactPaths`, `errorOwnFields` not `'safe'`), a Buffer held in an object inside `err`, or in a thrown plain object, is written as bytes.
+- A `stack` that your code defines as an enumerable own property of an error can keep the text you put in it, as can the `stack` of an error outside `err` whose `message` getter throws.
+- Hiding `message` does not always remove the same text from `stack`. Under `redactStrategy: 'paths'`, give `stack` its own path.
+- With every redaction off (`shouldDisableDefaultRedact: true`, no `redactPaths`, `errorOwnFields` not `'safe'`) and no `maxStringLength`, a Buffer held in an object inside `err` is written as bytes.
 - A structured call such as `info(logKey, message)` given a Buffer as the message throws. What the raw logger under `redactStrategy: 'paths'` does with a Buffer is in the Binary values section of the README.
-- Under `redactStrategy: 'names'`, a plain object under `err` whose `message` is an array with a `length` near 2^31 exhausts memory.
+- A plain object under `err` whose `message` is an array with a `length` near 2^31 exhausts memory under either `redactStrategy`, unless every redaction is off and `maxStringLength` is not set.
 
 Convert such values to text before you log them.
 
