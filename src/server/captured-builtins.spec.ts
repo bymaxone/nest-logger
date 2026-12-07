@@ -437,7 +437,7 @@ const EXPECTED_TABLE = [
     'Reflect',
     ['defineProperty', 'deleteProperty', 'get', 'getOwnPropertyDescriptor', 'ownKeys', 'set']
   ],
-  ['Math', ['max', 'min']],
+  ['Math', ['max']],
   ['Number', ['isInteger']],
   ['JSON', ['stringify']],
   ['array iterator', ['next']],
