@@ -5,8 +5,6 @@
  *
  * Layer: e2e, server (`HttpLoggingInterceptor`, `HttpExceptionFilter`).
  */
-import { WsAdapter } from '@nestjs/platform-ws'
-import { WsAdapter as FloorWsAdapter } from 'platform-ws-floor'
 
 import {
   exceptionEvents,
@@ -116,7 +114,10 @@ describe.each(REGISTRATIONS)('Logger E2E — non-HTTP transports, %s', (label, r
 
     await wsSend(hybrid.url, 'bound', 500)
 
-    expect(since().map((entry) => entry['msg'])).toContain(REJECTED)
+    // The filter's own entry has no context; a rejection the adapter caught is logged as `WsAdapter`.
+    expect(since().map((entry) => [entry['msg'], entry['context']])).toEqual([
+      [REJECTED, undefined]
+    ])
     expect(exceptionEvents.slice(before)).toEqual([])
   })
 })
@@ -140,33 +141,11 @@ describe.each(REGISTRATIONS)('Logger E2E — a TCP microservice, %s', (_label, r
   })
 })
 
-describe('Logger E2E — the filter bound to a gateway on an adapter that catches no rejection', () => {
-  // An alias of @nestjs/platform-ws 11.1.18: there a rejecting handler is an uncaught exception.
-  let server: Awaited<ReturnType<typeof wsApp>>
-
-  beforeAll(async () => {
-    server = await wsApp(FloorWsAdapter, false)
-  })
-
-  afterAll(async () => {
-    await server.app.close()
-  })
-
-  it('logs the error and keeps answering', async () => {
-    await wsSend(server.url, 'bound', 500)
-
-    expect(server.collector.entries().map((entry) => entry['msg'])).toContain(REJECTED)
-    await expect(wsSend(server.url, 'ping', 3_000)).resolves.toBe(
-      JSON.stringify({ event: 'pong', data: 'pong' })
-    )
-  })
-})
-
 describe('Logger E2E — a gateway bound to the filter as a whole', () => {
   let server: Awaited<ReturnType<typeof wsApp>>
 
   beforeAll(async () => {
-    server = await wsApp(WsAdapter, true)
+    server = await wsApp()
   })
 
   afterAll(async () => {

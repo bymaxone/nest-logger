@@ -55,8 +55,6 @@ updates:
       # An alias of the oldest `pino` the peer range admits, which the e2e rows run against. It moves
       # only when the floor of the peer range moves.
       - dependency-name: pino-floor
-      # An alias of the oldest `@nestjs/platform-ws` the peer range admits, which an e2e row runs.
-      - dependency-name: platform-ws-floor
       - dependency-name: rxjs
         update-types: [version-update:semver-major]
       - dependency-name: pino-pretty

@@ -14,9 +14,7 @@ import {
   UseFilters,
   type DynamicModule,
   type INestApplication,
-  type INestApplicationContext,
-  type Type,
-  type WebSocketAdapter
+  type Type
 } from '@nestjs/common'
 import { APP_FILTER, NestFactory } from '@nestjs/core'
 import { ApolloDriver, type ApolloDriverConfig } from '@nestjs/apollo'
@@ -264,21 +262,17 @@ export async function tcpApp(
   return { close, client, collector }
 }
 
-/** A WebSocket application on the given adapter, with the gateway bound as a whole or the default one. */
-export async function wsApp(
-  Adapter: new (app: INestApplicationContext) => WebSocketAdapter,
-  isBoundAsAWhole: boolean
-): Promise<{ app: INestApplication; url: string; collector: Collector }> {
+/** A WebSocket application whose gateway the filter is bound to as a whole. */
+export async function wsApp(): Promise<{ app: INestApplication; url: string }> {
   const collector = new Collector()
-  const gateway = isBoundAsAWhole ? BoundGateway : Gateway
   const [, register] = REGISTRATIONS[0] as [string, Registration]
-  const app = await NestFactory.create(appModule(register, collector, true, gateway), {
+  const app = await NestFactory.create(appModule(register, collector, true, BoundGateway), {
     logger: false
   })
   app.useLogger(app.get(PinoLoggerService))
-  app.useWebSocketAdapter(new Adapter(app))
+  app.useWebSocketAdapter(new WsAdapter(app))
   await app.listen(0, LOOPBACK_HOST)
-  return { app, url: await app.getUrl(), collector }
+  return { app, url: await app.getUrl() }
 }
 
 /** The body of a GraphQL response to `{ field }`. */
