@@ -110,3 +110,25 @@ export function readRebuiltClientError(exception: HttpException): ExposedClientE
     return undefined
   }
 }
+
+/**
+ * Read the body parser error an `HttpException` was rebuilt from, or nothing.
+ *
+ * NestJS turns a parser's `SyntaxError` into a `BadRequestException` whose message quotes the body.
+ * The cause carries the parser's `type` wherever the parser was mounted, so what to log is read from
+ * there.
+ *
+ * @param exception - The `HttpException` a filter caught.
+ * @returns What {@link readExposedClientError} reads from a body parser cause whose message the
+ *   exception repeats, or `undefined`. Never throws.
+ */
+export function readRebuiltParserError(exception: HttpException): ExposedClientError | undefined {
+  try {
+    const cause = exception.cause
+    const exposed = readExposedClientError(cause)
+    if (exposed?.bodyParserType === undefined) return undefined
+    return exception.message === (cause as Error).message ? exposed : undefined
+  } catch {
+    return undefined
+  }
+}

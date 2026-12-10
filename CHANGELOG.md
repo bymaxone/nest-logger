@@ -27,6 +27,10 @@ The exported names and types are unchanged.
 
 - A client error with the `http-errors` shape keeps its answer on NestJS 12, whose Express adapter rebuilds it as an `HttpException` before any filter runs: `HttpExceptionFilter` reads that exception back from its `cause`, so the body stays `{ statusCode, message }` and a 415 does not repeat the encoding or charset the client sent. An `HttpException` built with the message of such a `cause` as its response and the status of that `cause` is answered the same way.
 
+### Security
+
+- Parser errors no longer copy request content into the log, wherever the parser is mounted.
+
 **Apply to a derived backend:** run Node 26, move the NestJS packages to 12 and `@opentelemetry/api` to 1.10 or later (with an `@opentelemetry/sdk-node` that accepts it, 0.300.0 or later), and drop any reference to a `.cjs` or `.d.cts` file of this package. A Jest suite that loads NestJS 12 needs `node --experimental-vm-modules`.
 
 ## [1.5.3] - 2026-12-07

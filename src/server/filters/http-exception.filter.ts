@@ -32,7 +32,11 @@ import { LOGGER_OPTIONS_TOKEN } from '../constants/injection-tokens.constants'
 import type { LoggableRequest, LoggableResponse } from '../interfaces/http-context.interface'
 import type { ResolvedBymaxLoggerModuleOptions } from '../interfaces/logger-module-options.interface'
 import { PinoLoggerService } from '../services/pino-logger.service'
-import { readExposedClientError, readRebuiltClientError } from '../utils/exposed-client-error.util'
+import {
+  readExposedClientError,
+  readRebuiltClientError,
+  readRebuiltParserError
+} from '../utils/exposed-client-error.util'
 import type { ExposedClientError } from '../utils/exposed-client-error.util'
 import { readRecordedParserError } from '../utils/http-log-state.util'
 import {
@@ -116,45 +120,57 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
 
     if (exception instanceof HttpException) {
-      const status = exception.getStatus()
-      // Nest rebuilds a parser's SyntaxError as a BadRequestException that quotes the body; the
-      // error layer kept what to log instead.
-      const parserError = readRecordedParserError(req)
-      const metadata = {
-        method: req.method,
-        url,
-        status,
-        bodyParserType: parserError?.bodyParserType
-      }
-      if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
-        // sanitizeError, so that a hostile exception cannot throw here and node_modules/ frames
-        // are scrubbed.
-        this.logger.errorStructured(
-          RESERVED_LOG_KEYS.HTTP_EXCEPTION_UNHANDLED,
-          sanitizeError(exception),
-          userId,
-          metadata
-        )
-      } else {
-        this.logger.warnStructured(
-          RESERVED_LOG_KEYS.HTTP_EXCEPTION_HANDLED,
-          parserError?.logMessage ??
-            withoutRequestSecrets(
-              exception.message,
-              this.secretPathSegments,
-              req.originalUrl,
-              req.url
-            ),
-          userId,
-          metadata
-        )
-      }
-      res.status(status).json(exception.getResponse())
+      this.answerHttpException(exception, res, req, { method: req.method, url, userId })
       return
     }
 
     // Any other non-HttpException is an unhandled 500.
     this.answerUnhandled(exception, res, { method: req.method, url, userId })
+  }
+
+  /**
+   * Log an `HttpException` at the level of its status and answer it with its own status and body.
+   *
+   * @param exception - The application's exception, or the one NestJS built for a parser.
+   * @param res - The response to write.
+   * @param req - The request, read for its URLs and for what the error layer recorded.
+   * @param request - The request facts every entry carries.
+   */
+  private answerHttpException(
+    exception: HttpException,
+    res: LoggableResponse,
+    req: LoggableRequest,
+    request: RequestFacts
+  ): void {
+    const { method, url, userId } = request
+    const status = exception.getStatus()
+    // A parser's message quotes the body, so a fixed text is logged for it.
+    const parserError = readRebuiltParserError(exception) ?? readRecordedParserError(req)
+    const metadata = { method, url, status, bodyParserType: parserError?.bodyParserType }
+    if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      // sanitizeError, so that a hostile exception cannot throw here and node_modules/ frames are
+      // scrubbed.
+      this.logger.errorStructured(
+        RESERVED_LOG_KEYS.HTTP_EXCEPTION_UNHANDLED,
+        sanitizeError(exception),
+        userId,
+        metadata
+      )
+    } else {
+      this.logger.warnStructured(
+        RESERVED_LOG_KEYS.HTTP_EXCEPTION_HANDLED,
+        parserError?.logMessage ??
+          withoutRequestSecrets(
+            exception.message,
+            this.secretPathSegments,
+            req.originalUrl,
+            req.url
+          ),
+        userId,
+        metadata
+      )
+    }
+    res.status(status).json(exception.getResponse())
   }
 
   /**

@@ -10,8 +10,16 @@
  *
  * Layer: E2E, server (`HttpExceptionFilter` and the error layer `BymaxLoggerModule` mounts).
  */
-import { BadRequestException, Body, Controller, Module, Post } from '@nestjs/common'
-import type { INestApplication } from '@nestjs/common'
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Module,
+  Post,
+  RequestMethod
+} from '@nestjs/common'
+import type { INestApplication, MiddlewareConsumer, NestModule } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { applyAccessLog, BymaxLoggerModule } from '@bymax-one/nest-logger'
 import { json } from 'express'
@@ -24,6 +32,11 @@ const SECRET = 'hunter2-SENTINEL'
 
 @Controller()
 class BodyController {
+  @Get('item/:id')
+  item(): { ok: boolean } {
+    return { ok: true }
+  }
+
   @Post('echo')
   echo(@Body() _body: unknown): { ok: boolean } {
     return { ok: true }
@@ -214,5 +227,98 @@ describe('Logger E2E — a body parser mounted after app.init(), through Nest', 
     expect(out.status).toBe(201)
     expect(out.handled).not.toHaveProperty('bodyParserType')
     expect(out.text).not.toContain('HTTP_EXCEPTION_HANDLED')
+  })
+})
+
+/** The same module, with the parser run by a `MiddlewareConsumer` on the matched route. */
+@Module({
+  imports: [
+    BymaxLoggerModule.forRoot({
+      service: { name: 'e2e-body-parser', version: '0.0.0' },
+      http: { isEnabled: true, shouldCaptureExceptions: true }
+    })
+  ],
+  controllers: [BodyController]
+})
+class RouteParserModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(json({ limit: '100b' })).forRoutes({ path: 'echo', method: RequestMethod.POST })
+  }
+}
+
+/** A module whose parser the application runs before routing, with the same limit. */
+async function beforeRouting(): Promise<INestApplication> {
+  const app = await NestFactory.create(AppModule, { logger: false, bodyParser: false })
+  app.use(json({ limit: '100b' }))
+  return app
+}
+
+describe.each<[string, () => Promise<INestApplication>]>([
+  ['before routing', beforeRouting],
+  [
+    'on the matched route',
+    () => NestFactory.create(RouteParserModule, { logger: false, bodyParser: false })
+  ]
+])('Logger E2E — a refused body with the parser %s', (_name, create) => {
+  const JSON_TYPE = 'application/json'
+  let app: INestApplication
+  let stdout: jest.SpyInstance
+
+  beforeAll(async () => {
+    app = await create()
+    await app.init()
+  })
+
+  afterAll(async () => {
+    await app.close()
+  })
+
+  beforeEach(() => {
+    stdout = jest.spyOn(process.stdout, 'write').mockReturnValue(true)
+  })
+
+  it('keeps the password of a malformed body out of the log', async () => {
+    const out = await logged(app, stdout, (server) =>
+      request(server).post('/echo').set('content-type', JSON_TYPE).send(`{"password":${SECRET}}`)
+    )
+
+    expect(out.status).toBe(400)
+    expect(out.message).toContain('is not valid JSON')
+    expect(out.handled['msg']).toBe('request body could not be parsed')
+    expect(out.handled['bodyParserType']).toBe('entity.parse.failed')
+    expect(out.text).not.toContain('hunter')
+  })
+
+  it.each([
+    ['a body over the limit', 413, JSON_TYPE, 'identity', 'request entity too large'],
+    [
+      'an unknown charset',
+      415,
+      `${JSON_TYPE}; charset=${SECRET}`,
+      'identity',
+      'unsupported charset'
+    ],
+    ['an unknown encoding', 415, JSON_TYPE, SECRET, 'unsupported content encoding']
+  ])('answers %s with a fixed text', async (_n, status, type, encoding, message) => {
+    const out = await logged(app, stdout, (server) =>
+      request(server)
+        .post('/echo')
+        .set('content-type', type)
+        .set('content-encoding', encoding)
+        .send(JSON.stringify({ a: 'x'.repeat(200) }))
+    )
+
+    expect(out.status).toBe(status)
+    expect(out.message).toBe(message)
+    expect(out.handled['msg']).toBe(message)
+    expect(out.text.toLowerCase()).not.toContain('hunter')
+  })
+
+  it('answers a path that cannot be decoded with the decoder message', async () => {
+    const out = await logged(app, stdout, (server) => request(server).get('/item/%FF'))
+
+    expect(out.status).toBe(400)
+    expect(out.message).toBe("Failed to decode param '%FF'")
+    expect(out.handled['msg']).toBe(out.message)
   })
 })

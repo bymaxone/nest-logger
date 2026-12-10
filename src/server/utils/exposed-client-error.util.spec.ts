@@ -2,12 +2,17 @@
  * Pins `readExposedClientError`: the `http-errors` shape is read only when it says the message is
  * safe to expose and the status is a client error, and a hostile object never makes it throw.
  * Pins `readRebuiltClientError`: only the `HttpException` the adapter builds is read back.
+ * Pins `readRebuiltParserError`: a parser cause is read only when the exception repeats its message.
  *
  * Layer: server, utils, tests.
  */
 import { BadRequestException, HttpException } from '@nestjs/common'
 
-import { readExposedClientError, readRebuiltClientError } from './exposed-client-error.util'
+import {
+  readExposedClientError,
+  readRebuiltClientError,
+  readRebuiltParserError
+} from './exposed-client-error.util'
 
 describe('readExposedClientError', () => {
   it.each([
@@ -162,5 +167,46 @@ describe('readRebuiltClientError', () => {
     })
 
     expect(readRebuiltClientError(exception)).toBeUndefined()
+  })
+})
+
+describe('readRebuiltParserError', () => {
+  const cause = Object.assign(new SyntaxError('Unexpected token in "X"'), {
+    status: 400,
+    expose: true,
+    type: 'entity.parse.failed'
+  })
+
+  it('reads the fixed log text of the parser from the cause', () => {
+    const exception = new BadRequestException(cause.message, { cause })
+
+    expect(readRebuiltParserError(exception)).toMatchObject({
+      logMessage: 'request body could not be parsed',
+      bodyParserType: 'entity.parse.failed'
+    })
+  })
+
+  it.each([
+    ['a message of the application', new BadRequestException('refused', { cause })],
+    ['no cause', new BadRequestException(cause.message)],
+    [
+      'a cause no parser typed',
+      new BadRequestException('m', {
+        cause: Object.assign(new Error('m'), { status: 400, expose: true })
+      })
+    ]
+  ])('reads nothing from %s', (_name, exception) => {
+    expect(readRebuiltParserError(exception)).toBeUndefined()
+  })
+
+  it('reads nothing, without throwing, from an exception whose cause cannot be read', () => {
+    const exception = new BadRequestException(cause.message)
+    Object.defineProperty(exception, 'cause', {
+      get: () => {
+        throw new Error('hostile')
+      }
+    })
+
+    expect(readRebuiltParserError(exception)).toBeUndefined()
   })
 })
