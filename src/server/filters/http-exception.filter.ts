@@ -38,7 +38,6 @@ import {
   readRebuiltParserError
 } from '../utils/exposed-client-error.util'
 import type { ExposedClientError } from '../utils/exposed-client-error.util'
-import { readRecordedParserError } from '../utils/http-log-state.util'
 import {
   scrubSecretSegments,
   stripQueryString,
@@ -133,7 +132,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
    *
    * @param exception - The application's exception, or the one NestJS built for a parser.
    * @param res - The response to write.
-   * @param req - The request, read for its URLs and for what the error layer recorded.
+   * @param req - The request, read for its URLs.
    * @param request - The request facts every entry carries.
    */
   private answerHttpException(
@@ -145,7 +144,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const { method, url, userId } = request
     const status = exception.getStatus()
     // A parser's message quotes the body, so a fixed text is logged for it.
-    const parserError = readRebuiltParserError(exception) ?? readRecordedParserError(req)
+    const parserError = readRebuiltParserError(exception)
     const metadata = { method, url, status, bodyParserType: parserError?.bodyParserType }
     if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
       // sanitizeError, so that a hostile exception cannot throw here and node_modules/ frames are

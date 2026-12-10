@@ -20,8 +20,9 @@ heading here.
 - **NestJS 12 only.** `@nestjs/common` and `@nestjs/core` are peers at `^12.6.0`; the 11 line is dropped.
 - **ESM only.** The CommonJS build is gone: no `.cjs` or `.d.cts` file and no `typesVersions`. Each subpath of `exports` declares `types` and `default`, so `require()` of the package loads the ESM build through the `require(esm)` of Node. A path that named a `.cjs` or `.d.cts` file no longer resolves.
 - The `@opentelemetry/api` peer is `^1.10.0`.
+- `BymaxLoggerModule` no longer mounts an Express error layer, and the class has no constructor parameter and no `configure` method. NestJS 12 keeps the parser error as the `cause` of the exception, which `HttpExceptionFilter` reads.
 
-The exported names and types are unchanged.
+The other exported names and types are unchanged.
 
 ### Fixed
 

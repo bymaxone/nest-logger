@@ -1,6 +1,6 @@
 /**
  * Covers the http-log-state helpers: the recorder claim and recorded error stay out of enumeration
- * and serialization, recorded and body-parser errors read back, toError wraps non-Error values,
+ * and serialization, a recorded error reads back, toError wraps non-Error values,
  * and user id and user agent reads fall back when absent.
  * Layer: server/utils, tests.
  */
@@ -8,11 +8,9 @@ import {
   isRecorderActive,
   markRecorderActive,
   readRecordedError,
-  readRecordedParserError,
   readUserAgent,
   readUserId,
   recordError,
-  recordParserError,
   toError
 } from './http-log-state.util'
 
@@ -146,18 +144,5 @@ describe('http-log-state', () => {
         expect(readUserAgent({ headers })).toBe('unknown')
       }
     )
-  })
-
-  describe('body-parser error', () => {
-    it('reads back the error recorded for this request, and nothing for another', () => {
-      const req = {}
-      const other = {}
-      const error = { status: 400, message: 'm', logMessage: 'fixed', bodyParserType: 't' }
-
-      recordParserError(req, error)
-
-      expect(readRecordedParserError(req)).toBe(error)
-      expect(readRecordedParserError(other)).toBeUndefined()
-    })
   })
 })

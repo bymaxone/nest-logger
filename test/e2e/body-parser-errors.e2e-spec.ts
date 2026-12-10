@@ -8,7 +8,7 @@
  * for a refused `verify` and for an unsupported encoding or charset, and the application's own
  * errors left alone. Run for the module alone and with `applyAccessLog`.
  *
- * Layer: E2E, server (`HttpExceptionFilter` and the error layer `BymaxLoggerModule` mounts).
+ * Layer: E2E, server (`HttpExceptionFilter`).
  */
 import {
   BadRequestException,
