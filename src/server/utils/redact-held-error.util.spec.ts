@@ -351,3 +351,20 @@ describe('the name added to what an unread Error wrote', () => {
     expect(written).not.toContain('TypeError')
   })
 })
+
+describe('a held Error whose toJSON returns the Error itself', () => {
+  /* The Error is on the path again when its output is walked, so the reference is a cycle. */
+  it('is written as a cycle, with the toJSON run once', () => {
+    const error = new Error('failed')
+    Object.assign(error, { cause: error })
+    let runs = 0
+
+    const out = written(error, function (this: Error) {
+      runs += 1
+      return { cause: this }
+    })
+
+    expect(out).toEqual({ cause: '[Circular]' })
+    expect(runs).toBe(1)
+  })
+})
