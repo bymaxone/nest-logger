@@ -19,7 +19,7 @@
   <a href="https://www.bestpractices.dev/projects/17674"><img src="https://www.bestpractices.dev/projects/17674/badge" alt="OpenSSF Best Practices" /></a>
   <a href="https://github.com/bymaxone/nest-logger/blob/main/LICENSE"><img src="https://img.shields.io/github/license/bymaxone/nest-logger?style=flat-square&colorA=000000&colorB=000000" alt="license" /></a>
   <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" /></a>
-  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-24%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js" /></a>
+  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-26%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js" /></a>
 </p>
 
 <p align="center">
@@ -94,6 +94,8 @@ The `/shared` subpath is safe to import in isomorphic code, test helpers, CLI sc
 ```bash
 pnpm add @bymax-one/nest-logger
 ```
+
+Requires **Node.js 26 or later** and **NestJS 12**. The package is **ESM only**: it ships no CommonJS build. Load it with `import`; `require()` of it works through the `require(esm)` of Node.
 
 The library ships `"dependencies": {}`, so install the **peer dependencies** yourself:
 
@@ -1123,7 +1125,7 @@ Implements NestJS `LoggerService`. All methods are available via `@InjectLogger(
 
 ### Injection tokens and helpers
 
-Every token is a `Symbol`, never a string, so it cannot collide with one of yours; `LOGGER_OBSERVABILITY_TOKEN` is registered in the global symbol registry (`Symbol.for`), so a host that loads the package through ESM and CommonJS at once holds one token, and it collides only with a symbol registered under the identical description. Inject with an explicit `@Inject(TOKEN)`: the package is built without decorator metadata, and so is any consumer built the same way.
+Every token is a `Symbol`, never a string, so it cannot collide with one of yours; `LOGGER_OBSERVABILITY_TOKEN` is registered in the global symbol registry (`Symbol.for`), so a host that loads two copies of the package holds one token, and it collides only with a symbol registered under the identical description. Inject with an explicit `@Inject(TOKEN)`: the package is built without decorator metadata, and so is any consumer built the same way.
 
 | Export                       | Provides                                                                                                                                                                                                           | Use it to                                                                                                                                                     |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |

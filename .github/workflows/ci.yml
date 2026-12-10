@@ -27,6 +27,11 @@ jobs:
       # Markdown, JSON and YAML included, so the shipped README and CHANGELOG are held
       # to the same format as the code.
       run-format-check: true
+      node-version: '26'
+      # The NestJS 12 packages are ESM only, and Jest loads them through `require` only with VM modules.
+      # The `pnpm test*` scripts pass the flag; the inventory calls Jest itself.
+      mutation-inventory-node-options: --experimental-vm-modules
+      peer-floor: '@nestjs/common @nestjs/core'
       run-build: false # build + integrity + size verified in the `verify` job below
       unit-command: pnpm test:cov:all
       run-mutation: true
@@ -69,6 +74,8 @@ jobs:
           # not stay in the repository's git configuration for them to read.
           persist-credentials: false
       - uses: bymaxone/.github/.github/actions/setup-node-pnpm@v1
+        with:
+          node-version: '26'
       - name: Mutation directives parse and carry their reason
         run: pnpm check:mutants
       - name: Documentation snippets reference symbols that exist
@@ -139,15 +146,15 @@ jobs:
         run: pnpm build
       - name: Verify build output integrity
         run: |
-          for subpath in server shared; do
-            for ext in mjs cjs d.ts d.cts; do
+          for subpath in server shared observability; do
+            for ext in mjs d.ts; do
               if [ ! -f "dist/$subpath/index.$ext" ]; then
                 echo "Missing dist/$subpath/index.$ext"
                 exit 1
               fi
             done
           done
-          echo "Both subpaths produced ESM + CJS + .d.ts + .d.cts"
+          echo "Every subpath produced ESM + .d.ts"
       - name: Verify published type resolution
         # Compiling `src` cannot catch a broken `exports` map: a consumer
         # resolving the package through the packed tarball may still land on

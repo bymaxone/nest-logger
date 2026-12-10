@@ -3,9 +3,9 @@
  * Dogfood smoke test — validates the published package shape before tagging.
  *
  * It validates the TARBALL, the file that gets published, and never `dist/`:
- *   1. The tarball holds the build artifacts for both subpaths (ESM, CJS, .d.ts)
+ *   1. The tarball holds the build artifacts for every subpath (ESM, .d.ts)
  *   2. ESM import of the unpacked tarball resolves all expected named exports
- *   3. CJS require of the unpacked tarball resolves all expected named exports
+ *   3. Every subpath loads by package name with `import` and with `require`
  *   4. The tarball lists only dist/ + meta files
  *   5. A minimal consumer in an OS temp dir installs the tarball (with `--ignore-scripts`) and
  *      resolves the package through its published `exports` map
@@ -50,17 +50,11 @@ function cleanup() {
 
 const EXPECTED_DIST_FILES = [
   'dist/server/index.mjs',
-  'dist/server/index.cjs',
   'dist/server/index.d.ts',
-  'dist/server/index.d.cts',
   'dist/shared/index.mjs',
-  'dist/shared/index.cjs',
   'dist/shared/index.d.ts',
-  'dist/shared/index.d.cts',
   'dist/observability/index.mjs',
-  'dist/observability/index.cjs',
-  'dist/observability/index.d.ts',
-  'dist/observability/index.d.cts'
+  'dist/observability/index.d.ts'
 ]
 
 const EXPECTED_SERVER_EXPORTS = [
@@ -199,53 +193,31 @@ for (const name of EXPECTED_OBSERVABILITY_EXPORTS) {
   }
 }
 
-// ── 4. CJS exports ──────────────────────────────────────────────────────────
+// ── 4. Every subpath through the exports map ────────────────────────────────
+// Loaded by name, as a consumer does, from inside the unpacked package: with `import`, and with the
+// `require` of a CommonJS host, which reaches the same ESM build through `require(esm)`.
 
-section('4. CJS exports — server')
-const { createRequire } = await import('node:module')
-const req = createRequire(import.meta.url)
-const serverCjs = req(resolve(PKG, 'dist/server/index.cjs'))
-for (const name of EXPECTED_SERVER_EXPORTS) {
-  if (name in serverCjs) {
-    pass(`cjs export ${name}`)
-  } else {
-    fail(`Missing CJS export: ${name}`)
+section('4. import and require of every subpath by package name')
+for (const specifier of [
+  '@bymax-one/nest-logger',
+  '@bymax-one/nest-logger/shared',
+  '@bymax-one/nest-logger/observability'
+]) {
+  const quoted = JSON.stringify(specifier)
+  for (const [how, type, code] of [
+    ['import', 'module', `await import(${quoted})`],
+    ['require', 'commonjs', `require(${quoted})`]
+  ]) {
+    try {
+      execFileSync(process.execPath, [`--input-type=${type}`, '-e', code], {
+        cwd: PKG,
+        stdio: 'pipe'
+      })
+      pass(`${how} ${specifier}`)
+    } catch (err) {
+      fail(`${how} ${specifier} failed: ${String(err.stderr ?? err.message)}`)
+    }
   }
-}
-
-// ── 4b. CJS exports — shared subpath ────────────────────────────────────────
-
-section('4b. CJS exports — shared')
-const sharedCjs = req(resolve(PKG, 'dist/shared/index.cjs'))
-for (const name of EXPECTED_SHARED_EXPORTS) {
-  if (name in sharedCjs) {
-    pass(`cjs export ${name}`)
-  } else {
-    fail(`Missing CJS export (shared): ${name}`)
-  }
-}
-
-// ── 4c. CJS exports — observability subpath ────────────────────────────────
-
-section('4c. CJS exports — observability')
-const observabilityCjs = req(resolve(PKG, 'dist/observability/index.cjs'))
-for (const name of EXPECTED_OBSERVABILITY_EXPORTS) {
-  if (name in observabilityCjs) {
-    pass(`cjs export ${name}`)
-  } else {
-    fail(`Missing CJS export (observability): ${name}`)
-  }
-}
-
-// ── 4d. One observability token across the two builds ───────────────────────
-// A host may load the main entry through ESM and through CommonJS at once; the token is in the global
-// symbol registry so both builds hold the same one.
-
-section('4d. LOGGER_OBSERVABILITY_TOKEN is the same symbol in the ESM and the CJS build')
-if (serverEsm.LOGGER_OBSERVABILITY_TOKEN === serverCjs.LOGGER_OBSERVABILITY_TOKEN) {
-  pass('the token is one symbol across both builds')
-} else {
-  fail('the token differs between the ESM and the CJS build')
 }
 
 // ── 5. Tarball contents ──────────────────────────────────────────────────────

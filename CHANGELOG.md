@@ -12,6 +12,19 @@ heading here.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-09
+
+### Breaking
+
+- **Node.js 26 or later** is required (`engines.node` is `>=26.0.0`). Node 24 is no longer supported.
+- **NestJS 12 only.** `@nestjs/common` and `@nestjs/core` are peers at `^12.6.0`; the 11 line is dropped.
+- **ESM only.** The CommonJS build is gone: no `.cjs` or `.d.cts` file and no `typesVersions`. Each subpath of `exports` declares `types` and `default`, so `require()` of the package loads the ESM build through the `require(esm)` of Node. A path that named a `.cjs` or `.d.cts` file no longer resolves.
+- The `@opentelemetry/api` peer is `^1.10.0`.
+
+The exported names and types are unchanged.
+
+**Apply to a derived backend:** run Node 26, move the NestJS packages to 12 and `@opentelemetry/api` to 1.10 or later (with an `@opentelemetry/sdk-node` that accepts it, 0.300.0 or later), and drop any reference to a `.cjs` or `.d.cts` file of this package. A Jest suite that loads NestJS 12 needs `node --experimental-vm-modules`.
+
 ## [1.5.3] - 2026-12-07
 
 ### Fixed

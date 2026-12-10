@@ -39,6 +39,8 @@ jobs:
       # A unit test the cold run did not run fails the job. The specs that judge no mutant are
       # listed, with the reason, in scripts/mutation-inventory.exempt.json.
       inventory: enforce
+      inventory-node-options: --experimental-vm-modules
+      node-version: '26'
       # Sixteen shards of two workers each. The plan weights shards by test executions, not by mutants
       # or time. In run 47910073118, on eight shards, shard 7 held 1,373 mutants against 387 to 692 in
       # the others, restarted a test runner out of memory 20 times and was cancelled at 120 minutes.

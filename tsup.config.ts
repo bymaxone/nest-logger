@@ -4,7 +4,7 @@ export default defineConfig([
   // Server entry (main) — NestJS module + Pino integration
   {
     entry: { 'server/index': 'src/server/index.ts' },
-    format: ['esm', 'cjs'],
+    format: ['esm'],
     // Injects an `import.meta.url`-derived `__filename`/`__dirname` into the ESM
     // output. `otel-detector` resolves the optional `@opentelemetry/api` peer by
     // walking up from THIS MODULE's path, which is how Node resolution is
@@ -15,11 +15,9 @@ export default defineConfig([
     dts: true,
     tsconfig: 'tsconfig.build.json',
     outDir: 'dist',
-    outExtension: ({ format }) => ({
-      js: format === 'esm' ? '.mjs' : '.cjs'
-    }),
+    outExtension: () => ({ js: '.mjs' }),
     external: [/^@nestjs\//, 'reflect-metadata', 'pino', 'pino-pretty', '@opentelemetry/api'],
-    target: 'node24',
+    target: 'node26',
     clean: false,
     splitting: false,
     treeshake: true,
@@ -28,7 +26,7 @@ export default defineConfig([
   // Shared entry — types + constants (zero deps)
   {
     entry: { 'shared/index': 'src/shared/index.ts' },
-    format: ['esm', 'cjs'],
+    format: ['esm'],
     // Injects an `import.meta.url`-derived `__filename`/`__dirname` into the ESM
     // output. `otel-detector` resolves the optional `@opentelemetry/api` peer by
     // walking up from THIS MODULE's path, which is how Node resolution is
@@ -39,10 +37,8 @@ export default defineConfig([
     dts: true,
     tsconfig: 'tsconfig.build.json',
     outDir: 'dist',
-    outExtension: ({ format }) => ({
-      js: format === 'esm' ? '.mjs' : '.cjs'
-    }),
-    target: 'node24',
+    outExtension: () => ({ js: '.mjs' }),
+    target: 'node26',
     clean: false,
     splitting: false,
     treeshake: true,
@@ -54,13 +50,11 @@ export default defineConfig([
   // optional peers, imported only when a host imports this subpath.
   {
     entry: { 'observability/index': 'src/observability/index.ts' },
-    format: ['esm', 'cjs'],
+    format: ['esm'],
     dts: true,
     tsconfig: 'tsconfig.build.json',
     outDir: 'dist',
-    outExtension: ({ format }) => ({
-      js: format === 'esm' ? '.mjs' : '.cjs'
-    }),
+    outExtension: () => ({ js: '.mjs' }),
     external: [
       /^@nestjs\//,
       'reflect-metadata',
@@ -68,7 +62,7 @@ export default defineConfig([
       /^@bymax-one\/nest-core(\/.*)?$/,
       'prom-client'
     ],
-    target: 'node24',
+    target: 'node26',
     clean: false,
     splitting: false,
     treeshake: true,
