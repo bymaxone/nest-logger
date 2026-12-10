@@ -26,7 +26,7 @@ The other exported names and types are unchanged.
 
 ### Fixed
 
-- A client error with the `http-errors` shape keeps its answer on NestJS 12, whose Express adapter rebuilds it as an `HttpException` before any filter runs: `HttpExceptionFilter` reads that exception back from its `cause`, so the body stays `{ statusCode, message }` and a 415 does not repeat the encoding or charset the client sent. An `HttpException` built with the message of such a `cause` as its response and the status of that `cause` is answered the same way.
+- A client error with the `http-errors` shape keeps its answer on NestJS 12, whose Express adapter rebuilds it as an `HttpException` before any filter runs: `HttpExceptionFilter` reads that exception back from its `cause`, so the body stays `{ statusCode, message }` and a 415 does not repeat the encoding or charset the client sent. A plain `HttpException`, not a subclass, built with the message of such a `cause` as its response and the status of that `cause` is answered the same way.
 
 ### Security
 

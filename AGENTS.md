@@ -117,8 +117,7 @@ after `--` or on a second line is silently dropped. See
 The package is ESM only. `exports` declares `types` and `default` for each subpath, so `require()`
 reaches the ESM build through `require(esm)`: there is no `.cjs` or `.d.cts` file.
 
-`pnpm check:exports` runs `attw --profile esm-only`, which leaves out the CommonJS resolution modes
-the package does not serve. Never widen what it ignores to silence a row.
+`pnpm check:exports` runs `attw --profile esm-only`. Never widen what it ignores to silence a row.
 
 ## 7. Common Pitfalls
 

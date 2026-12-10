@@ -1602,7 +1602,7 @@ The lib is intentionally focused on logging. **Out of scope:**
 | Package            | Version   | Justification                                       |
 | ------------------ | --------- | --------------------------------------------------- |
 | `@nestjs/common`   | `^12.6.0` | Decorators, `Injectable`, `LoggerService` interface |
-| `@nestjs/core`     | `^12.6.0` | `APP_INTERCEPTOR`, `APP_FILTER`, `ModuleRef`        |
+| `@nestjs/core`     | `^12.6.0` | `APP_INTERCEPTOR`, `APP_FILTER`                     |
 | `pino`             | `^10.0.0` | Logging engine                                      |
 | `reflect-metadata` | `^0.2.0`  | NestJS decorators                                   |
 | `rxjs`             | `^7.8.0`  | Interceptor streams                                 |
@@ -1635,7 +1635,7 @@ The lib is intentionally focused on logging. **Out of scope:**
 >
 > **Note about `@opentelemetry/sdk-node` and `pino-roll`**: neither is a declared peer, and neither should become one. The lib imports neither — `sdk-node` is initialized by the consumer in its own `main.ts`, and `pino-roll` belongs to the `RollingFileDestination` **adapter example** in §5.7, which a consumer copies and owns. Declaring a peer the package never imports buys nothing (an optional peer documents a requirement, it does not resolve one) and costs: pnpm's `autoInstallPeers` defaults to true, so optional peers are materialized into the lockfile and generate Dependabot alerts for code this library never runs. (The setting is `autoInstallPeers` in `pnpm-workspace.yaml` — since pnpm 10 every non-auth setting lives there, not in `.npmrc`, and pnpm 11 ships a codemod that moves the stragglers.)
 >
-> The constraint that mattered survives without the declaration: each `@opentelemetry/sdk-node` release pins `@opentelemetry/api` to a narrow window (on the npm registry, `0.218.0` accepts `>=1.3.0 <1.10.0` and `0.300.0` accepts `>=1.10.0 <1.11.0`), so no single `api` range satisfies every SDK release. The `api` range above follows the latest release, `^1.10.0`, so the SDK a consumer installs must accept it. Track pre-1.0 releases — breaking changes may occur.
+> The constraint that mattered survives without the declaration: each `@opentelemetry/sdk-node` release pins `@opentelemetry/api` to a narrow window (on the npm registry, `0.218.0` accepts `>=1.3.0 <1.10.0` and `0.300.0` accepts `>=1.10.0 <1.11.0`), so no single `api` range satisfies every SDK release. The `api` range above follows the latest `api` release, so the SDK a consumer installs must accept it. Track pre-1.0 releases — breaking changes may occur.
 
 ### 15.3 `"dependencies": {}`
 

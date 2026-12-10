@@ -1,6 +1,6 @@
 # nest-logger — Repository Instructions
 
-`@bymax-one/nest-logger` is a public npm library that provides structured JSON logging for NestJS 12 built on **Pino 10.x** with optional OpenTelemetry SDK 1.x trace correlation. Runtime: Node 26+. ESM only. Package manager: pnpm.
+`@bymax-one/nest-logger` is a public npm library that provides structured JSON logging for NestJS 12 built on **Pino 10.x** with optional OpenTelemetry trace correlation. Runtime: Node 26+. ESM only. Package manager: pnpm.
 
 ## Commands
 
