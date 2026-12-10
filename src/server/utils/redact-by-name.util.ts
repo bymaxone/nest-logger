@@ -57,6 +57,7 @@
  *
  * @see {@link createNameRedactor}
  */
+import { RESERVED_LOG_KEYS } from '../../shared/constants/reserved-log-keys.constants'
 import { capturedSet, setAdd, setHas, weakSetAdd, weakSetHas } from './captured-builtins.util'
 import { censorRawHeaders } from './censor-raw-headers.util'
 import {
@@ -77,7 +78,6 @@ import { keysToRead, noteUnread, unreadBelow, writeHeldError } from './redact-he
 import type { PathHold } from './redact-path-state.util'
 import { resolveToJson, type ResolvedToJson } from './resolve-to-json.util'
 import { OMIT_OWN_FIELD, ownFieldForLog, sanitizeError } from './sanitize-error.util'
-import { RESERVED_LOG_KEYS } from '../../shared/constants/reserved-log-keys.constants'
 
 /** The keys of a message that hold headers as a flat `[name, value, ...]` array. */
 const RAW_HEADER_KEYS: ReadonlySet<string> = capturedSet(['rawheaders', 'rawtrailers'])

@@ -25,14 +25,14 @@
 import { Writable } from 'node:stream'
 import type { WritableOptions } from 'node:stream'
 
+import { RESERVED_LOG_KEYS } from '../../shared/constants/reserved-log-keys.constants'
+import type { ILogDestination } from '../interfaces/log-destination.interface'
+import type { DestinationHealth } from '../services/destination-health.service'
 import { toSingleLineMessage } from './escape-log-text.util'
 import { awaitOutcome } from './native-promise.util'
 import { reportDestinationFailure, safeDestinationName } from './report-destination-failure.util'
 import type { MessageCensor } from './report-destination-failure.util'
 import { writeStderrSafely, writeStdoutSafely } from './safe-stdio.util'
-import { RESERVED_LOG_KEYS } from '../../shared/constants/reserved-log-keys.constants'
-import type { ILogDestination } from '../interfaces/log-destination.interface'
-import type { DestinationHealth } from '../services/destination-health.service'
 
 /**
  * Report one destination write failure, throttled by the caller: the first failure of a window is

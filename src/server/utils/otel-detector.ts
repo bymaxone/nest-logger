@@ -9,9 +9,9 @@
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
+import { RESERVED_LOG_KEYS } from '../../shared/constants/reserved-log-keys.constants'
 import { describeCause, type MessageCensor } from './report-destination-failure.util'
 import { writeStderrSafely } from './safe-stdio.util'
-import { RESERVED_LOG_KEYS } from '../../shared/constants/reserved-log-keys.constants'
 
 /**
  * Minimal structural subset of `@opentelemetry/api`'s `trace` namespace that
