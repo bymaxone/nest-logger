@@ -1,10 +1,13 @@
 /**
  * Pins `readExposedClientError`: the `http-errors` shape is read only when it says the message is
  * safe to expose and the status is a client error, and a hostile object never makes it throw.
+ * Pins `readRebuiltClientError`: only the `HttpException` the adapter builds is read back.
  *
  * Layer: server, utils, tests.
  */
-import { readExposedClientError } from './exposed-client-error.util'
+import { BadRequestException, HttpException } from '@nestjs/common'
+
+import { readExposedClientError, readRebuiltClientError } from './exposed-client-error.util'
 
 describe('readExposedClientError', () => {
   it.each([
@@ -115,5 +118,49 @@ describe('readExposedClientError', () => {
     expect(
       readExposedClientError({ status: 415, expose: true, type: 7, message: 'm' })?.message
     ).toBe('m')
+  })
+})
+
+describe('readRebuiltClientError', () => {
+  const cause = Object.assign(new Error('unsupported charset "X"'), {
+    status: 415,
+    expose: true,
+    type: 'charset.unsupported'
+  })
+  const rebuilt = (response: string | object, status: number, from: unknown = cause) =>
+    new HttpException(response, status, { cause: from })
+
+  it('reads the cause of the exception the adapter built, with the fixed message', () => {
+    expect(readRebuiltClientError(rebuilt(cause.message, 415))).toEqual({
+      status: 415,
+      message: 'unsupported charset',
+      logMessage: 'unsupported charset',
+      bodyParserType: 'charset.unsupported'
+    })
+  })
+
+  it.each([
+    ['a response of the application', rebuilt('refused', 415)],
+    ['an object response', rebuilt({ message: cause.message }, 415)],
+    ['another status', rebuilt(cause.message, 400)],
+    ['no cause', new HttpException(cause.message, 415)],
+    [
+      'a cause that is not exposed',
+      rebuilt('m', 415, Object.assign(new Error('m'), { status: 415 }))
+    ],
+    ['a subclass', new BadRequestException(cause.message, { cause })]
+  ])('reads nothing from %s', (_name, exception) => {
+    expect(readRebuiltClientError(exception)).toBeUndefined()
+  })
+
+  it('reads nothing, without throwing, from an exception whose status cannot be read', () => {
+    const exception = rebuilt(cause.message, 415)
+    Object.defineProperty(exception, 'getStatus', {
+      value: () => {
+        throw new Error('hostile')
+      }
+    })
+
+    expect(readRebuiltClientError(exception)).toBeUndefined()
   })
 })

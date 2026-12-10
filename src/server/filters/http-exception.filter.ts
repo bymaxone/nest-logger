@@ -3,7 +3,8 @@
  *
  * Layer: server/filters — a universal `@Catch()` filter that logs any exception
  * escaping the request pipeline and writes a JSON error response. `HttpException`
- * carries its own status/body; an error with the `http-errors` shape that exposes a 4xx
+ * carries its own status/body, except the one the Express adapter rebuilt from a client error, which
+ * is answered as that error; an error with the `http-errors` shape that exposes a 4xx
  * (`status` or `statusCode` from 400 to 499 and `expose: true`, as the body parser raises for a
  * body over the limit) keeps that status and its message; anything else is an unhandled 500.
  * The level follows the status: 5xx → error (with a sanitized stack), 4xx → warn.
@@ -31,7 +32,7 @@ import { LOGGER_OPTIONS_TOKEN } from '../constants/injection-tokens.constants'
 import type { LoggableRequest, LoggableResponse } from '../interfaces/http-context.interface'
 import type { ResolvedBymaxLoggerModuleOptions } from '../interfaces/logger-module-options.interface'
 import { PinoLoggerService } from '../services/pino-logger.service'
-import { readExposedClientError } from '../utils/exposed-client-error.util'
+import { readExposedClientError, readRebuiltClientError } from '../utils/exposed-client-error.util'
 import type { ExposedClientError } from '../utils/exposed-client-error.util'
 import { readRecordedParserError } from '../utils/http-log-state.util'
 import {
@@ -99,6 +100,21 @@ export class HttpExceptionFilter implements ExceptionFilter {
     // The query string may carry secrets that cannot be redacted inside the logged `url`.
     const url = scrubSecretSegments(stripQueryString(req.url), this.secretPathSegments)
 
+    // An error with the `http-errors` shape that exposes a 4xx keeps its status and message: that is
+    // how the body parser refuses a body over the limit or in an unsupported encoding. NestJS hands
+    // it over rebuilt as an HttpException, so that one is read back first.
+    const clientError =
+      exception instanceof HttpException
+        ? readRebuiltClientError(exception)
+        : readExposedClientError(exception)
+    if (clientError !== undefined) {
+      this.answerClientError(clientError, res, { method: req.method, url, userId }, [
+        req.originalUrl,
+        req.url
+      ])
+      return
+    }
+
     if (exception instanceof HttpException) {
       const status = exception.getStatus()
       // Nest rebuilds a parser's SyntaxError as a BadRequestException that quotes the body; the
@@ -134,17 +150,6 @@ export class HttpExceptionFilter implements ExceptionFilter {
         )
       }
       res.status(status).json(exception.getResponse())
-      return
-    }
-
-    // An error with the `http-errors` shape that exposes a 4xx keeps its status and message: that is
-    // how the body parser refuses a body over the limit or in an unsupported encoding.
-    const clientError = readExposedClientError(exception)
-    if (clientError !== undefined) {
-      this.answerClientError(clientError, res, { method: req.method, url, userId }, [
-        req.originalUrl,
-        req.url
-      ])
       return
     }
 

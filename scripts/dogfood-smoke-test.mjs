@@ -23,13 +23,22 @@
  *   PACKAGE_TARBALL=/path/to/package.tgz node scripts/dogfood-smoke-test.mjs
  */
 
-import { existsSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync, rmSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  symlinkSync,
+  writeFileSync,
+  rmSync
+} from 'node:fs'
 import { resolve, dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { execFileSync, spawnSync } from 'node:child_process'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const MANIFEST = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8'))
 // Temp dirs are created lazily, after the checks that can `process.exit(2)`, so an early exit leaks
 // nothing; `cleanup` removes whatever was created.
 let consumerDir
@@ -260,6 +269,10 @@ try {
     type: 'module',
     dependencies: {
       '@bymax-one/nest-logger': `file:${TARBALL}`,
+      // NestJS is named because the published `@bymax-one/nest-core` asks for another major, and
+      // pnpm installs no peer that two packages disagree about.
+      '@nestjs/common': MANIFEST.devDependencies['@nestjs/common'],
+      '@nestjs/core': MANIFEST.devDependencies['@nestjs/core'],
       // The optional peers of the observability subpath, which the probe below imports.
       '@bymax-one/nest-core': '1.6.10',
       'prom-client': '15.1.3'

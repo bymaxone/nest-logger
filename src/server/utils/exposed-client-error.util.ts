@@ -3,8 +3,10 @@
  *
  * Layer: server, utils. The body parser raises such an error for a body over the limit (413) or an
  * unsupported content encoding (415): an `Error` with a `status` or `statusCode` and `expose: true`,
- * which the package sets to say the message is safe to send to the client.
+ * which the package sets to say the message is safe to send to the client. The Express adapter of
+ * NestJS rebuilds it as an `HttpException` before any filter runs, and it is read back from there.
  */
+import { HttpException } from '@nestjs/common'
 
 /** The status and the message of an exposed client error. */
 export interface ExposedClientError {
@@ -80,6 +82,30 @@ export function readExposedClientError(value: unknown): ExposedClientError | und
     return logged === undefined
       ? { status, message: sent, logMessage: sent }
       : { status, message: sent, logMessage: logged, bodyParserType: type }
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Read the exposed client error an `HttpException` was rebuilt from, or nothing.
+ *
+ * The Express adapter of NestJS turns an `http-errors` 4xx into
+ * `new HttpException(message, status, { cause })`, so the parser's message, with what the client
+ * sent in it, would pass for the application's own. Only that shape is read back: a plain
+ * `HttpException`, never a subclass, whose status and response are those of its cause.
+ *
+ * @param exception - The `HttpException` a filter caught.
+ * @returns What {@link readExposedClientError} reads from the cause, or `undefined` for any other
+ *   `HttpException`. Never throws.
+ */
+export function readRebuiltClientError(exception: HttpException): ExposedClientError | undefined {
+  try {
+    if (Object.getPrototypeOf(exception) !== HttpException.prototype) return undefined
+    const cause = exception.cause
+    const exposed = readExposedClientError(cause)
+    if (exposed?.status !== exception.getStatus()) return undefined
+    return exception.getResponse() === (cause as Error).message ? exposed : undefined
   } catch {
     return undefined
   }

@@ -23,6 +23,10 @@ heading here.
 
 The exported names and types are unchanged.
 
+### Fixed
+
+- A client error with the `http-errors` shape keeps its answer on NestJS 12, whose Express adapter rebuilds it as an `HttpException` before any filter runs: `HttpExceptionFilter` reads that exception back from its `cause`, so the body stays `{ statusCode, message }` and a 415 does not repeat the encoding or charset the client sent. An `HttpException` built with the message of such a `cause` as its response and the status of that `cause` is answered the same way.
+
 **Apply to a derived backend:** run Node 26, move the NestJS packages to 12 and `@opentelemetry/api` to 1.10 or later (with an `@opentelemetry/sdk-node` that accepts it, 0.300.0 or later), and drop any reference to a `.cjs` or `.d.cts` file of this package. A Jest suite that loads NestJS 12 needs `node --experimental-vm-modules`.
 
 ## [1.5.3] - 2026-12-07
@@ -3749,7 +3753,8 @@ published `dist/` is identical — no runtime behaviour changes for consumers.
 - Professional CI suite: `ci.yml`, `bench.yml`, `codeql.yml`, `scorecard.yml`,
   `release.yml`, Dependabot, and issue templates
 
-[Unreleased]: https://github.com/bymaxone/nest-logger/compare/v1.5.2...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-logger/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/bymaxone/nest-logger/compare/v1.5.3...v1.6.0
 [1.5.3]: https://github.com/bymaxone/nest-logger/compare/v1.5.2...v1.5.3
 [1.5.2]: https://github.com/bymaxone/nest-logger/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/bymaxone/nest-logger/compare/v1.5.0...v1.5.1
