@@ -4,7 +4,7 @@
  * A body over the limit (413), an unsupported content encoding or charset (415) and a body that is
  * not JSON (400) reach `HttpExceptionFilter` as exceptions NestJS 12 builds around them. The filter
  * keeps their status; for the two 415 types it answers and logs a fixed text that echoes nothing the
- * client sent. A client error a middleware raises with `expose: false` is answered with the status
+ * client sent. A client error a middleware passes to `next()` with `expose: false` is answered with the status
  * text NestJS gives it. The same decisions for each error shape are pinned with doubles in
  * `src/server/filters/http-exception.filter.client-errors.spec.ts`.
  *
@@ -153,7 +153,7 @@ describe('Logger E2E — a client error a middleware does not expose', () => {
   })
 
   /*
-   * Given a 401 with `expose: false` raised by a middleware
+   * Given a 401 with `expose: false` that a middleware passes to `next()`
    * When the request is answered
    * Then the body is the status text as a JSON string, and the error's message is not in the answer
    */

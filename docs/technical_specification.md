@@ -1611,7 +1611,7 @@ The lib is intentionally focused on logging. **Out of scope:**
 
 ```json
 "peerDependencies": {
-  "@bymax-one/nest-core": "^1.6.10",
+  "@bymax-one/nest-core": "^1.8.0",
   "@opentelemetry/api": "^1.10.0",
   "pino-pretty": "^13.0.0",
   "prom-client": "^15.0.0"
@@ -1628,7 +1628,7 @@ The lib is intentionally focused on logging. **Out of scope:**
 | ---------------------- | -------------------------------------------------- | -------------- |
 | `pino-pretty`          | If using `PrettyDevDestination`                    | `^13.0.0`      |
 | `@opentelemetry/api`   | If you want `traceId`/`spanId` correlation in logs | `^1.10.0`      |
-| `@bymax-one/nest-core` | If using the `./observability` subpath             | `^1.6.10`      |
+| `@bymax-one/nest-core` | If using the `./observability` subpath             | `^1.8.0`       |
 | `prom-client`          | If using the `./observability` subpath             | `^15.0.0`      |
 
 > **Note on `pino-http`**: the lib does **not** depend on `pino-http`. Consumers can use `pino-http` independently if they choose; this lib does not depend on it (see §17.5 for the rationale).
