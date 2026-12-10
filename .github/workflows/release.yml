@@ -126,7 +126,7 @@ jobs:
         run: pnpm prepublishOnly
 
       - name: Verify a change to the public declarations carries its CHANGELOG note
-        # Reads the built `.d.ts` and `.d.cts` against the previous published version, so it runs
+        # Reads the built declarations against the previous published version, so it runs
         # after the build. A difference passes only when the CHANGELOG section of this version holds
         # an "Apply to a derived backend" note. It reads the registry anonymously.
         run: node scripts/check-api-surface.mjs

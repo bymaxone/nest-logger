@@ -1,6 +1,6 @@
 # nest-logger — Repository Instructions
 
-`@bymax-one/nest-logger` is a public npm library that provides structured JSON logging for NestJS 11+ built on **Pino 10.x** with optional OpenTelemetry SDK 1.x trace correlation. Runtime: Node 24+. Package manager: pnpm.
+`@bymax-one/nest-logger` is a public npm library that provides structured JSON logging for NestJS 12 built on **Pino 10.x** with optional OpenTelemetry SDK 1.x trace correlation. Runtime: Node 26+. ESM only. Package manager: pnpm.
 
 ## Commands
 
@@ -12,7 +12,7 @@ pnpm test             # Jest unit tests
 pnpm test:e2e         # Jest E2E tests (real NestJS bootstrap)
 pnpm test:cov:all     # all tests with coverage — 100% gate (pre-publish enforced)
 pnpm mutation         # Stryker mutation tests — break: 100, current: 100%
-pnpm build            # clean + tsup → dist/ (ESM + CJS + .d.ts for both subpaths)
+pnpm build            # clean + tsup → dist/ (ESM + .d.ts for every subpath)
 pnpm size             # zero-dep brotli bundle-size gate
 ```
 
