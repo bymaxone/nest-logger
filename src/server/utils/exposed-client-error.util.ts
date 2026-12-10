@@ -6,6 +6,8 @@
  * which the package sets to say the message is safe to send to the client. The Express adapter of
  * NestJS rebuilds it as an `HttpException` before any filter runs, and it is read back from there.
  */
+import { STATUS_CODES } from 'node:http'
+
 import { HttpException } from '@nestjs/common'
 
 /** The status and the message of an exposed client error. */
@@ -106,6 +108,35 @@ export function readRebuiltClientError(exception: HttpException): ExposedClientE
     const exposed = readExposedClientError(cause)
     if (exposed?.status !== exception.getStatus()) return undefined
     return exception.getResponse() === (cause as Error).message ? exposed : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Read the error behind an `HttpException` rebuilt from a client error its raiser hid, or nothing.
+ *
+ * For an `http-errors` error below 500 with `expose: false`, the adapter builds an `HttpException`
+ * of that status whose response is the status text. The raiser asked for the error not to reach the
+ * client, so the filter treats it as it treats any other failure.
+ *
+ * @param exception - The `HttpException` a filter caught.
+ * @returns The cause, for a plain `HttpException` of that shape; `undefined` for any other. An
+ *   application's own `HttpException` of the same status, text and cause reads the same. Never throws.
+ */
+export function readRebuiltHiddenError(exception: HttpException): Error | undefined {
+  try {
+    if (Object.getPrototypeOf(exception) !== HttpException.prototype) return undefined
+    const status = exception.getStatus()
+    const cause = exception.cause as Error & Record<'status' | 'statusCode' | 'expose', unknown>
+    const isHidden =
+      cause instanceof Error &&
+      cause.expose === false &&
+      cause.status === status &&
+      cause.statusCode === status &&
+      status <= MAX_CLIENT_STATUS &&
+      exception.getResponse() === (STATUS_CODES[status] ?? 'Internal server error')
+    return isHidden ? cause : undefined
   } catch {
     return undefined
   }

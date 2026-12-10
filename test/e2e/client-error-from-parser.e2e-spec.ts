@@ -4,16 +4,16 @@
  * A body over the limit (413), an unsupported content encoding or charset (415) and a body that is
  * not JSON (400) reach `HttpExceptionFilter` as exceptions NestJS 12 builds around them. The filter
  * keeps their status; for the two 415 types it answers and logs a fixed text that echoes nothing the
- * client sent. A client error a middleware passes to `next()` with `expose: false` is answered with the status
- * text NestJS gives it. The same decisions for each error shape are pinned with doubles in
+ * client sent. A client error a middleware passes to `next()` with `expose: false` is answered with the
+ * generic 500 and logged as unhandled, and so is an application exception of the same shape. The same decisions for each error shape are pinned with doubles in
  * `src/server/filters/http-exception.filter.client-errors.spec.ts`.
  *
  * Layer: E2E, server (`HttpExceptionFilter` and the body parser Nest mounts).
  */
-import { Body, Controller, Module, Post, RequestMethod } from '@nestjs/common'
+import { Body, Controller, Get, HttpException, Module, Post, RequestMethod } from '@nestjs/common'
 import type { INestApplication, MiddlewareConsumer, NestModule } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
-import { BymaxLoggerModule } from '@bymax-one/nest-logger'
+import { applyAccessLog, BymaxLoggerModule } from '@bymax-one/nest-logger'
 import request from 'supertest'
 
 import { parseLogEntries } from './fixtures/parse-log-entries'
@@ -105,6 +105,20 @@ describe('Logger E2E — a client error from the real body parser', () => {
   )
 })
 
+/** A route that builds, itself, the exception NestJS builds for a hidden error. */
+@Controller()
+class OwnExceptionController {
+  @Get('own')
+  own(): never {
+    const cause = Object.assign(new Error('CLIENT-MARKER'), {
+      status: 401,
+      statusCode: 401,
+      expose: false
+    })
+    throw new HttpException('Unauthorized', 401, { cause })
+  }
+}
+
 /** A module whose middleware raises a client error that must not reach the client. */
 @Module({
   imports: [
@@ -113,7 +127,7 @@ describe('Logger E2E — a client error from the real body parser', () => {
       http: { isEnabled: true, shouldCaptureExceptions: true }
     })
   ],
-  controllers: [EchoController]
+  controllers: [EchoController, OwnExceptionController]
 })
 class HiddenErrorModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
@@ -131,12 +145,16 @@ class HiddenErrorModule implements NestModule {
   }
 }
 
-describe('Logger E2E — a client error a middleware does not expose', () => {
+describe.each([
+  ['the module alone', false],
+  ['the module and applyAccessLog', true]
+])('Logger E2E — a client error a middleware does not expose, with %s', (_name, hasAccessLog) => {
   let app: INestApplication
   let stdout: jest.SpyInstance
 
   beforeAll(async () => {
     app = await NestFactory.create(HiddenErrorModule, { logger: false })
+    if (hasAccessLog) applyAccessLog(app)
     await app.init()
   })
 
@@ -155,13 +173,35 @@ describe('Logger E2E — a client error a middleware does not expose', () => {
   /*
    * Given a 401 with `expose: false` that a middleware passes to `next()`
    * When the request is answered
-   * Then the body is the status text as a JSON string, and the error's message is not in the answer
+   * Then the answer is the generic 500, the error's message is in neither its body nor its headers,
+   * and the operator's entry carries the error as unhandled
    */
-  it('answers its status with the status text alone', async () => {
+  it('answers the generic 500 and logs the error as unhandled', async () => {
     const res = await request(await listeningServer(app)).post('/echo')
 
-    expect(res.status).toBe(401)
-    expect(res.body).toBe('Unauthorized')
-    expect(res.text).not.toContain('CLIENT-MARKER')
+    expect(res.status).toBe(500)
+    expect(res.body).toEqual({ statusCode: 500, message: 'Internal server error' })
+    expect(JSON.stringify([res.text, res.headers])).not.toContain('CLIENT-MARKER')
+    const unhandled = parseLogEntries(stdout).filter(
+      (entry) => entry['logKey'] === 'HTTP_EXCEPTION_UNHANDLED'
+    )
+    expect(unhandled).toEqual([
+      expect.objectContaining({
+        status: 500,
+        err: expect.objectContaining({ message: 'CLIENT-MARKER' })
+      })
+    ])
+  })
+
+  /*
+   * Given a route that throws an `HttpException` with the status text and a hidden error as `cause`
+   * When the request is answered
+   * Then it is the generic 500, because nothing tells it from the exception NestJS builds
+   */
+  it('answers the generic 500 for an application exception of the same shape', async () => {
+    const res = await request(await listeningServer(app)).get('/own')
+
+    expect(res.status).toBe(500)
+    expect(res.body).toEqual({ statusCode: 500, message: 'Internal server error' })
   })
 })

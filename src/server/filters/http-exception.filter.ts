@@ -4,7 +4,7 @@
  * Layer: server/filters — a universal `@Catch()` filter that logs any exception
  * escaping the request pipeline and writes a JSON error response. `HttpException`
  * carries its own status/body, except the one the Express adapter rebuilt from a client error, which
- * is answered as that error; an error with the `http-errors` shape that exposes a 4xx
+ * is answered as that error, or as an unhandled 500 when the error says `expose: false`; an error with the `http-errors` shape that exposes a 4xx
  * (`status` or `statusCode` from 400 to 499 and `expose: true`, as the body parser raises for a
  * body over the limit) keeps that status and its message; anything else is an unhandled 500.
  * The level follows the status: 5xx → error (with a sanitized stack), 4xx → warn.
@@ -35,6 +35,7 @@ import { PinoLoggerService } from '../services/pino-logger.service'
 import {
   readExposedClientError,
   readRebuiltClientError,
+  readRebuiltHiddenError,
   readRebuiltParserError
 } from '../utils/exposed-client-error.util'
 import type { ExposedClientError } from '../utils/exposed-client-error.util'
@@ -118,13 +119,15 @@ export class HttpExceptionFilter implements ExceptionFilter {
       return
     }
 
-    if (exception instanceof HttpException) {
+    const hidden =
+      exception instanceof HttpException ? readRebuiltHiddenError(exception) : undefined
+    if (exception instanceof HttpException && hidden === undefined) {
       this.answerHttpException(exception, res, req, { method: req.method, url, userId })
       return
     }
 
-    // Any other non-HttpException is an unhandled 500.
-    this.answerUnhandled(exception, res, { method: req.method, url, userId })
+    // Any other exception is an unhandled 500, and so is the error NestJS rebuilt but was hidden.
+    this.answerUnhandled(hidden ?? exception, res, { method: req.method, url, userId })
   }
 
   /**

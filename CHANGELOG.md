@@ -21,8 +21,8 @@ heading here.
 - **ESM only.** The CommonJS build is gone: no `.cjs` or `.d.cts` file and no `typesVersions`. Each subpath of `exports` declares `types` and `default`, so `require()` of the package loads the ESM build through the `require(esm)` of Node. A path that named a `.cjs` or `.d.cts` file no longer resolves.
 - The `@opentelemetry/api` peer is `^1.10.0`.
 - `BymaxLoggerModule` no longer mounts an Express error layer, and the class has no constructor parameter and no `configure` method. NestJS 12 keeps the parser error as the `cause` of the exception, which `HttpExceptionFilter` reads.
-- A 4xx `http-errors` error with `expose: false` that a middleware passes to `next()` is answered with its own status and the status text as a JSON string, where it was a 500: NestJS 12 rebuilds it as an `HttpException` before the filter runs.
 - The `@bymax-one/nest-core` peer, used by the `./observability` subpath, is `^1.8.0`: the 1.6 and 1.7 releases ask for NestJS 11.
+- `HttpExceptionFilter` answers 500 for an application's own plain `HttpException`, not a subclass, whose response is the status text and whose `cause` is a 4xx `http-errors` error of the same status with `expose: false`: it has the shape NestJS 12 gives a hidden error.
 
 The other exported names and types are unchanged.
 
