@@ -66,11 +66,11 @@ The library has **zero direct dependencies**: every package arrives as a peer de
 
 One package, three entry points — import only what your app needs:
 
-| Subpath           | Import                                 | Purpose                                                                                                                                                           |                         Dependencies                          |
-| ----------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-----------------------------------------------------------: |
-| **Server**        | `@bymax-one/nest-logger`               | NestJS module, logger service, interceptor, filter, decorators, destinations                                                                                      |            NestJS 12, pino, rxjs, reflect-metadata            |
-| **Shared**        | `@bymax-one/nest-logger/shared`        | Types, constants, the log-key regex — `LogLevel`, `LogEntry`, `ServiceMetadata`, `ResolvedServiceMetadata`, `EmittedServiceResource`, `EmittedDeploymentResource` |                             None                              |
-| **Observability** | `@bymax-one/nest-logger/observability` | The Prometheus counters and the readiness check of the logger, for `@bymax-one/nest-core` (see [Metrics and health](#-metrics-and-health))                        | `@bymax-one/nest-core` and `prom-client`, both optional peers |
+| Subpath           | Import                                 | Purpose                                                                                                                                                           |                              Dependencies                               |
+| ----------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------: |
+| **Server**        | `@bymax-one/nest-logger`               | NestJS module, logger service, interceptor, filter, decorators, destinations                                                                                      |                 NestJS 12, pino, rxjs, reflect-metadata                 |
+| **Shared**        | `@bymax-one/nest-logger/shared`        | Types, constants, the log-key regex — `LogLevel`, `LogEntry`, `ServiceMetadata`, `ResolvedServiceMetadata`, `EmittedServiceResource`, `EmittedDeploymentResource` |                                  None                                   |
+| **Observability** | `@bymax-one/nest-logger/observability` | The Prometheus counters and the readiness check of the logger, for `@bymax-one/nest-core` (see [Metrics and health](#-metrics-and-health))                        | `@bymax-one/nest-core` and `@prometheus-io/client`, both optional peers |
 
 ```
 shared (zero deps)
@@ -110,7 +110,7 @@ pnpm add -D pino-pretty
 pnpm add @opentelemetry/api @opentelemetry/sdk-node
 
 # Optional — the /observability subpath (Prometheus counters and the readiness check)
-pnpm add @bymax-one/nest-core prom-client
+pnpm add @bymax-one/nest-core @prometheus-io/client
 ```
 
 > [!WARNING]
@@ -832,7 +832,7 @@ Providers are singletons: `AsyncLocalStorage` delivers per-request context witho
 
 ## 📊 Metrics and health
 
-The `@bymax-one/nest-logger/observability` subpath publishes what the logger counts as Prometheus counters and as a readiness check, for an application that runs `@bymax-one/nest-core`. It needs the optional peers `@bymax-one/nest-core` (`^1.8.0`) and `prom-client`; the main entry imports neither, and nothing is created unless you import the subpath.
+The `@bymax-one/nest-logger/observability` subpath publishes what the logger counts as Prometheus counters and as a readiness check, for an application that runs `@bymax-one/nest-core`. It needs the optional peers `@bymax-one/nest-core` (`^1.8.0`) and `@prometheus-io/client` (`^0.16.1`); the main entry imports neither, and nothing is created unless you import the subpath.
 
 ```typescript
 import { Module } from '@nestjs/common'

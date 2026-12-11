@@ -4,13 +4,13 @@
  * reason from the first scrape; the readiness check is `up` with a healthy destination and `down`
  * without, with counts only in its details; both providers carry the markers `nest-core` discovers.
  *
- * Layer: server, tests. Reads a real `prom-client` registry.
+ * Layer: server, tests. Reads a real `@prometheus-io/client` registry.
  */
 import 'reflect-metadata'
 import { BYMAX_HEALTH_INDICATOR_METADATA } from '@bymax-one/nest-core/health'
 import { BYMAX_METRICS_CONTRIBUTOR_METADATA } from '@bymax-one/nest-core/metrics'
 import type { DeliveryState, ILoggerObservability, TruncationReason } from '@bymax-one/nest-logger'
-import { Registry } from 'prom-client'
+import { Registry } from '@prometheus-io/client'
 
 import {
   BymaxLoggerObservabilityModule,

@@ -46,7 +46,7 @@ export default defineConfig([
   },
   // Observability entry — the Prometheus counters and the health indicator. It reads the logger
   // through the package name, which stays EXTERNAL: bundling the main entry here would give the host
-  // a second copy of the module, with its own providers. `@bymax-one/nest-core` and `prom-client` are
+  // a second copy of the module, with its own providers. `@bymax-one/nest-core` and `@prometheus-io/client` are
   // optional peers, imported only when a host imports this subpath.
   {
     entry: { 'observability/index': 'src/observability/index.ts' },
@@ -60,7 +60,7 @@ export default defineConfig([
       'reflect-metadata',
       '@bymax-one/nest-logger',
       /^@bymax-one\/nest-core(\/.*)?$/,
-      'prom-client'
+      '@prometheus-io/client'
     ],
     target: 'node26',
     clean: false,

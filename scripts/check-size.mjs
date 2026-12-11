@@ -233,7 +233,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //   - 2026-11-18 — observability: 1,169 B (1.14 KiB) real -> 1.21 KiB budget (1,239 B, +70 B over
 //     the measurement). The new subpath: the two Prometheus counters and the readiness check, which
 //     import the logger by its package name (external) and the optional peers `@bymax-one/nest-core`
-//     and `prom-client`. A subpath of its own, so a host that never imports it pays nothing.
+//     and `@prometheus-io/client`. A subpath of its own, so a host that never imports it pays nothing.
 //   - 2026-11-18 — server: 42,100 B (41.11 KiB) real -> 41.14 KiB budget (42,127 B, +27 B over the
 //     measurement). The logger counts the fields it cuts or replaces by reason and the writes a
 //     destination refused, and exposes them with the delivery state through

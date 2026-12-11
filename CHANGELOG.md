@@ -12,7 +12,7 @@ heading here.
 
 ## [Unreleased]
 
-## [1.6.0] - 2026-12-09
+## [1.6.0] - 2026-12-11
 
 ### Breaking
 
@@ -22,7 +22,8 @@ heading here.
 - The `@opentelemetry/api` peer is `^1.10.0`.
 - `BymaxLoggerModule` no longer mounts an Express error layer, and the class has no constructor parameter and no `configure` method. NestJS 12 keeps the parser error as the `cause` of the exception, which `HttpExceptionFilter` reads.
 - The `@bymax-one/nest-core` peer, used by the `./observability` subpath, is `^1.8.0`: the 1.6 and 1.7 releases ask for NestJS 11.
-- `HttpExceptionFilter` answers 500 for an application's own plain `HttpException`, not a subclass, whose response is the status text and whose `cause` is a 4xx `http-errors` error of the same status with `expose: false`: it has the shape NestJS 12 gives a hidden error.
+- The optional peer of the `./observability` subpath is `@prometheus-io/client` `^0.16.1`, which replaces the deprecated `prom-client`. The counters, their names, labels and help texts are unchanged.
+- `HttpExceptionFilter` answers 500 for an application's own plain `HttpException`, not a subclass, whose response is the status text and whose `cause` is a 4xx `http-errors` error of the same status with `expose: false`: it has the shape NestJS 12 gives a hidden error, and the access log may record the original status in that case.
 
 The other exported names and types are unchanged.
 
@@ -34,7 +35,7 @@ The other exported names and types are unchanged.
 
 - Parser errors no longer copy request content into the log, wherever the parser is mounted.
 
-**Apply to a derived backend:** run Node 26, move the NestJS packages to 12 and `@opentelemetry/api` to 1.10 or later (with an `@opentelemetry/sdk-node` that accepts it, 0.300.0 or later), and drop any reference to a `.cjs` or `.d.cts` file of this package. A Jest suite that loads NestJS 12 needs `node --experimental-vm-modules`.
+**Apply to a derived backend:** run Node 26, move the NestJS packages to 12 and `@opentelemetry/api` to 1.10 or later (with an `@opentelemetry/sdk-node` that accepts it, 0.300.0 or later), and drop any reference to a `.cjs` or `.d.cts` file of this package. With the `./observability` subpath, also move `@bymax-one/nest-core` to 1.8 or later, replace `prom-client` with `@prometheus-io/client`, and import `Registry` and the metric classes from the new package. A Jest suite that loads NestJS 12 needs `node --experimental-vm-modules`.
 
 ## [1.5.3] - 2026-12-07
 

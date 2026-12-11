@@ -1613,23 +1613,23 @@ The lib is intentionally focused on logging. **Out of scope:**
 "peerDependencies": {
   "@bymax-one/nest-core": "^1.8.0",
   "@opentelemetry/api": "^1.10.0",
-  "pino-pretty": "^13.0.0",
-  "prom-client": "^15.0.0"
+  "@prometheus-io/client": "^0.16.1",
+  "pino-pretty": "^13.0.0"
 },
 "peerDependenciesMeta": {
   "@bymax-one/nest-core": { "optional": true },
   "@opentelemetry/api": { "optional": true },
-  "pino-pretty": { "optional": true },
-  "prom-client": { "optional": true }
+  "@prometheus-io/client": { "optional": true },
+  "pino-pretty": { "optional": true }
 }
 ```
 
-| Package                | When to install                                    | Declared range |
-| ---------------------- | -------------------------------------------------- | -------------- |
-| `pino-pretty`          | If using `PrettyDevDestination`                    | `^13.0.0`      |
-| `@opentelemetry/api`   | If you want `traceId`/`spanId` correlation in logs | `^1.10.0`      |
-| `@bymax-one/nest-core` | If using the `./observability` subpath             | `^1.8.0`       |
-| `prom-client`          | If using the `./observability` subpath             | `^15.0.0`      |
+| Package                 | When to install                                    | Declared range |
+| ----------------------- | -------------------------------------------------- | -------------- |
+| `pino-pretty`           | If using `PrettyDevDestination`                    | `^13.0.0`      |
+| `@opentelemetry/api`    | If you want `traceId`/`spanId` correlation in logs | `^1.10.0`      |
+| `@bymax-one/nest-core`  | If using the `./observability` subpath             | `^1.8.0`       |
+| `@prometheus-io/client` | If using the `./observability` subpath             | `^0.16.1`      |
 
 > **Note on `pino-http`**: the lib does **not** depend on `pino-http`. Consumers can use `pino-http` independently if they choose; this lib does not depend on it (see §17.5 for the rationale).
 >

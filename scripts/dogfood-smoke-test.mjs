@@ -190,7 +190,7 @@ for (const name of EXPECTED_SHARED_EXPORTS) {
 
 // ── 3c. ESM named exports — observability subpath ──────────────────────────
 // The subpath reads the logger through the package name and needs the optional peers
-// `@bymax-one/nest-core` and `prom-client`, which the repository installs as dev dependencies.
+// `@bymax-one/nest-core` and `@prometheus-io/client`, which the repository installs as dev dependencies.
 
 section('3c. ESM named exports — observability')
 const observabilityEsm = await import(resolve(PKG, 'dist/observability/index.mjs'))
@@ -269,13 +269,12 @@ try {
     type: 'module',
     dependencies: {
       '@bymax-one/nest-logger': `file:${TARBALL}`,
-      // NestJS is named because the published `@bymax-one/nest-core` asks for another major, and
-      // pnpm installs no peer that two packages disagree about.
+      // NestJS at the versions this repository builds with.
       '@nestjs/common': MANIFEST.devDependencies['@nestjs/common'],
       '@nestjs/core': MANIFEST.devDependencies['@nestjs/core'],
       // The optional peers of the observability subpath, which the probe below imports.
-      '@bymax-one/nest-core': '1.6.10',
-      'prom-client': '15.1.3'
+      '@bymax-one/nest-core': MANIFEST.devDependencies['@bymax-one/nest-core'],
+      '@prometheus-io/client': MANIFEST.devDependencies['@prometheus-io/client']
     }
   }
   writeFileSync(resolve(consumerDir, 'package.json'), JSON.stringify(consumerPkgJson, null, 2))
