@@ -35,9 +35,9 @@ jobs:
     with:
       # The ceiling is per shard job. A run it cancels leaves no score and no baseline, so a wide
       # ceiling costs only the minutes it uses. This stack (Node 26, Jest under
-      # --experimental-vm-modules, `maxTestRunnerReuse` 2) is not timed yet: after its first full run,
-      # set max(70, twice the slowest shard), and split further if that passes 360.
-      timeout-minutes: 300
+      # --experimental-vm-modules, `maxTestRunnerReuse` 2) is not timed yet: after its second completed
+      # full run, set max(70, twice the slowest shard), and split further if that passes 360.
+      timeout-minutes: 350
       # A unit test the cold run did not run fails the job. The specs that judge no mutant are
       # listed, with the reason, in scripts/mutation-inventory.exempt.json.
       inventory: enforce
