@@ -756,3 +756,20 @@ describe('ownFieldForLog on a link to a parser error', () => {
     expect(link.message).toBe('request body could not be parsed')
   })
 })
+
+describe('sanitizeError on a very long aggregate list', () => {
+  /** The list is read for the members that are written, not converted whole and thrown away. */
+  it('reads only the members it writes', () => {
+    let reads = 0
+    const members = new Proxy(new Array<unknown>(1_000), {
+      get(target, key): unknown {
+        if (typeof key === 'string' && /^\d+$/.test(key)) reads++
+        return Reflect.get(target, key)
+      }
+    })
+
+    sanitizeError(Object.assign(new Error('wrapper'), { errors: members }))
+
+    expect(reads).toBeLessThanOrEqual(11)
+  })
+})

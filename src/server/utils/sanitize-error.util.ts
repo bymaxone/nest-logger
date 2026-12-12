@@ -501,11 +501,10 @@ export function assignOwnErrorFields(
   try {
     const own = Array.isArray(source) ? {} : (source as Record<string, unknown>)
     for (const [key, field] of Object.entries(own)) {
+      // Before the conversion, which reads an `errors` list whole.
+      if (Object.hasOwn(target, key) || DERIVED_ERROR_FIELDS.has(key)) continue
       const value = ownFieldForLog(own, key, field, policy)
-      if (value === OMIT_OWN_FIELD) continue
-      if (!Object.hasOwn(target, key) && !DERIVED_ERROR_FIELDS.has(key)) {
-        defineErrorField(target, key, value)
-      }
+      if (value !== OMIT_OWN_FIELD) defineErrorField(target, key, value)
     }
   } catch {
     // A hostile own-property enumeration degrades to a node without its own fields

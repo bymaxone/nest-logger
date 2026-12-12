@@ -405,6 +405,22 @@ describe('linkWithoutParserText', () => {
   })
 })
 
+describe('linkWithoutParserText on a long list', () => {
+  /** One pass over the list: the walk that follows reads it once more, and no more than that. */
+  it('reads each member once', () => {
+    let reads = 0
+    const members = new Proxy(['a', 'b', 'c'], {
+      get(target, key): unknown {
+        if (typeof key === 'string' && /^\d+$/.test(key)) reads++
+        return Reflect.get(target, key)
+      }
+    })
+
+    expect(linkWithoutParserText(members)).toBe(members)
+    expect(reads).toBe(3)
+  })
+})
+
 describe('optionsWithoutParserText', () => {
   const parser = (): Error =>
     Object.assign(new SyntaxError('Unexpected token in "secret"'), {

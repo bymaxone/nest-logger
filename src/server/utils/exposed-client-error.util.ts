@@ -192,10 +192,14 @@ export function linkWithoutParserText(value: unknown): unknown {
     if (!Array.isArray(value)) return writtenLink(value)
     // By index: a list may carry its own iterator.
     const members: unknown[] = []
+    let replaced = false
     for (let index = 0; index < value.length; index++) {
-      members.push(writtenLink(Reflect.get(value, index)))
+      const member: unknown = Reflect.get(value, index)
+      const written = writtenLink(member)
+      replaced ||= written !== member
+      members.push(written)
     }
-    return members.some((member, index) => member !== value[index]) ? members : value
+    return replaced ? members : value
   } catch {
     return value
   }
