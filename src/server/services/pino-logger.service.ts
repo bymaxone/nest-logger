@@ -779,8 +779,8 @@ export class PinoLoggerService implements NestLoggerService, OnApplicationShutdo
     // cause handed to `warn` or `fatal` is exactly as much a cause as one handed
     // to `error`, and `fatal` is the worst place to drop it: it is the level a
     // caller reaches for when the process is about to die.
-    const leading = isErrorLike(message) ? message : undefined
-    assignIfDefined(payload, 'err', leading ?? findErrorParam(optionalParams))
+    const leading = isErrorLike(message) ? withoutParserText(message) : undefined
+    assignIfDefined(payload, 'err', leading ?? loggableErrorParam(optionalParams))
     // A leading `Error` becomes the message, matching what `error(err)` emits —
     // `String(error)` would have produced the `"Error: …"` prefix instead.
     const msg = this.nestStyleMessage(level, leading, fields, text, message)

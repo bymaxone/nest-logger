@@ -1,6 +1,6 @@
 /**
- * E2E for a body parser error that an application error keeps inside it, logged through the
- * application's own logger: as the error of an entry or under a field, under each error
+ * E2E for a body parser error logged through the application's own logger: handed to it directly,
+ * or kept inside an application error, as the error of an entry or under a field, under each error
  * configuration.
  *
  * Layer: E2E, server (`PinoLoggerService`).
@@ -84,6 +84,22 @@ describe.each<[string, Partial<BymaxLoggerModuleOptions>]>([
     expect(entries).toHaveLength(1)
     return JSON.stringify(entries[0])
   }
+
+  // The Nest-style methods, which a host calls with whatever it caught.
+  it.each(['log', 'error', 'warn', 'fatal'] as const)(
+    'writes the fixed text for one handed to %s(), as the message or after it',
+    async (method) => {
+      logger[method](parserError())
+      const leading = await written()
+      stdout.mockClear()
+      logger[method]('import failed', parserError())
+
+      for (const line of [leading, await written()]) {
+        expect(line).toContain('request body could not be parsed')
+        expect(line).not.toMatch(/hunter/i)
+      }
+    }
+  )
 
   it.each(WRAPPERS)('writes the fixed text for one kept as %s', async (_shape, wrap) => {
     logger.errorStructured('K_A_B', wrap())

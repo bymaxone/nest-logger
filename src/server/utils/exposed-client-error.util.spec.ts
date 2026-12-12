@@ -406,7 +406,7 @@ describe('linkWithoutParserText', () => {
 })
 
 describe('linkWithoutParserText on a long list', () => {
-  /** One pass over the list: the walk that follows reads it once more, and no more than that. */
+  /** The function makes one pass over the list it is given. */
   it('reads each member once', () => {
     let reads = 0
     const members = new Proxy(['a', 'b', 'c'], {
