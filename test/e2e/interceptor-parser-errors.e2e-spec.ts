@@ -6,7 +6,8 @@
  * middleware to write. With `shouldCaptureExceptions: false` the error also reaches Nest's own
  * exception handler, which hands it to `PinoLoggerService.error` once the logger is the
  * application's. No entry may carry what the client sent. Run for the module alone and with
- * `applyAccessLog`, with the library's filter on and off.
+ * `applyAccessLog`, with the library's filter on and off. An application error that keeps the
+ * parser error as its `cause`, or among the errors of an `AggregateError`, is covered too.
  *
  * Layer: E2E, server (`HttpLoggingInterceptor`, `HttpAccessLogMiddleware`, `PinoLoggerService`).
  */
@@ -50,6 +51,23 @@ class ParseInInterceptor implements NestInterceptor {
   }
 }
 
+/** Parses as above, and throws an error of the application that keeps the parser error. */
+class WrapParserError extends ParseInInterceptor {
+  override async intercept(
+    context: ExecutionContext,
+    next: CallHandler
+  ): Promise<Observable<unknown>> {
+    try {
+      return await super.intercept(context, next)
+    } catch (error) {
+      // Each route keeps the parser error in one place only, so each case proves one walk.
+      throw context.getHandler().name === 'wrappedInAggregate'
+        ? new AggregateError([error], 'import failed')
+        : new Error('import failed', { cause: error })
+    }
+  }
+}
+
 /** A filter of the application that answers 500 for whatever it catches. */
 @Catch()
 class AnswerServerError implements ExceptionFilter {
@@ -63,6 +81,18 @@ class LateParserController {
   @Post('late')
   @UseInterceptors(ParseInInterceptor)
   late(): { ok: boolean } {
+    return { ok: true }
+  }
+
+  @Post('wrapped')
+  @UseInterceptors(WrapParserError)
+  wrapped(): { ok: boolean } {
+    return { ok: true }
+  }
+
+  @Post('wrapped-in-aggregate')
+  @UseInterceptors(WrapParserError)
+  wrappedInAggregate(): { ok: boolean } {
     return { ok: true }
   }
 
@@ -147,6 +177,23 @@ describe.each([
     }
     for (const entry of entries) {
       expect(JSON.stringify(entry)).not.toMatch(/hunter/i)
+    }
+  })
+
+  it.each([
+    ['its cause', '/wrapped'],
+    ['one of its aggregated errors', '/wrapped-in-aggregate']
+  ])('writes the fixed text where an application error keeps it as %s', async (_n, path) => {
+    const response = await request(await listeningServer(app))
+      .post(path)
+      .set('content-type', 'application/json')
+      .send(SECRET)
+
+    expect(response.status).toBe(500)
+    const written = parseLogEntries(stdout).map((entry) => JSON.stringify(entry))
+    expect(written.join('\n')).toContain('request body could not be parsed')
+    for (const entry of written) {
+      expect(entry).not.toMatch(/hunter/i)
     }
   })
 })

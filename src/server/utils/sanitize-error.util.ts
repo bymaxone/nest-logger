@@ -27,6 +27,7 @@ import {
 import { splitCensoredHeader } from './censor-stack-header.util'
 import { readStackText } from './error-stack-text.util'
 import { escapeControlCharacters } from './escape-log-text.util'
+import { withoutParserText } from './exposed-client-error.util'
 import { hideMessagesInStack } from './hide-message-in-stack.util'
 import { isError } from './is-error.util'
 import {
@@ -564,7 +565,8 @@ function toSanitizedChild(
   if (weakSetHas(seen, value as object)) {
     return CIRCULAR_SENTINEL
   }
-  return toSanitizedError(value, seen, depth, walk)
+  // Below the top the library is what writes the error, so a parser error gives way to its text.
+  return toSanitizedError(isError(value) ? withoutParserText(value) : value, seen, depth, walk)
 }
 
 /**

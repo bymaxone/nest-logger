@@ -33,6 +33,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
+//   - 2026-12-12 — server: 53,163 B real -> 53,193 B budget (51.95 KiB), measured + 30 by the same
+//     rule, within the 53,194 B the project manager approved. A security fix: a body parser error
+//     is written as its fixed text by the access log, the logging interceptor, the
+//     unexpected-error sink, `error()`, and the serializer for a `cause` or an aggregated error.
 //   - 2026-12-10 — server: 52,964 B real -> 52,994 B budget (51.75 KiB), measured + 30 by the same
 //     rule, as approved by the project manager. What the 42 B over the entry below bought: a client
 //     error its raiser hid is answered as an unhandled 500 again, although NestJS 12 rebuilds it.
@@ -487,7 +491,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //     headroom defeats bloat detection; 1.0 KiB still absorbs years of
 //     constant/type growth while catching a real regression).
 const BUDGETS = [
-  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 52_994 },
+  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 53_193 },
   { name: 'shared (types + constants)', path: 'dist/shared/index.mjs', brotli: 1.0 * 1024 },
   {
     name: 'observability (metrics + health)',

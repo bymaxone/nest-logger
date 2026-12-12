@@ -711,3 +711,27 @@ describe('ownFieldForLog', () => {
     expect(Object.keys(node)).toStrictEqual(['name', 'message', 'stack', 'code'])
   })
 })
+
+describe('sanitizeError on a parser error below the top', () => {
+  const parserError = (): Error =>
+    Object.assign(new SyntaxError('Unexpected token in "SECRET"'), {
+      status: 400,
+      expose: true,
+      type: 'entity.parse.failed',
+      body: 'SECRET'
+    })
+
+  it.each([
+    ['the cause', new Error('outer', { cause: parserError() })],
+    ['an aggregated error', new AggregateError([parserError()], 'outer')]
+  ])('writes the fixed text in place of %s', (_name, error) => {
+    const written = JSON.stringify(sanitizeError(error))
+
+    expect(written).toContain('request body could not be parsed')
+    expect(written).not.toContain('SECRET')
+  })
+
+  it('writes one passed directly as it is, which is the choice of the caller', () => {
+    expect(sanitizeError(parserError()).message).toBe('Unexpected token in "SECRET"')
+  })
+})
