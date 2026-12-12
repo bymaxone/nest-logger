@@ -191,12 +191,15 @@ export function withoutParserText(error: Error): Error {
 export function linkWithoutParserText(value: unknown): unknown {
   try {
     if (!Array.isArray(value)) return isError(value) ? withoutParserText(value) : value
+    // Read by index: a list may carry a `map` or an iterator of its own.
+    const members: unknown[] = []
     let isChanged = false
-    const members = value.map((member: unknown) => {
+    for (let index = 0; index < value.length; index++) {
+      const member: unknown = Reflect.get(value, index)
       const written = isError(member) ? withoutParserText(member) : member
       isChanged ||= written !== member
-      return written
-    })
+      members.push(written)
+    }
     return isChanged ? members : value
   } catch {
     return value

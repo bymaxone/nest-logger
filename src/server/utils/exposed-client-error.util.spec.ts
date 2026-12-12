@@ -382,6 +382,15 @@ describe('linkWithoutParserText', () => {
     expect(linkWithoutParserText(value)).toBe(value)
   })
 
+  // The members are what gets written, so a `map` of the list's own decides nothing.
+  it('reads the members of a list by index', () => {
+    const list = Object.assign([parser()], { map: (): string[] => [] })
+
+    const written = linkWithoutParserText(list) as Error[]
+
+    expect(written.map((error) => error.message)).toEqual(['request body could not be parsed'])
+  })
+
   // A list that cannot be read is left to the walk, which guards its own reads.
   it('returns a list that cannot be read as it is', () => {
     const hostile = new Proxy([1], {
