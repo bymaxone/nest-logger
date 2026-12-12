@@ -182,16 +182,15 @@ export function withoutParserText(error: Error): Error {
 }
 
 /**
- * A `cause` or `errors` value with each parser error in it replaced, as {@link withoutParserText}
- * does.
+ * {@link withoutParserText} on a `cause` or an `errors` list.
  *
- * @param value - The link of an error: one value, or a list of them.
- * @returns The same value when it holds no parser error, a replacement otherwise. Never throws.
+ * @param value - One error, or a list of them.
+ * @returns The same value when it holds no parser error. Never throws.
  */
 export function linkWithoutParserText(value: unknown): unknown {
   try {
     if (!Array.isArray(value)) return isError(value) ? withoutParserText(value) : value
-    // Read by index: a list may carry a `map` or an iterator of its own.
+    // By index: a list may carry its own iterator.
     const members: unknown[] = []
     let isChanged = false
     for (let index = 0; index < value.length; index++) {

@@ -2,6 +2,8 @@
  * E2E for a body parser error that an application error keeps inside it, logged through the
  * application's own logger: as the error of an entry or under a field, under each error
  * configuration.
+ *
+ * Layer: E2E, server (`PinoLoggerService`).
  */
 import type { INestApplicationContext } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
