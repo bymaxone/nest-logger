@@ -7,9 +7,9 @@
 import { constants } from 'node:buffer'
 import { types } from 'node:util'
 
+import type { ErrorOwnFieldsMode } from '../interfaces/logger-module-options.interface'
 import { capturedSet } from './captured-builtins.util'
 import { isError } from './is-error.util'
-import type { ErrorOwnFieldsMode } from '../interfaces/logger-module-options.interface'
 
 /**
  * The own fields `errorOwnFields: 'safe'` writes unless the consumer adds to them: the operational

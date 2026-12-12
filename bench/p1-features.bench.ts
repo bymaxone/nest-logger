@@ -2,7 +2,7 @@
  * P1 feature-cost benchmark.
  *
  * Isolates the per-entry cost of each field P1 added, against the same shipped
- * configuration the main throughput benchmark measures. Run under Node 24:
+ * configuration the main throughput benchmark measures. Run under Node 26:
  *
  *   node --expose-gc --import tsx bench/p1-features.bench.ts
  *

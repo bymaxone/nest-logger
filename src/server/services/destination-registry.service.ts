@@ -24,8 +24,6 @@
 import { Inject, Injectable } from '@nestjs/common'
 import type { OnApplicationShutdown, OnModuleInit } from '@nestjs/common'
 
-import { DestinationHealth } from './destination-health.service'
-import { PinoLoggerService } from './pino-logger.service'
 import { RESERVED_LOG_KEYS } from '../../shared/constants/reserved-log-keys.constants'
 import type { LogLevel } from '../../shared/types/log-level.type'
 import {
@@ -48,6 +46,8 @@ import {
 } from '../utils/report-destination-failure.util'
 import { writeStderrSafely } from '../utils/safe-stdio.util'
 import { withTimeout } from '../utils/with-timeout.util'
+import { DestinationHealth } from './destination-health.service'
+import { PinoLoggerService } from './pino-logger.service'
 
 /** How often the shutdown drain looks at the destinations' queues, in milliseconds. */
 const DRAIN_POLL_MS = 5

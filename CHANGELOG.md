@@ -12,6 +12,31 @@ heading here.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-11
+
+### Breaking
+
+- **Node.js 26 or later** is required (`engines.node` is `>=26.0.0`). Node 24 is no longer supported.
+- **NestJS 12 only.** `@nestjs/common` and `@nestjs/core` are peers at `^12.6.0`; the 11 line is dropped.
+- **ESM only.** The CommonJS build is gone: no `.cjs` or `.d.cts` file and no `typesVersions`. Each subpath of `exports` declares `types` and `default`, so `require()` of the package loads the ESM build through the `require(esm)` of Node. A path that named a `.cjs` or `.d.cts` file no longer resolves.
+- The `@opentelemetry/api` peer is `^1.10.0`.
+- `BymaxLoggerModule` no longer mounts an Express error layer, and the class has no constructor parameter and no `configure` method. NestJS 12 keeps the parser error as the `cause` of the exception, which `HttpExceptionFilter` reads.
+- The `@bymax-one/nest-core` peer, used by the `./observability` subpath, is `^1.8.0`: the 1.6 and 1.7 releases ask for NestJS 11.
+- The optional peer of the `./observability` subpath is `@prometheus-io/client` `^0.16.1`, which replaces the deprecated `prom-client`. The counters, their names, labels and help texts are unchanged.
+- `HttpExceptionFilter` answers 500 for an application's own plain `HttpException`, not a subclass, whose response is the status text and whose `cause` is a 4xx `http-errors` error of the same status with `expose: false`: it has the shape NestJS 12 gives a hidden error, and the access log may record the original status in that case.
+
+The other exported names and types are unchanged.
+
+### Fixed
+
+- A client error with the `http-errors` shape keeps its answer on NestJS 12, whose Express adapter rebuilds it as an `HttpException` before any filter runs: `HttpExceptionFilter` reads that exception back from its `cause`, so the body stays `{ statusCode, message }` and a 415 does not repeat the encoding or charset the client sent. A plain `HttpException`, not a subclass, built with the message of such a `cause` as its response and the status of that `cause` is answered the same way.
+
+### Security
+
+- Parser errors no longer copy request content into the log, wherever the parser is mounted.
+
+**Apply to a derived backend:** run Node 26, move the NestJS packages to 12 and `@opentelemetry/api` to 1.10 or later (with an `@opentelemetry/sdk-node` that accepts it, 0.300.0 or later), and drop any reference to a `.cjs` or `.d.cts` file of this package. With the `./observability` subpath, also move `@bymax-one/nest-core` to 1.8 or later, replace `prom-client` with `@prometheus-io/client`, and import `Registry` and the metric classes from the new package. A Jest suite that loads NestJS 12 needs `node --experimental-vm-modules`.
+
 ## [1.5.3] - 2026-12-07
 
 ### Fixed
@@ -3736,7 +3761,8 @@ published `dist/` is identical — no runtime behaviour changes for consumers.
 - Professional CI suite: `ci.yml`, `bench.yml`, `codeql.yml`, `scorecard.yml`,
   `release.yml`, Dependabot, and issue templates
 
-[Unreleased]: https://github.com/bymaxone/nest-logger/compare/v1.5.2...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-logger/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/bymaxone/nest-logger/compare/v1.5.3...v1.6.0
 [1.5.3]: https://github.com/bymaxone/nest-logger/compare/v1.5.2...v1.5.3
 [1.5.2]: https://github.com/bymaxone/nest-logger/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/bymaxone/nest-logger/compare/v1.5.0...v1.5.1

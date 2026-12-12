@@ -225,7 +225,7 @@ function checkChangelog() {
   } catch {
     // No network or no remote — the local tags below are then all there is.
   }
-  let released = []
+  let released
   try {
     released = execFileSync('git', ['tag', '--list', 'v*.*.*'], { cwd: ROOT, encoding: 'utf8' })
       .split('\n')
@@ -291,7 +291,6 @@ function scaffoldConsumer() {
         compilerOptions: {
           noEmit: true,
           rootDir: '..',
-          baseUrl: '.',
           paths: {},
           noUnusedLocals: false,
           // A README snippet may name a handler parameter it does not use; that is

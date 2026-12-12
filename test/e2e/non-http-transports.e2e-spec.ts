@@ -7,7 +7,6 @@
  */
 
 import {
-  exceptionEvents,
   graphql,
   hybridApp,
   INTERNAL,
@@ -99,26 +98,23 @@ describe.each(REGISTRATIONS)('Logger E2E — non-HTTP transports, %s', (label, r
   })
 
   it('raises the exception event of Nest for a gateway error when no filter is bound', async () => {
-    const before = exceptionEvents.length
+    const reply = await wsSend(hybrid.url, 'rejected', 500)
 
-    await wsSend(hybrid.url, 'rejected', 500)
-
-    expect(exceptionEvents.slice(before)).toEqual([
-      expect.objectContaining({ status: 'error', message: REJECTED })
-    ])
+    expect(JSON.parse(String(reply))).toMatchObject({
+      event: 'exception',
+      data: { status: 'error', message: REJECTED }
+    })
   })
 
   it('logs the error of a gateway handler the filter is bound to', async () => {
     const since = written()
-    const before = exceptionEvents.length
-
-    await wsSend(hybrid.url, 'bound', 500)
+    const reply = await wsSend(hybrid.url, 'bound', 500)
 
     // The filter's own entry has no context; a rejection the adapter caught is logged as `WsAdapter`.
     expect(since().map((entry) => [entry['msg'], entry['context']])).toEqual([
       [REJECTED, undefined]
     ])
-    expect(exceptionEvents.slice(before)).toEqual([])
+    expect(reply).toBeNull()
   })
 })
 
@@ -153,12 +149,11 @@ describe('Logger E2E — a gateway bound to the filter as a whole', () => {
   })
 
   it('answers with the exception event of a handler that binds BaseWsExceptionFilter', async () => {
-    const before = exceptionEvents.length
+    const reply = await wsSend(server.url, 'answered', 500)
 
-    await wsSend(server.url, 'answered', 500)
-
-    expect(exceptionEvents.slice(before)).toEqual([
-      expect.objectContaining({ status: 'error', message: REJECTED })
-    ])
+    expect(JSON.parse(String(reply))).toMatchObject({
+      event: 'exception',
+      data: { status: 'error', message: REJECTED }
+    })
   })
 })

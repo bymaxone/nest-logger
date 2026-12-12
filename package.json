@@ -1,6 +1,6 @@
 {
   "name": "@bymax-one/nest-logger",
-  "version": "1.5.3",
+  "version": "1.6.0",
   "description": "Structured JSON logging for NestJS based on Pino 10, with optional OpenTelemetry correlation.",
   "author": "Bymax One <support@bymax.one>",
   "license": "MIT",
@@ -22,54 +22,25 @@
   ],
   "exports": {
     ".": {
-      "import": {
-        "types": "./dist/server/index.d.ts",
-        "default": "./dist/server/index.mjs"
-      },
-      "require": {
-        "types": "./dist/server/index.d.cts",
-        "default": "./dist/server/index.cjs"
-      }
+      "types": "./dist/server/index.d.ts",
+      "default": "./dist/server/index.mjs"
     },
     "./shared": {
-      "import": {
-        "types": "./dist/shared/index.d.ts",
-        "default": "./dist/shared/index.mjs"
-      },
-      "require": {
-        "types": "./dist/shared/index.d.cts",
-        "default": "./dist/shared/index.cjs"
-      }
+      "types": "./dist/shared/index.d.ts",
+      "default": "./dist/shared/index.mjs"
     },
     "./observability": {
-      "import": {
-        "types": "./dist/observability/index.d.ts",
-        "default": "./dist/observability/index.mjs"
-      },
-      "require": {
-        "types": "./dist/observability/index.d.cts",
-        "default": "./dist/observability/index.cjs"
-      }
+      "types": "./dist/observability/index.d.ts",
+      "default": "./dist/observability/index.mjs"
     },
     "./package.json": "./package.json"
   },
-  "main": "./dist/server/index.cjs",
-  "module": "./dist/server/index.mjs",
-  "types": "./dist/server/index.d.cts",
-  "typesVersions": {
-    "*": {
-      "shared": [
-        "./dist/shared/index.d.cts"
-      ],
-      "observability": [
-        "./dist/observability/index.d.cts"
-      ]
-    }
-  },
+  "main": "./dist/server/index.mjs",
+  "types": "./dist/server/index.d.ts",
   "scripts": {
     "bench": "node --expose-gc --import tsx bench/throughput.bench.ts",
     "build": "pnpm clean && tsup",
-    "check:exports": "attw --pack .",
+    "check:exports": "attw --pack . --profile esm-only",
     "check:api": "node scripts/check-api-surface.mjs",
     "check:docs": "node scripts/check-doc-snippets.mjs",
     "check:mutants": "node scripts/check-mutation-directives.mjs",
@@ -92,12 +63,12 @@
     "prepublishOnly": "pnpm clean && pnpm typecheck && pnpm lint && pnpm check:mutants && pnpm check:docs && pnpm test:cov:all && pnpm build && pnpm check:published",
     "release": "npm publish --provenance --access public",
     "size": "node scripts/check-dist-fresh.mjs && node scripts/check-size.mjs",
-    "test": "jest",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "test:all": "pnpm test && pnpm test:e2e",
-    "test:cov": "jest --coverage",
-    "test:cov:all": "jest --config jest.coverage.config.ts --coverage",
-    "test:e2e": "jest --config jest.e2e.config.ts",
-    "test:watch": "jest --watch",
+    "test:cov": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
+    "test:cov:all": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.coverage.config.ts --coverage",
+    "test:e2e": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.e2e.config.ts",
+    "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json && tsc --noEmit -p tsconfig.bench.json"
   },
   "lint-staged": {
@@ -110,13 +81,13 @@
     ]
   },
   "peerDependencies": {
-    "@bymax-one/nest-core": "^1.6.10",
-    "@nestjs/common": "^11.0.16",
-    "@nestjs/core": "^11.1.18",
-    "@opentelemetry/api": "^1.9.0",
+    "@bymax-one/nest-core": "^1.8.0",
+    "@nestjs/common": "^12.6.0",
+    "@nestjs/core": "^12.6.0",
+    "@opentelemetry/api": "^1.10.0",
+    "@prometheus-io/client": "^0.16.1",
     "pino": "^10.0.0",
     "pino-pretty": "^13.0.0",
-    "prom-client": "^15.0.0",
     "reflect-metadata": "^0.2.0",
     "rxjs": "^7.8.0"
   },
@@ -127,10 +98,10 @@
     "@opentelemetry/api": {
       "optional": true
     },
-    "pino-pretty": {
+    "@prometheus-io/client": {
       "optional": true
     },
-    "prom-client": {
+    "pino-pretty": {
       "optional": true
     }
   },
@@ -138,57 +109,58 @@
     "@apollo/server": "^5.5.4",
     "@arethetypeswrong/cli": "^0.18.5",
     "@as-integrations/express5": "^1.1.2",
-    "@bymax-one/nest-core": "1.7.2",
-    "@commitlint/cli": "^21.0.2",
-    "@commitlint/config-conventional": "^21.0.2",
-    "@eslint/js": "^9.39.4",
-    "@nestjs/apollo": "^13.4.5",
-    "@nestjs/common": "^11.1.20",
-    "@nestjs/core": "^11.1.20",
-    "@nestjs/graphql": "^13.4.5",
-    "@nestjs/microservices": "11.2.12",
-    "@nestjs/platform-express": "^11.1.20",
-    "@nestjs/platform-ws": "11.2.12",
-    "@nestjs/testing": "^11.1.20",
-    "@nestjs/websockets": "11.2.12",
-    "@opentelemetry/api": "^1.9.0",
-    "@stryker-mutator/core": "^9",
-    "@stryker-mutator/jest-runner": "^9",
-    "@stryker-mutator/typescript-checker": "^9",
+    "@bymax-one/nest-core": "1.8.0",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@eslint/js": "^10.0.1",
+    "@nestjs/apollo": "^14.2.2",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/graphql": "^14.2.2",
+    "@nestjs/microservices": "12.6.3",
+    "@nestjs/platform-express": "^12.6.3",
+    "@nestjs/platform-ws": "12.6.3",
+    "@nestjs/testing": "^12.6.3",
+    "@nestjs/websockets": "12.6.3",
+    "@opentelemetry/api": "^1.10.0",
+    "@prometheus-io/client": "0.16.1",
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/jest-runner": "^10.1.1",
+    "@stryker-mutator/typescript-checker": "^10.1.1",
     "@types/express": "^5.0.6",
     "@types/jest": "^30.0.0",
-    "@types/node": "^24",
-    "@types/supertest": "^7.2.0",
+    "@types/node": "^26.6.11",
+    "@types/supertest": "^7.2.1",
     "@types/ws": "^8.18.2",
-    "@typescript-eslint/eslint-plugin": "^8.59.3",
-    "@typescript-eslint/parser": "^8.59.3",
-    "eslint": "^9.39.4",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-import-resolver-typescript": "^4.4.4",
-    "eslint-plugin-import": "^2.32.0",
-    "eslint-plugin-prettier": "^5.5.5",
-    "eslint-plugin-security": "^4.0.0",
-    "express": "^5.2.1",
-    "globals": "^17.6.0",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.75.0",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-import-resolver-typescript": "^4.4.6",
+    "eslint-plugin-import-x": "^4.19.0",
+    "eslint-plugin-prettier": "^5.5.7",
+    "eslint-plugin-security": "^4.2.1",
+    "express": "^5.3.0",
+    "globals": "^17.15.0",
     "graphql": "^16.15.0",
     "husky": "^9.1.7",
-    "jest": "^30.4.2",
-    "lint-staged": "^17.0.7",
-    "pino": "^10.0.0",
+    "jest": "^30.5.2",
+    "lint-staged": "^17.7.0",
+    "pino": "^10.4.0",
     "pino-floor": "npm:pino@10.0.0",
-    "pino-pretty": "^13.0.0",
-    "prettier": "^3.8.3",
-    "prom-client": "15.1.3",
+    "pino-pretty": "^13.2.0",
+    "prettier": "^3.10.2",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.0",
-    "supertest": "^7.3.1",
-    "tinybench": "^6.0.2",
-    "ts-jest": "^29.4.9",
+    "rxjs": "^7.8.2",
+    "supertest": "^7.3.2",
+    "tinybench": "^6.2.5",
+    "ts-jest": "^29.4.15",
     "ts-node": "^10.9.2",
     "tsup": "^9.0.0",
-    "tsx": "^4.19.2",
-    "typescript": "^5.9.3",
-    "ws": "^8.23.1"
+    "tsx": "^4.23.15",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "ws": "^8.23.2"
   },
   "keywords": [
     "nestjs",
@@ -202,9 +174,9 @@
     "request-id",
     "pii-redaction"
   ],
-  "packageManager": "pnpm@11.20.0",
+  "packageManager": "pnpm@12.28.0",
   "engines": {
-    "node": ">=24.0.0"
+    "node": ">=26.0.0"
   },
   "publishConfig": {
     "access": "public",

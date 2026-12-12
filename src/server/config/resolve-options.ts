@@ -5,15 +5,15 @@
  * differently each time it is read, so the values that pass the validator are the values the
  * defaults are made from.
  */
-import { applyDefaults } from './default-options'
-import { dropUnsetOptions } from './drop-unset-options'
-import { guardOptions } from './options-refusal.util'
-import { validateOptions } from './validate-options'
 import type {
   BymaxLoggerModuleOptions,
   ResolvedBymaxLoggerModuleOptions
 } from '../interfaces/logger-module-options.interface'
 import { pinoBuiltinsIntact } from '../utils/captured-builtins.util'
+import { applyDefaults } from './default-options'
+import { dropUnsetOptions } from './drop-unset-options'
+import { guardOptions } from './options-refusal.util'
+import { validateOptions } from './validate-options'
 
 /**
  * Read the options once into a plain snapshot, validate that snapshot and apply the defaults to it.

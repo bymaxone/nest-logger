@@ -3,7 +3,8 @@
  *
  * Layer: server/filters — a universal `@Catch()` filter that logs any exception
  * escaping the request pipeline and writes a JSON error response. `HttpException`
- * carries its own status/body; an error with the `http-errors` shape that exposes a 4xx
+ * carries its own status/body, except the one the Express adapter rebuilt from a client error, which
+ * is answered as that error, or as an unhandled 500 when the error says `expose: false`; an error with the `http-errors` shape that exposes a 4xx
  * (`status` or `statusCode` from 400 to 499 and `expose: true`, as the body parser raises for a
  * body over the limit) keeps that status and its message; anything else is an unhandled 500.
  * The level follows the status: 5xx → error (with a sanitized stack), 4xx → warn.
@@ -31,9 +32,13 @@ import { LOGGER_OPTIONS_TOKEN } from '../constants/injection-tokens.constants'
 import type { LoggableRequest, LoggableResponse } from '../interfaces/http-context.interface'
 import type { ResolvedBymaxLoggerModuleOptions } from '../interfaces/logger-module-options.interface'
 import { PinoLoggerService } from '../services/pino-logger.service'
-import { readExposedClientError } from '../utils/exposed-client-error.util'
+import {
+  readExposedClientError,
+  readRebuiltClientError,
+  readRebuiltHiddenError,
+  readRebuiltParserError
+} from '../utils/exposed-client-error.util'
 import type { ExposedClientError } from '../utils/exposed-client-error.util'
-import { readRecordedParserError } from '../utils/http-log-state.util'
 import {
   scrubSecretSegments,
   stripQueryString,
@@ -99,47 +104,13 @@ export class HttpExceptionFilter implements ExceptionFilter {
     // The query string may carry secrets that cannot be redacted inside the logged `url`.
     const url = scrubSecretSegments(stripQueryString(req.url), this.secretPathSegments)
 
-    if (exception instanceof HttpException) {
-      const status = exception.getStatus()
-      // Nest rebuilds a parser's SyntaxError as a BadRequestException that quotes the body; the
-      // error layer kept what to log instead.
-      const parserError = readRecordedParserError(req)
-      const metadata = {
-        method: req.method,
-        url,
-        status,
-        bodyParserType: parserError?.bodyParserType
-      }
-      if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
-        // sanitizeError, so that a hostile exception cannot throw here and node_modules/ frames
-        // are scrubbed.
-        this.logger.errorStructured(
-          RESERVED_LOG_KEYS.HTTP_EXCEPTION_UNHANDLED,
-          sanitizeError(exception),
-          userId,
-          metadata
-        )
-      } else {
-        this.logger.warnStructured(
-          RESERVED_LOG_KEYS.HTTP_EXCEPTION_HANDLED,
-          parserError?.logMessage ??
-            withoutRequestSecrets(
-              exception.message,
-              this.secretPathSegments,
-              req.originalUrl,
-              req.url
-            ),
-          userId,
-          metadata
-        )
-      }
-      res.status(status).json(exception.getResponse())
-      return
-    }
-
     // An error with the `http-errors` shape that exposes a 4xx keeps its status and message: that is
-    // how the body parser refuses a body over the limit or in an unsupported encoding.
-    const clientError = readExposedClientError(exception)
+    // how the body parser refuses a body over the limit or in an unsupported encoding. NestJS hands
+    // it over rebuilt as an HttpException, so that one is read back first.
+    const clientError =
+      exception instanceof HttpException
+        ? readRebuiltClientError(exception)
+        : readExposedClientError(exception)
     if (clientError !== undefined) {
       this.answerClientError(clientError, res, { method: req.method, url, userId }, [
         req.originalUrl,
@@ -148,8 +119,60 @@ export class HttpExceptionFilter implements ExceptionFilter {
       return
     }
 
-    // Any other non-HttpException is an unhandled 500.
-    this.answerUnhandled(exception, res, { method: req.method, url, userId })
+    const hidden =
+      exception instanceof HttpException ? readRebuiltHiddenError(exception) : undefined
+    if (exception instanceof HttpException && hidden === undefined) {
+      this.answerHttpException(exception, res, req, { method: req.method, url, userId })
+      return
+    }
+
+    // Any other exception is an unhandled 500, and so is the error NestJS rebuilt but was hidden.
+    this.answerUnhandled(hidden ?? exception, res, { method: req.method, url, userId })
+  }
+
+  /**
+   * Log an `HttpException` at the level of its status and answer it with its own status and body.
+   *
+   * @param exception - The application's exception, or the one NestJS built for a parser.
+   * @param res - The response to write.
+   * @param req - The request, read for its URLs.
+   * @param request - The request facts every entry carries.
+   */
+  private answerHttpException(
+    exception: HttpException,
+    res: LoggableResponse,
+    req: LoggableRequest,
+    request: RequestFacts
+  ): void {
+    const { method, url, userId } = request
+    const status = exception.getStatus()
+    // A parser's message quotes the body, so a fixed text is logged for it.
+    const parserError = readRebuiltParserError(exception)
+    const metadata = { method, url, status, bodyParserType: parserError?.bodyParserType }
+    if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      // sanitizeError, so that a hostile exception cannot throw here and node_modules/ frames are
+      // scrubbed.
+      this.logger.errorStructured(
+        RESERVED_LOG_KEYS.HTTP_EXCEPTION_UNHANDLED,
+        sanitizeError(exception),
+        userId,
+        metadata
+      )
+    } else {
+      this.logger.warnStructured(
+        RESERVED_LOG_KEYS.HTTP_EXCEPTION_HANDLED,
+        parserError?.logMessage ??
+          withoutRequestSecrets(
+            exception.message,
+            this.secretPathSegments,
+            req.originalUrl,
+            req.url
+          ),
+        userId,
+        metadata
+      )
+    }
+    res.status(status).json(exception.getResponse())
   }
 
   /**

@@ -9,7 +9,6 @@
  */
 import { types } from 'node:util'
 
-import { refuse } from './options-refusal.util'
 import type {
   BymaxLoggerModuleOptions,
   DestinationQueueOptions,
@@ -17,6 +16,7 @@ import type {
   OtelOptions,
   ShutdownOptions
 } from '../interfaces/logger-module-options.interface'
+import { refuse } from './options-refusal.util'
 
 /** One entry for every key of `T`: a key added to `T` and not listed here does not compile. */
 type KnownKeys<T> = { readonly [K in keyof T]-?: true }

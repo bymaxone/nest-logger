@@ -9,9 +9,9 @@
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
+import { RESERVED_LOG_KEYS } from '../../shared/constants/reserved-log-keys.constants'
 import { describeCause, type MessageCensor } from './report-destination-failure.util'
 import { writeStderrSafely } from './safe-stdio.util'
-import { RESERVED_LOG_KEYS } from '../../shared/constants/reserved-log-keys.constants'
 
 /**
  * Minimal structural subset of `@opentelemetry/api`'s `trace` namespace that
@@ -179,9 +179,8 @@ const DEFAULT_ANCHORS: readonly (() => string)[] = [
  * tree, and there the working directory is the better guess. Trying both costs
  * one extra resolution attempt, once, at Pino-instance construction.
  *
- * `__filename` is native in CommonJS — both the `.cjs` bundle and the test
- * transform — and tsup's `shims` option injects an `import.meta.url`-derived
- * equivalent into the `.mjs` bundle.
+ * `__filename` is native in the CommonJS output of the test transform, and tsup's
+ * `shims` option injects an `import.meta.url`-derived equivalent into the `.mjs` bundle.
  *
  * @param anchors - Where resolution starts, tried in order; the default is this module's
  *   location and then the working directory. Injectable so a spec can make an anchor fail.

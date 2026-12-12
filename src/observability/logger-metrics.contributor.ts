@@ -9,7 +9,7 @@
 import { BymaxMetricsContributor } from '@bymax-one/nest-core/metrics'
 import type { IMetricsContributor, MetricsRegistry } from '@bymax-one/nest-core/metrics'
 import { Inject, Injectable } from '@nestjs/common'
-import { Counter } from 'prom-client'
+import { Counter } from '@prometheus-io/client'
 
 import { LOGGER_OBSERVABILITY_TOKEN } from '@bymax-one/nest-logger'
 import type { ILoggerObservability, TruncationReason } from '@bymax-one/nest-logger'

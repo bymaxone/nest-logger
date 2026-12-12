@@ -1,9 +1,4 @@
 {
-  "src/server/filters/http-exception.filter.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/server/interceptors/http-logging.interceptor.ts": {
     "max-lines-per-function": {
       "count": 1

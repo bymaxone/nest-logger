@@ -1,6 +1,6 @@
 import type { Config } from 'jest'
 
-// Explicit `.ts` extension: Stryker loads this config in its sandbox under Node 24,
+// Explicit `.ts` extension: Stryker loads this config in its sandbox under Node 26,
 // where native-TS ESM requires the extension on relative imports (an extensionless
 // './jest.config' throws ERR_MODULE_NOT_FOUND and aborts the whole mutation run).
 import base from './jest.config.ts'
@@ -19,6 +19,8 @@ import base from './jest.config.ts'
 const config: Config = {
   ...base,
   testEnvironment: '@stryker-mutator/jest-runner/jest-env/node',
+  // Haste map crawls with Node, not the watchman daemon, which the sandbox does not need.
+  watchman: false,
   // This spec reads the TEXT of `src` to find every `throw new Error(...)`. Stryker's sandbox
   // holds instrumented copies, where that scan finds none and the dry run fails before any mutant
   // runs. It asserts about documentation, not behaviour, so it kills no mutant; `pnpm test` still

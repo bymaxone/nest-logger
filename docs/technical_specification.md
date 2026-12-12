@@ -1591,53 +1591,51 @@ The lib is intentionally focused on logging. **Out of scope:**
 
 ```json
 "peerDependencies": {
-  "@nestjs/common": "^11.0.16",
-  "@nestjs/core": "^11.1.18",
+  "@nestjs/common": "^12.6.0",
+  "@nestjs/core": "^12.6.0",
   "pino": "^10.0.0",
   "reflect-metadata": "^0.2.0",
   "rxjs": "^7.8.0"
 }
 ```
 
-| Package            | Version    | Justification                                                                           |
-| ------------------ | ---------- | --------------------------------------------------------------------------------------- |
-| `@nestjs/common`   | `^11.0.16` | Decorators, `Injectable`, `LoggerService` interface. Floor excludes GHSA-cj7v-w2c7-cp7c |
-| `@nestjs/core`     | `^11.1.18` | `APP_INTERCEPTOR`, `APP_FILTER`, `ModuleRef`. Floor excludes GHSA-36xv-jgw5-4q75        |
-| `pino`             | `^10.0.0`  | Logging engine                                                                          |
-| `reflect-metadata` | `^0.2.0`   | NestJS decorators                                                                       |
-| `rxjs`             | `^7.8.0`   | Interceptor streams                                                                     |
+| Package            | Version   | Justification                                       |
+| ------------------ | --------- | --------------------------------------------------- |
+| `@nestjs/common`   | `^12.6.0` | Decorators, `Injectable`, `LoggerService` interface |
+| `@nestjs/core`     | `^12.6.0` | `APP_INTERCEPTOR`, `APP_FILTER`                     |
+| `pino`             | `^10.0.0` | Logging engine                                      |
+| `reflect-metadata` | `^0.2.0`  | NestJS decorators                                   |
+| `rxjs`             | `^7.8.0`  | Interceptor streams                                 |
 
 ### 15.2 Optional peer dependencies
 
 ```json
 "peerDependencies": {
-  "@bymax-one/nest-core": "^1.6.10",
-  "@opentelemetry/api": "^1.9.0",
-  "pino-pretty": "^13.0.0",
-  "prom-client": "^15.0.0"
+  "@bymax-one/nest-core": "^1.8.0",
+  "@opentelemetry/api": "^1.10.0",
+  "@prometheus-io/client": "^0.16.1",
+  "pino-pretty": "^13.0.0"
 },
 "peerDependenciesMeta": {
   "@bymax-one/nest-core": { "optional": true },
   "@opentelemetry/api": { "optional": true },
-  "pino-pretty": { "optional": true },
-  "prom-client": { "optional": true }
+  "@prometheus-io/client": { "optional": true },
+  "pino-pretty": { "optional": true }
 }
 ```
 
-| Package                | When to install                                    | Declared range |
-| ---------------------- | -------------------------------------------------- | -------------- |
-| `pino-pretty`          | If using `PrettyDevDestination`                    | `^13.0.0`      |
-| `@opentelemetry/api`   | If you want `traceId`/`spanId` correlation in logs | `^1.9.0`       |
-| `@bymax-one/nest-core` | If using the `./observability` subpath             | `^1.6.10`      |
-| `prom-client`          | If using the `./observability` subpath             | `^15.0.0`      |
+| Package                 | When to install                                    | Declared range |
+| ----------------------- | -------------------------------------------------- | -------------- |
+| `pino-pretty`           | If using `PrettyDevDestination`                    | `^13.0.0`      |
+| `@opentelemetry/api`    | If you want `traceId`/`spanId` correlation in logs | `^1.10.0`      |
+| `@bymax-one/nest-core`  | If using the `./observability` subpath             | `^1.8.0`       |
+| `@prometheus-io/client` | If using the `./observability` subpath             | `^0.16.1`      |
 
 > **Note on `pino-http`**: the lib does **not** depend on `pino-http`. Consumers can use `pino-http` independently if they choose; this lib does not depend on it (see §17.5 for the rationale).
 >
 > **Note about `@opentelemetry/sdk-node` and `pino-roll`**: neither is a declared peer, and neither should become one. The lib imports neither — `sdk-node` is initialized by the consumer in its own `main.ts`, and `pino-roll` belongs to the `RollingFileDestination` **adapter example** in §5.7, which a consumer copies and owns. Declaring a peer the package never imports buys nothing (an optional peer documents a requirement, it does not resolve one) and costs: pnpm's `autoInstallPeers` defaults to true, so optional peers are materialized into the lockfile and generate Dependabot alerts for code this library never runs. (The setting is `autoInstallPeers` in `pnpm-workspace.yaml` — since pnpm 10 every non-auth setting lives there, not in `.npmrc`, and pnpm 11 ships a codemod that moves the stragglers.)
 >
-> The constraint that mattered survives without the declaration: each `@opentelemetry/sdk-node` release pins `@opentelemetry/api` to a narrow window (on the npm registry, `0.218.0` accepts `>=1.3.0 <1.10.0` and `0.300.0` accepts `>=1.10.0 <1.11.0`), so no single `api` range satisfies every SDK release. That is why the `api` range above stays at `^1.9.0` instead of naming a window. Track pre-1.0 releases — breaking changes may occur.
->
-> **Note about `@opentelemetry/api` version**: our peer dep declares `^1.9.0` (any 1.x ≥ 1.9.0). each `@opentelemetry/sdk-node` release accepts only a narrow `api` window, so a consumer that pins an `api` outside the window of its SDK breaks OTel SDK init. **Keep `^1.9.0` until SDK Node 1.0 ships.** The lib itself only consumes the `trace` API namespace, which has been stable since 1.3+, so the lib does not introduce its own floor or ceiling — the window is dictated by the SDK the consumer installs.
+> The constraint that mattered survives without the declaration: each `@opentelemetry/sdk-node` release pins `@opentelemetry/api` to a narrow window (on the npm registry, `0.218.0` accepts `>=1.3.0 <1.10.0` and `0.300.0` accepts `>=1.10.0 <1.11.0`), so no single `api` range satisfies every SDK release. The `api` range above follows the latest `api` release, so the SDK a consumer installs must accept it. Track pre-1.0 releases — breaking changes may occur.
 
 ### 15.3 `"dependencies": {}`
 
@@ -1645,7 +1643,7 @@ The lib has **no direct dependencies**. The entire ecosystem comes via peer deps
 
 - The consumer controls the exact Pino version
 - The supply chain surface is reduced to a minimum (`pino` + audited transitives)
-- Compatibility with any `@nestjs/common` `^11.0.16` the consumer already has
+- Compatibility with any `@nestjs/common` `^12.6.0` the consumer already has
 
 ### 15.4 devDependencies (expected in the repo)
 

@@ -2,12 +2,14 @@
  * Pins how `HttpExceptionFilter` answers an error that is not an `HttpException` but carries an
  * `http-errors` shape (`status` or `statusCode` in 400-499 and `expose: true`), which is what the
  * body parser raises for a body over the limit (413) or an unsupported content encoding (415). The
- * client error keeps its status; every other non-`HttpException` stays a 500.
+ * client error keeps its status; every other non-`HttpException` stays a 500, and so does the
+ * `HttpException` NestJS builds for a client error with `expose: false`.
  *
  * Layer: server/filters, tests. The filter is called directly with a logger double and host,
  * request and response doubles; what the real body parser raises, through a running Nest
  * application, is pinned in `test/e2e/client-error-from-parser.e2e-spec.ts`.
  */
+import { HttpException } from '@nestjs/common'
 import type { ArgumentsHost } from '@nestjs/common'
 
 import type { LoggableRequest, LoggableResponse } from '../interfaces/http-context.interface'
@@ -111,6 +113,22 @@ describe('HttpExceptionFilter, a client error that is not an HttpException', () 
       undefined,
       expect.objectContaining({ status: 500 })
     )
+  })
+
+  it('answers the 500 and logs the cause for the exception built from a hidden error', () => {
+    const cause = httpError({ status: 401, statusCode: 401, expose: false }, 'internal detail')
+
+    const { error, warn, status, json } = run(new HttpException('Unauthorized', 401, { cause }))
+
+    expect(status).toHaveBeenCalledWith(500)
+    expect(json).toHaveBeenCalledWith({ statusCode: 500, message: 'Internal server error' })
+    expect(error).toHaveBeenCalledWith(
+      'HTTP_EXCEPTION_UNHANDLED',
+      expect.objectContaining({ message: 'internal detail' }),
+      undefined,
+      expect.objectContaining({ status: 500 })
+    )
+    expect(warn).not.toHaveBeenCalled()
   })
 
   it.each([

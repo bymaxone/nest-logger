@@ -9,6 +9,7 @@ import { Test } from '@nestjs/testing'
 import pino from 'pino'
 
 import { INJECT_LOGGER_CONTEXT_METADATA_KEY, InjectLogger } from './inject-logger.decorator'
+import { getContextLoggerToken } from './inject-logger.provider'
 import { PinoLoggerService } from '../services/pino-logger.service'
 
 describe('InjectLogger', () => {
@@ -59,6 +60,30 @@ describe('InjectLogger', () => {
     }).compile()
 
     expect(moduleRef.get(Consumer).logger).toBe(stub)
+  })
+
+  /*
+   * With a context the injection must name that context's own token. The class is declared inside
+   * the case so the decorator runs while the case does.
+   */
+  it('injects the logger registered for the context', async () => {
+    const root = new PinoLoggerService(pino({ enabled: false }))
+    const child = new PinoLoggerService(pino({ enabled: false }))
+
+    @Injectable()
+    class Consumer {
+      constructor(@InjectLogger('BillingService') readonly logger: PinoLoggerService) {}
+    }
+
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        Consumer,
+        { provide: PinoLoggerService, useValue: root },
+        { provide: getContextLoggerToken('BillingService'), useValue: child }
+      ]
+    }).compile()
+
+    expect(moduleRef.get(Consumer).logger).toBe(child)
   })
 
   /*

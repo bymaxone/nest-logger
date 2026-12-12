@@ -17,8 +17,6 @@
  */
 import { types } from 'node:util'
 
-import { dropUnsetOptions } from './drop-unset-options'
-import { refuse } from './options-refusal.util'
 import {
   DEFAULT_SHUTDOWN_TIMEOUT_MS,
   MAX_ENTRY_SIZE_BYTES,
@@ -29,6 +27,8 @@ import {
 } from '../constants/lifecycle-timeouts.constants'
 import { LOG_LEVEL_PRIORITY } from '../constants/log-levels.constants'
 import type { BymaxLoggerModuleOptions } from '../interfaces/logger-module-options.interface'
+import { dropUnsetOptions } from './drop-unset-options'
+import { refuse } from './options-refusal.util'
 
 /**
  * Throw the `[BymaxLoggerModule]` error for one option, naming it by its path.
