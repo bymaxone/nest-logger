@@ -160,6 +160,17 @@ describe('readRebuiltClientError', () => {
     expect(readRebuiltClientError(exception)).toBeUndefined()
   })
 
+  it('reads nothing from a subclass whose status, response and cause match the adapter shape', () => {
+    // Arrange: everything but the prototype is what the adapter builds, so only the
+    // "plain HttpException, never a subclass" rule can refuse it.
+    class ApplicationHttpException extends HttpException {}
+    const exception = new ApplicationHttpException(cause.message, 415, { cause })
+
+    // Act / Assert
+    expect(readRebuiltClientError(rebuilt(cause.message, 415))).toBeDefined()
+    expect(readRebuiltClientError(exception)).toBeUndefined()
+  })
+
   it('reads nothing, without throwing, from an exception whose status cannot be read', () => {
     const exception = rebuilt(cause.message, 415)
     Object.defineProperty(exception, 'getStatus', {
