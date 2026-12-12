@@ -189,20 +189,20 @@ export function withoutParserText(error: Error): Error {
  */
 export function linkWithoutParserText(value: unknown): unknown {
   try {
-    if (!Array.isArray(value)) return isError(value) ? withoutParserText(value) : value
+    if (!Array.isArray(value)) return writtenLink(value)
     // By index: a list may carry its own iterator.
     const members: unknown[] = []
-    let isChanged = false
     for (let index = 0; index < value.length; index++) {
-      const member: unknown = Reflect.get(value, index)
-      const written = isError(member) ? withoutParserText(member) : member
-      isChanged ||= written !== member
-      members.push(written)
+      members.push(writtenLink(Reflect.get(value, index)))
     }
-    return isChanged ? members : value
+    return members.some((member, index) => member !== value[index]) ? members : value
   } catch {
     return value
   }
+}
+
+function writtenLink(member: unknown): unknown {
+  return isError(member) ? withoutParserText(member) : member
 }
 
 function parserLogMessage(error: Error): string | undefined {

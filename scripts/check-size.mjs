@@ -39,6 +39,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //     unexpected-error sink, `error()`, and the serializer for a `cause` or an aggregated error.
 //   - 2026-12-12 — server: 53,250 B real -> 53,280 B budget (52.03 KiB), measured + 30. The same
 //     fix, for a parser error an application error keeps as `cause` or in `errors`, on every walk.
+//     Reading an `errors` list by index afterwards took it to 53,276 B under the same budget.
 //   - 2026-12-10 — server: 52,964 B real -> 52,994 B budget (51.75 KiB), measured + 30 by the same
 //     rule, as approved by the project manager. What the 42 B over the entry below bought: a client
 //     error its raiser hid is answered as an unhandled 500 again, although NestJS 12 rebuilds it.
