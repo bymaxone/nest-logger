@@ -5,12 +5,15 @@
  * Pins `readRebuiltHiddenError`: only the `HttpException` the adapter builds for a hidden error.
  * Pins `readRebuiltParserError`: a parser cause is read only when the exception repeats its message.
  * Pins `withoutParserText`: a parser error gives way to the fixed text, and any other error is kept.
+ * Pins `linkWithoutParserText`: the same holds for a `cause` and for a list of `errors`, and a
+ * list is replaced only when one of its members is.
  *
  * Layer: server, utils, tests.
  */
 import { BadRequestException, HttpException } from '@nestjs/common'
 
 import {
+  linkWithoutParserText,
   readExposedClientError,
   readRebuiltClientError,
   readRebuiltHiddenError,
@@ -342,5 +345,51 @@ describe('withoutParserText, on a value that cannot be read', () => {
     })
 
     expect(withoutParserText(hostile)).toBe(hostile)
+  })
+})
+
+describe('linkWithoutParserText', () => {
+  const parser = (): Error =>
+    Object.assign(new SyntaxError('Unexpected token in "secret"'), {
+      status: 400,
+      expose: true,
+      type: 'entity.parse.failed',
+      body: 'secret'
+    })
+
+  // One parser error, alone or in a list, gives way to the fixed text.
+  it('replaces a parser error, alone and as a member of a list', () => {
+    const other = new Error('kept')
+
+    const alone = linkWithoutParserText(parser()) as Error
+    const list = linkWithoutParserText([other, parser(), 'text']) as unknown[]
+
+    expect(alone.message).toBe('request body could not be parsed')
+    expect(list).toHaveLength(3)
+    expect(list[0]).toBe(other)
+    expect((list[1] as Error).message).toBe('request body could not be parsed')
+    expect(list[2]).toBe('text')
+  })
+
+  // Identity is kept, so the walk sees the objects the application built.
+  it.each([
+    ['another error', new Error('kept')],
+    ['a list with no parser error', [new Error('kept'), 'text']],
+    ['a plain object', { message: 'kept' }],
+    ['text', 'kept'],
+    ['nothing', undefined]
+  ])('returns %s as it is', (_name, value) => {
+    expect(linkWithoutParserText(value)).toBe(value)
+  })
+
+  // A list that cannot be read is left to the walk, which guards its own reads.
+  it('returns a list that cannot be read as it is', () => {
+    const hostile = new Proxy([1], {
+      get(): never {
+        throw new Error('no')
+      }
+    })
+
+    expect(linkWithoutParserText(hostile)).toBe(hostile)
   })
 })

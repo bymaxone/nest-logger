@@ -10,6 +10,8 @@ import { STATUS_CODES } from 'node:http'
 
 import { HttpException } from '@nestjs/common'
 
+import { isError } from './is-error.util'
+
 /** The status and the message of an exposed client error. */
 export interface ExposedClientError {
   /** The 4xx status the error carries. */
@@ -177,6 +179,28 @@ export function withoutParserText(error: Error): Error {
   const standIn = new Error(logged)
   standIn.stack = `Error: ${logged}`
   return standIn
+}
+
+/**
+ * A `cause` or `errors` value with each parser error in it replaced, as {@link withoutParserText}
+ * does.
+ *
+ * @param value - The link of an error: one value, or a list of them.
+ * @returns The same value when it holds no parser error, a replacement otherwise. Never throws.
+ */
+export function linkWithoutParserText(value: unknown): unknown {
+  try {
+    if (!Array.isArray(value)) return isError(value) ? withoutParserText(value) : value
+    let isChanged = false
+    const members = value.map((member: unknown) => {
+      const written = isError(member) ? withoutParserText(member) : member
+      isChanged ||= written !== member
+      return written
+    })
+    return isChanged ? members : value
+  } catch {
+    return value
+  }
 }
 
 function parserLogMessage(error: Error): string | undefined {

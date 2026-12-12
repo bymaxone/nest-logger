@@ -735,3 +735,24 @@ describe('sanitizeError on a parser error below the top', () => {
     expect(sanitizeError(parserError()).message).toBe('Unexpected token in "SECRET"')
   })
 })
+
+describe('ownFieldForLog on a link to a parser error', () => {
+  // With errors walked as data the own field is what reaches the line, so it is replaced here.
+  it.each(['cause', 'errors'])('writes the fixed text for one under %s', (key) => {
+    const error = Object.assign(new SyntaxError('Unexpected token in "secret"'), {
+      status: 400,
+      expose: true,
+      type: 'entity.parse.failed',
+      body: 'secret'
+    })
+    const value: unknown = key === 'errors' ? [error] : error
+
+    const written = ownFieldForLog(new Error('import failed'), key, value, {
+      safe: false,
+      names: new Set<string>()
+    })
+
+    const link = (key === 'errors' ? (written as unknown[])[0] : written) as Error
+    expect(link.message).toBe('request body could not be parsed')
+  })
+})
