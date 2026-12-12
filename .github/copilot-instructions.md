@@ -22,6 +22,7 @@ pnpm size             # zero-dep brotli bundle-size gate
 src/
   server/     →  exported as "."          (NestJS-specific: services, module, interceptors, filters, decorators)
   shared/     →  exported as "./shared"   (types, constants, interfaces shared with consumers)
+  observability/  →  exported as "./observability"   (optional metrics, with `@prometheus-io/client` as the peer)
 ```
 
 ## Non-negotiable rules
