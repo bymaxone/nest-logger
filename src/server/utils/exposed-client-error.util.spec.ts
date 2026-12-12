@@ -7,6 +7,7 @@
  * Pins `withoutParserText`: a parser error gives way to the fixed text, and any other error is kept.
  * Pins `linkWithoutParserText`: the same holds for a `cause` and for a list of `errors`, and a
  * list is replaced only when one of its members is.
+ * Pins `optionsWithoutParserText`: the same holds for the `cause` inside `options`.
  *
  * Layer: server, utils, tests.
  */
@@ -14,6 +15,7 @@ import { BadRequestException, HttpException } from '@nestjs/common'
 
 import {
   linkWithoutParserText,
+  optionsWithoutParserText,
   readExposedClientError,
   readRebuiltClientError,
   readRebuiltHiddenError,
@@ -400,5 +402,44 @@ describe('linkWithoutParserText', () => {
     })
 
     expect(linkWithoutParserText(hostile)).toBe(hostile)
+  })
+})
+
+describe('optionsWithoutParserText', () => {
+  const parser = (): Error =>
+    Object.assign(new SyntaxError('Unexpected token in "secret"'), {
+      status: 400,
+      expose: true,
+      type: 'entity.parse.failed',
+      body: 'secret'
+    })
+
+  // The cause gives way to the fixed text, and what else the options hold stays.
+  it('replaces a parser error kept as the cause', () => {
+    const written = optionsWithoutParserText({ cause: parser(), description: 'kept' }) as {
+      cause: Error
+      description: string
+    }
+
+    expect(written.cause.message).toBe('request body could not be parsed')
+    expect(written.description).toBe('kept')
+  })
+
+  // Identity is kept, and a value that cannot be read is left to the walk.
+  it.each([
+    ['options with another cause', { cause: new Error('kept') }],
+    ['options with no cause', { description: 'kept' }],
+    ['text', 'kept'],
+    ['nothing', undefined],
+    [
+      'options whose cause cannot be read',
+      {
+        get cause(): never {
+          throw new Error('hostile')
+        }
+      }
+    ]
+  ])('returns %s as it is', (_name, value) => {
+    expect(optionsWithoutParserText(value)).toBe(value)
   })
 })

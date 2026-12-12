@@ -5,6 +5,7 @@
  *
  * Layer: E2E, server (`PinoLoggerService`).
  */
+import { BadGatewayException, HttpException } from '@nestjs/common'
 import type { INestApplicationContext } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { BymaxLoggerModule, PinoLoggerService } from '@bymax-one/nest-logger'
@@ -34,6 +35,19 @@ const WRAPPERS: ReadonlyArray<readonly [string, () => Error]> = [
   [
     'the cause of its cause',
     () => new Error('a', { cause: new Error('b', { cause: parserError() }) })
+  ],
+  // `HttpException` keeps the cause it is given a second time, in `options`.
+  [
+    'the cause of an HttpException',
+    () => new HttpException('upstream', 502, { cause: parserError() })
+  ],
+  [
+    'the cause of a built-in exception',
+    () => new BadGatewayException('upstream', { cause: parserError() })
+  ],
+  [
+    'the cause of a wrapped HttpException',
+    () => new Error('a', { cause: new HttpException('b', 502, { cause: parserError() }) })
   ]
 ]
 

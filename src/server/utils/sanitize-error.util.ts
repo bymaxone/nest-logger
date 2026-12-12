@@ -27,7 +27,11 @@ import {
 import { splitCensoredHeader } from './censor-stack-header.util'
 import { readStackText } from './error-stack-text.util'
 import { escapeControlCharacters } from './escape-log-text.util'
-import { linkWithoutParserText, withoutParserText } from './exposed-client-error.util'
+import {
+  linkWithoutParserText,
+  optionsWithoutParserText,
+  withoutParserText
+} from './exposed-client-error.util'
 import { hideMessagesInStack } from './hide-message-in-stack.util'
 import { isError } from './is-error.util'
 import {
@@ -411,6 +415,7 @@ export function ownFieldForLog(
   if (ARGUMENT_FIELDS.has(lowerCase(key))) return OMIT_OWN_FIELD
   if (DATABASE_VALUE_FIELDS.has(key) && isDatabaseError(source)) return OMIT_OWN_FIELD
   if (key === 'cause' || key === 'errors') return withBinaryAsSize(linkWithoutParserText(value))
+  if (key === 'options') return withBinaryAsSize(optionsWithoutParserText(value))
   if (key !== 'command' || typeof value !== 'object' || value === null) {
     return withBinaryAsSize(value)
   }

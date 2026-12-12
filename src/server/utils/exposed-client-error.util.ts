@@ -201,6 +201,23 @@ export function linkWithoutParserText(value: unknown): unknown {
   }
 }
 
+/**
+ * {@link withoutParserText} on the `cause` of an `options` field, where `HttpException` keeps the
+ * cause it is given a second time.
+ *
+ * @param value - The own field `options` of an error.
+ * @returns The same value when its `cause` is no parser error. Never throws.
+ */
+export function optionsWithoutParserText(value: unknown): unknown {
+  try {
+    const { cause } = value as { cause?: unknown }
+    const written = writtenLink(cause)
+    return written === cause ? value : { ...(value as object), cause: written }
+  } catch {
+    return value
+  }
+}
+
 function writtenLink(member: unknown): unknown {
   return isError(member) ? withoutParserText(member) : member
 }

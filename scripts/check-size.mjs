@@ -40,6 +40,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //   - 2026-12-12 — server: 53,250 B real -> 53,280 B budget (52.03 KiB), measured + 30. The same
 //     fix, for a parser error an application error keeps as `cause` or in `errors`, on every walk.
 //     Reading an `errors` list by index afterwards took it to 53,276 B under the same budget.
+//   - 2026-12-12 — server: 53,307 B real -> 53,337 B budget (52.09 KiB), measured + 30, approved by
+//     the project manager. The same fix, for the `cause` that `HttpException` keeps in `options`.
 //   - 2026-12-10 — server: 52,964 B real -> 52,994 B budget (51.75 KiB), measured + 30 by the same
 //     rule, as approved by the project manager. What the 42 B over the entry below bought: a client
 //     error its raiser hid is answered as an unhandled 500 again, although NestJS 12 rebuilds it.
@@ -494,7 +496,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //     headroom defeats bloat detection; 1.0 KiB still absorbs years of
 //     constant/type growth while catching a real regression).
 const BUDGETS = [
-  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 53_280 },
+  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 53_337 },
   { name: 'shared (types + constants)', path: 'dist/shared/index.mjs', brotli: 1.0 * 1024 },
   {
     name: 'observability (metrics + health)',
