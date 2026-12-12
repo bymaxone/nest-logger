@@ -15,15 +15,15 @@
  * One function rather than one per stage, so both reports share a wire shape and
  * an operator greps a single `logKey` regardless of which stage failed.
  */
+import type { ReservedLogKey } from '../../shared/constants/reserved-log-keys.constants'
+import type { LogLevel } from '../../shared/types/log-level.type'
+import { LOG_LEVEL_PRIORITY } from '../constants/log-levels.constants'
 import { weakMapGet, weakMapHas, weakMapSet } from './captured-builtins.util'
 import { toBoundedMessage, toSingleLineMessage } from './escape-log-text.util'
 import { isError } from './is-error.util'
 import { withBinaryAsSizeForText } from './own-field-policy.util'
 import { writeStderrSafely } from './safe-stdio.util'
 import { censorName } from './sanitize-error.util'
-import type { ReservedLogKey } from '../../shared/constants/reserved-log-keys.constants'
-import type { LogLevel } from '../../shared/types/log-level.type'
-import { LOG_LEVEL_PRIORITY } from '../constants/log-levels.constants'
 
 /** Hides what a text holds under the rule of the `message` of an entry, and answers the text to write. */
 export type MessageCensor = (text: string) => string

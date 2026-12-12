@@ -431,7 +431,7 @@ describe('Promise.resolve replaced after the library loaded', () => {
     }, 10)
     const work = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20))
 
-    let settled: unknown = 'pending'
+    let settled: unknown
     try {
       settled = await withTimeout(work, 1000)
     } finally {
@@ -495,7 +495,7 @@ describe('Promise.resolve replaced after the library loaded', () => {
       throw new Error('clear')
     })
 
-    let settled: unknown = 'pending'
+    let settled: unknown
     try {
       settled = await withTimeout(() => undefined, 50)
     } finally {

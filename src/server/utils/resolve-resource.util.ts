@@ -31,12 +31,12 @@
  * `deployment.environment` is **Deprecated** and is never emitted here.
  * `deployment.id` / `.name` / `.status` are **Development** and are out of scope.
  */
-import { bareDescriptor } from './bare-descriptor.util'
-import { capturedSet } from './captured-builtins.util'
 import type {
   ResolvedServiceMetadata,
   ServiceMetadata
 } from '../../shared/types/service-metadata.type'
+import { bareDescriptor } from './bare-descriptor.util'
+import { capturedSet } from './captured-builtins.util'
 
 /** OTel attribute key for the service namespace. */
 const ATTR_NAMESPACE = 'service.namespace'

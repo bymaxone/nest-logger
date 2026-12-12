@@ -10,9 +10,9 @@
  * wire format Pino writes — a multi-byte string can blow the budget with fewer
  * characters than the limit suggests.
  */
+import { RESERVED_LOG_KEYS } from '../../shared/constants/reserved-log-keys.constants'
 import { writtenBytes } from './bounded-text.util'
 import { stringify, weakMapGet, weakMapSet } from './captured-builtins.util'
-import { RESERVED_LOG_KEYS } from '../../shared/constants/reserved-log-keys.constants'
 
 /** Characters of the original JSON retained as a preview in the envelope. */
 const PREVIEW_LENGTH = 200

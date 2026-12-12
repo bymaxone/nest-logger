@@ -108,15 +108,8 @@ class Queries {
   }
 }
 
-/** What Nest emits as `exception` on a gateway socket; socket.io sends it on, `ws` keeps it local. */
-export const exceptionEvents: unknown[] = []
-
 @WebSocketGateway()
 class Gateway {
-  handleConnection(socket: WebSocket): void {
-    socket.on('exception', (event: unknown) => exceptionEvents.push(event))
-  }
-
   @SubscribeMessage('ping')
   ping(): { event: string; data: string } {
     return { event: 'pong', data: 'pong' }
@@ -138,10 +131,6 @@ class Gateway {
 @UseFilters(HttpExceptionFilter)
 @WebSocketGateway()
 class BoundGateway {
-  handleConnection(socket: WebSocket): void {
-    socket.on('exception', (event: unknown) => exceptionEvents.push(event))
-  }
-
   @UseFilters(BaseWsExceptionFilter)
   @SubscribeMessage('answered')
   answered(): never {

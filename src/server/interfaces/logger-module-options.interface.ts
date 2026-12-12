@@ -9,10 +9,10 @@
  */
 import type { ModuleMetadata, Type } from '@nestjs/common'
 
-import type { LoggableRequest } from './http-context.interface'
-import type { ILogDestination } from './log-destination.interface'
 import type { LogLevel } from '../../shared/types/log-level.type'
 import type { ServiceMetadata } from '../../shared/types/service-metadata.type'
+import type { LoggableRequest } from './http-context.interface'
+import type { ILogDestination } from './log-destination.interface'
 
 /** Which of an error's own fields are written: every one, or an allow-list. See `errorOwnFields`. */
 export type ErrorOwnFieldsMode = 'all' | 'safe'

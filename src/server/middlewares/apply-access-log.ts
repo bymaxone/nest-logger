@@ -33,8 +33,6 @@
  */
 import type { INestApplication } from '@nestjs/common'
 
-import { HttpAccessLogMiddleware } from './http-access-log.middleware'
-import { RequestIdMiddleware } from './request-id.middleware'
 import { LOGGER_OPTIONS_TOKEN } from '../constants/injection-tokens.constants'
 import type {
   LoggableRequest,
@@ -44,6 +42,8 @@ import type {
 import type { ResolvedBymaxLoggerModuleOptions } from '../interfaces/logger-module-options.interface'
 import { LogContextService } from '../services/log-context.service'
 import { PinoLoggerService } from '../services/pino-logger.service'
+import { HttpAccessLogMiddleware } from './http-access-log.middleware'
+import { RequestIdMiddleware } from './request-id.middleware'
 
 /** The providers the two middlewares are constructed from. */
 interface AccessLogDependencies {

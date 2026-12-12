@@ -106,7 +106,7 @@ running one of the repository's own scripts against a temporary directory, with 
 and the small fixture programs that directory needs, are not real I/O in this sense; opening a socket, starting any other
 process and writing outside a temporary directory are); use real `AsyncLocalStorage` (no I/O; mock it only to test out-of-scope); OTel is optional, so spy on `detectOtelTraceApi()`.
 
-Run `pnpm mutation` (Node 24) before tagging a release. A survivor is a real gap (add a test) or
+Run `pnpm mutation` (Node 26) before tagging a release. A survivor is a real gap (add a test) or
 an equivalent mutant, documented in the source as
 `// Stryker disable next-line <Mutator>: <reason>` and enforced by `pnpm check:mutants`; a reason
 after `--` or on a second line is silently dropped. See
@@ -114,15 +114,10 @@ after `--` or on a second line is silently dropped. See
 
 ## 6. Packaging invariants
 
-`exports` declares `types` **per condition** — `import` -> `.d.ts`, `require` -> `.d.cts`. A single
-shared `types` key makes CommonJS consumers resolve ESM declarations, because `"type": "module"`
-marks plain `.d.ts` as ESM.
+The package is ESM only. `exports` declares `types` and `default` for each subpath, so `require()`
+reaches the ESM build through `require(esm)`: there is no `.cjs` or `.d.cts` file.
 
-Subpaths also need a `typesVersions` entry: the `moduleResolution: node` algorithm predates
-`exports` and ignores it, so a consumer on that setting (the Nest CLI default when `module:
-commonjs` is set with no explicit `moduleResolution`) cannot find the subpath's types.
-`pnpm check:exports` runs the strict `attw` profile, which covers that mode — never weaken it with
-`--profile` to silence a row.
+`pnpm check:exports` runs `attw --profile esm-only`. Never widen what it ignores to silence a row.
 
 ## 7. Common Pitfalls
 

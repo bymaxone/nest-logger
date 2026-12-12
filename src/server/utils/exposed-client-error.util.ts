@@ -3,8 +3,12 @@
  *
  * Layer: server, utils. The body parser raises such an error for a body over the limit (413) or an
  * unsupported content encoding (415): an `Error` with a `status` or `statusCode` and `expose: true`,
- * which the package sets to say the message is safe to send to the client.
+ * which the package sets to say the message is safe to send to the client. The Express adapter of
+ * NestJS rebuilds it as an `HttpException` before any filter runs, and it is read back from there.
  */
+import { STATUS_CODES } from 'node:http'
+
+import { HttpException } from '@nestjs/common'
 
 /** The status and the message of an exposed client error. */
 export interface ExposedClientError {
@@ -80,6 +84,81 @@ export function readExposedClientError(value: unknown): ExposedClientError | und
     return logged === undefined
       ? { status, message: sent, logMessage: sent }
       : { status, message: sent, logMessage: logged, bodyParserType: type }
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Read the exposed client error an `HttpException` was rebuilt from, or nothing.
+ *
+ * The Express adapter of NestJS turns an `http-errors` 4xx into
+ * `new HttpException(message, status, { cause })`, so the parser's message, with what the client
+ * sent in it, would pass for the application's own. Only that shape is read back: a plain
+ * `HttpException`, never a subclass, whose status and response are those of its cause.
+ *
+ * @param exception - The `HttpException` a filter caught.
+ * @returns What {@link readExposedClientError} reads from the cause, or `undefined` for any other
+ *   `HttpException`. Never throws.
+ */
+export function readRebuiltClientError(exception: HttpException): ExposedClientError | undefined {
+  try {
+    if (Object.getPrototypeOf(exception) !== HttpException.prototype) return undefined
+    const cause = exception.cause
+    const exposed = readExposedClientError(cause)
+    if (exposed?.status !== exception.getStatus()) return undefined
+    return exception.getResponse() === (cause as Error).message ? exposed : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Read the error behind an `HttpException` rebuilt from a client error its raiser hid, or nothing.
+ *
+ * For an `http-errors` error below 500 with `expose: false`, the adapter builds an `HttpException`
+ * of that status whose response is the status text. The raiser asked for the error not to reach the
+ * client, so the filter treats it as it treats any other failure.
+ *
+ * @param exception - The `HttpException` a filter caught.
+ * @returns The cause, for a plain `HttpException` of that shape; `undefined` for any other. An
+ *   application's own `HttpException` of the same status, text and cause reads the same. Never throws.
+ */
+export function readRebuiltHiddenError(exception: HttpException): Error | undefined {
+  try {
+    if (Object.getPrototypeOf(exception) !== HttpException.prototype) return undefined
+    const status = exception.getStatus()
+    const cause = exception.cause as Error & Record<'status' | 'statusCode' | 'expose', unknown>
+    const isHidden =
+      cause instanceof Error &&
+      cause.expose === false &&
+      cause.status === status &&
+      cause.statusCode === status &&
+      status <= MAX_CLIENT_STATUS &&
+      exception.getResponse() === (STATUS_CODES[status] ?? 'Internal server error')
+    return isHidden ? cause : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Read the body parser error an `HttpException` was rebuilt from, or nothing.
+ *
+ * NestJS turns a parser's `SyntaxError` into a `BadRequestException` whose message quotes the body.
+ * The cause carries the parser's `type` wherever the parser was mounted, so what to log is read from
+ * there.
+ *
+ * @param exception - The `HttpException` a filter caught.
+ * @returns What {@link readExposedClientError} reads from a body parser cause whose message the
+ *   exception repeats, or `undefined`. Never throws.
+ */
+export function readRebuiltParserError(exception: HttpException): ExposedClientError | undefined {
+  try {
+    const cause = exception.cause
+    const exposed = readExposedClientError(cause)
+    if (exposed?.bodyParserType === undefined) return undefined
+    return exception.message === (cause as Error).message ? exposed : undefined
   } catch {
     return undefined
   }

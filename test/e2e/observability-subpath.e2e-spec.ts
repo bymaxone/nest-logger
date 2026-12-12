@@ -16,7 +16,7 @@ import {
   LoggerHealthIndicator,
   LoggerMetricsContributor
 } from '@bymax-one/nest-logger/observability'
-import { Registry } from 'prom-client'
+import { Registry } from '@prometheus-io/client'
 
 const refusing: ILogDestination = {
   name: 'refusing',

@@ -4,10 +4,10 @@
  * Layer: server/utils — pure, no I/O. Kept apart from the factory so the rule about whose value
  * wins sits in one place and in one file.
  */
+import { RESERVED_LOG_KEYS } from '../../shared/constants/reserved-log-keys.constants'
 import { binaryAsField } from './binary-values.util'
 import { setAdd, setHas } from './captured-builtins.util'
 import { foldKey } from './fold-key.util'
-import { RESERVED_LOG_KEYS } from '../../shared/constants/reserved-log-keys.constants'
 
 /** The key that names a prototype, which a payload's own copy of it must not reach. */
 const PROTOTYPE_KEY = '__proto__'

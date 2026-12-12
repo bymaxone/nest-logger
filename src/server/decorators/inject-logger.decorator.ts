@@ -16,8 +16,8 @@
  */
 import { Inject } from '@nestjs/common'
 
-import { getContextLoggerToken } from './inject-logger.provider'
 import { PinoLoggerService } from '../services/pino-logger.service'
+import { getContextLoggerToken } from './inject-logger.provider'
 
 /** Reflect-metadata key under which a per-injection context label is stored. */
 export const INJECT_LOGGER_CONTEXT_METADATA_KEY = 'bymax_logger:context'

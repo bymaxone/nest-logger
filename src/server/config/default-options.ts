@@ -8,7 +8,6 @@
  * `serializers`, `http`, `otel`, `excludePaths`, `redactPaths`, `destinations`)
  * so per-request handlers cannot corrupt the shared runtime snapshot.
  */
-import { dropUnsetOptions } from './drop-unset-options'
 import {
   DEFAULT_DRAIN_TIMEOUT_MS,
   DEFAULT_HOOK_TIMEOUT_MS,
@@ -22,6 +21,7 @@ import type {
   ResolvedHttpOptions,
   ShutdownOptions
 } from '../interfaces/logger-module-options.interface'
+import { dropUnsetOptions } from './drop-unset-options'
 
 const DEFAULT_HTTP: ResolvedHttpOptions = {
   isEnabled: false,

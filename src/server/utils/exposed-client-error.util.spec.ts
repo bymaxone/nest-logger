@@ -1,10 +1,20 @@
 /**
  * Pins `readExposedClientError`: the `http-errors` shape is read only when it says the message is
  * safe to expose and the status is a client error, and a hostile object never makes it throw.
+ * Pins `readRebuiltClientError`: only the `HttpException` the adapter builds is read back.
+ * Pins `readRebuiltHiddenError`: only the `HttpException` the adapter builds for a hidden error.
+ * Pins `readRebuiltParserError`: a parser cause is read only when the exception repeats its message.
  *
  * Layer: server, utils, tests.
  */
-import { readExposedClientError } from './exposed-client-error.util'
+import { BadRequestException, HttpException } from '@nestjs/common'
+
+import {
+  readExposedClientError,
+  readRebuiltClientError,
+  readRebuiltHiddenError,
+  readRebuiltParserError
+} from './exposed-client-error.util'
 
 describe('readExposedClientError', () => {
   it.each([
@@ -115,5 +125,169 @@ describe('readExposedClientError', () => {
     expect(
       readExposedClientError({ status: 415, expose: true, type: 7, message: 'm' })?.message
     ).toBe('m')
+  })
+})
+
+describe('readRebuiltClientError', () => {
+  const cause = Object.assign(new Error('unsupported charset "X"'), {
+    status: 415,
+    expose: true,
+    type: 'charset.unsupported'
+  })
+  const rebuilt = (response: string | object, status: number, from: unknown = cause) =>
+    new HttpException(response, status, { cause: from })
+
+  it('reads the cause of the exception the adapter built, with the fixed message', () => {
+    expect(readRebuiltClientError(rebuilt(cause.message, 415))).toEqual({
+      status: 415,
+      message: 'unsupported charset',
+      logMessage: 'unsupported charset',
+      bodyParserType: 'charset.unsupported'
+    })
+  })
+
+  it.each([
+    ['a response of the application', rebuilt('refused', 415)],
+    ['an object response', rebuilt({ message: cause.message }, 415)],
+    ['another status', rebuilt(cause.message, 400)],
+    ['no cause', new HttpException(cause.message, 415)],
+    [
+      'a cause that is not exposed',
+      rebuilt('m', 415, Object.assign(new Error('m'), { status: 415 }))
+    ],
+    ['a subclass', new BadRequestException(cause.message, { cause })]
+  ])('reads nothing from %s', (_name, exception) => {
+    expect(readRebuiltClientError(exception)).toBeUndefined()
+  })
+
+  it('reads nothing from a subclass whose status, response and cause match the adapter shape', () => {
+    // Arrange: everything but the prototype is what the adapter builds, so only the
+    // "plain HttpException, never a subclass" rule can refuse it.
+    class ApplicationHttpException extends HttpException {}
+    const exception = new ApplicationHttpException(cause.message, 415, { cause })
+
+    // Act / Assert
+    expect(readRebuiltClientError(rebuilt(cause.message, 415))).toBeDefined()
+    expect(readRebuiltClientError(exception)).toBeUndefined()
+  })
+
+  it('reads nothing, without throwing, from an exception whose status cannot be read', () => {
+    const exception = rebuilt(cause.message, 415)
+    Object.defineProperty(exception, 'getStatus', {
+      value: () => {
+        throw new Error('hostile')
+      }
+    })
+
+    expect(readRebuiltClientError(exception)).toBeUndefined()
+  })
+})
+
+describe('readRebuiltParserError', () => {
+  const cause = Object.assign(new SyntaxError('Unexpected token in "X"'), {
+    status: 400,
+    expose: true,
+    type: 'entity.parse.failed'
+  })
+
+  it('reads the fixed log text of the parser from the cause', () => {
+    const exception = new BadRequestException(cause.message, { cause })
+
+    expect(readRebuiltParserError(exception)).toMatchObject({
+      logMessage: 'request body could not be parsed',
+      bodyParserType: 'entity.parse.failed'
+    })
+  })
+
+  it.each([
+    ['a message of the application', new BadRequestException('refused', { cause })],
+    ['no cause', new BadRequestException(cause.message)],
+    [
+      'a cause no parser typed',
+      new BadRequestException('m', {
+        cause: Object.assign(new Error('m'), { status: 400, expose: true })
+      })
+    ]
+  ])('reads nothing from %s', (_name, exception) => {
+    expect(readRebuiltParserError(exception)).toBeUndefined()
+  })
+
+  it('reads nothing, without throwing, from an exception whose cause cannot be read', () => {
+    const exception = new BadRequestException(cause.message)
+    Object.defineProperty(exception, 'cause', {
+      get: () => {
+        throw new Error('hostile')
+      }
+    })
+
+    expect(readRebuiltParserError(exception)).toBeUndefined()
+  })
+})
+
+/** An error with the `http-errors` shape that asks not to be shown. */
+function hiddenError(status: number, fields: Record<string, unknown> = {}): Error {
+  return Object.assign(new Error('internal detail'), {
+    status,
+    statusCode: status,
+    expose: false,
+    ...fields
+  })
+}
+
+describe('readRebuiltHiddenError', () => {
+  it.each([
+    ['a status with a text', 401, 'Unauthorized'],
+    ['a status with none', 499, 'Internal server error']
+  ])('reads the cause of the exception built for %s', (_name, status, text) => {
+    const cause = hiddenError(status)
+
+    expect(readRebuiltHiddenError(new HttpException(text, status, { cause }))).toBe(cause)
+  })
+
+  it.each([
+    [
+      'a subclass',
+      new (class extends HttpException {})('Unauthorized', 401, { cause: hiddenError(401) })
+    ],
+    [
+      'a message of the application',
+      new HttpException('refused', 401, { cause: hiddenError(401) })
+    ],
+    ['no cause', new HttpException('Unauthorized', 401)],
+    [
+      'a cause that is no Error',
+      new HttpException('Unauthorized', 401, {
+        cause: { status: 401, statusCode: 401, expose: false }
+      })
+    ],
+    [
+      'an exposed cause',
+      new HttpException('Unauthorized', 401, { cause: hiddenError(401, { expose: true }) })
+    ],
+    [
+      'a cause of another status',
+      new HttpException('Unauthorized', 401, { cause: hiddenError(401, { status: 403 }) })
+    ],
+    [
+      'a cause of another statusCode',
+      new HttpException('Unauthorized', 401, { cause: hiddenError(401, { statusCode: 403 }) })
+    ],
+    [
+      'a server status',
+      new HttpException('Internal Server Error', 500, { cause: hiddenError(500) })
+    ]
+  ])('reads nothing from %s', (_name, exception) => {
+    expect(readRebuiltHiddenError(exception)).toBeUndefined()
+  })
+
+  it('reads nothing, without throwing, from an exception whose cause cannot be read', () => {
+    const exception = new HttpException('Unauthorized', 401)
+    Object.defineProperty(exception, 'cause', {
+      get: () => {
+        throw new Error('hostile')
+      }
+    })
+
+    expect(readRebuiltHiddenError(exception)).toBeUndefined()
   })
 })

@@ -5,8 +5,8 @@
  * paths with the library defaults before passing the combined list to the Pino
  * factory, each path once.
  */
-import { capturedSet } from './captured-builtins.util'
 import { DEFAULT_REDACT_PATHS } from '../constants/default-redact-paths.constants'
+import { capturedSet } from './captured-builtins.util'
 
 /**
  * Compile the final list of redact paths passed to Pino's `redact.paths`.

@@ -13,7 +13,6 @@
  */
 import type { INestApplication } from '@nestjs/common'
 
-import { RequestIdMiddleware } from './request-id.middleware'
 import { LOGGER_OPTIONS_TOKEN } from '../constants/injection-tokens.constants'
 import type {
   LoggableRequest,
@@ -22,6 +21,7 @@ import type {
 } from '../interfaces/http-context.interface'
 import type { ResolvedBymaxLoggerModuleOptions } from '../interfaces/logger-module-options.interface'
 import { LogContextService } from '../services/log-context.service'
+import { RequestIdMiddleware } from './request-id.middleware'
 
 /**
  * Mount the request-id middleware ahead of the body parser.

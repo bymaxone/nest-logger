@@ -33,6 +33,14 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
+//   - 2026-12-10 — server: 52,964 B real -> 52,994 B budget (51.75 KiB), measured + 30 by the same
+//     rule, as approved by the project manager. What the 42 B over the entry below bought: a client
+//     error its raiser hid is answered as an unhandled 500 again, although NestJS 12 rebuilds it.
+//   - 2026-12-10 — server: 52,922 B real -> 52,952 B budget (51.71 KiB), measured + 30 by the same
+//     rule, as approved by the project manager. Against 53,030 B on the previous line: -27 B with
+//     the move to Node 26, NestJS 12 and an ESM-only build; +86 B to read back the client error
+//     NestJS 12 rebuilds as an `HttpException`; +91 B to read a body parser error from the `cause`
+//     of that exception; -258 B without the error layer that is no longer needed for it.
 //   - 2026-12-07 — server: 53,077 B real -> 53,107 B budget (51.86 KiB), measured + 30 by the same
 //     rule, as approved by the project manager. What the bytes bought over the entry below:
 //     `maxEntrySizeBytes` holds on the written line for what JSON escapes too, in the cut of the
@@ -225,7 +233,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //   - 2026-11-18 — observability: 1,169 B (1.14 KiB) real -> 1.21 KiB budget (1,239 B, +70 B over
 //     the measurement). The new subpath: the two Prometheus counters and the readiness check, which
 //     import the logger by its package name (external) and the optional peers `@bymax-one/nest-core`
-//     and `prom-client`. A subpath of its own, so a host that never imports it pays nothing.
+//     and `@prometheus-io/client`. A subpath of its own, so a host that never imports it pays nothing.
 //   - 2026-11-18 — server: 42,100 B (41.11 KiB) real -> 41.14 KiB budget (42,127 B, +27 B over the
 //     measurement). The logger counts the fields it cuts or replaces by reason and the writes a
 //     destination refused, and exposes them with the delivery state through
@@ -479,7 +487,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //     headroom defeats bloat detection; 1.0 KiB still absorbs years of
 //     constant/type growth while catching a real regression).
 const BUDGETS = [
-  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 53_107 },
+  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 52_994 },
   { name: 'shared (types + constants)', path: 'dist/shared/index.mjs', brotli: 1.0 * 1024 },
   {
     name: 'observability (metrics + health)',

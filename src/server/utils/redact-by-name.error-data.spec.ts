@@ -431,3 +431,32 @@ describe('the stack of an Error written as data', () => {
     expect(reads).toBe(1)
   })
 })
+
+describe('the chain level of an Error linked again further down', () => {
+  /*
+   * `deep` is a member of `errors` and, through a field of its sibling, the censored `name` of an
+   * Error that is nobody's link and so starts at level 0. Walking it there must not leave it at
+   * that shallower level: read as a member again, its chain would pass the depth limit.
+   */
+  it('keeps its own level, so what is past the depth limit is not written', () => {
+    const past = Object.assign(new Error('past'), { detail: 'PLANTED-SECRET' })
+    const deep = new Error('deep', { cause: new Error('mid', { cause: past }) })
+    const holder = Object.defineProperty(new Error('holder'), 'name', { value: deep })
+    const list = new AggregateError(
+      [Object.assign(new Error('first'), { extra: holder }), deep],
+      'list'
+    )
+    const censoringNames = createNameRedactor(['name'], '[REDACTED]', ['err'])
+
+    const written = censoringNames({ inner: new Error('root', { cause: list }) }, true)
+
+    expect(JSON.stringify(written)).not.toContain('PLANTED-SECRET')
+    expect(written).toMatchObject({
+      inner: {
+        cause: {
+          errors: [{ message: 'first' }, { cause: { cause: { _reason: 'cause-depth-exceeded' } } }]
+        }
+      }
+    })
+  })
+})

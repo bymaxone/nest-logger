@@ -229,6 +229,15 @@ describe('destinationToStream, the queue bound', () => {
     expect(stream.queuedBytes).toBe(0)
   })
 
+  it('closes when destroyed', async () => {
+    const stream = destinationToStream(stalledDestination().destination, health, 4096)
+
+    stream.destroy()
+    await new Promise((resolve) => setImmediate(resolve))
+
+    expect(stream.closed).toBe(true)
+  })
+
   it('does not count a write after end either', () => {
     const { destination } = stalledDestination()
     const stream = destinationToStream(destination, health, 4096)

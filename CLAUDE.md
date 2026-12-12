@@ -1,8 +1,8 @@
 # @bymax-one/nest-logger — AI Agent Quick Reference
 
 > **Type:** npm public library (NOT an application)
-> **Package:** `@bymax-one/nest-logger` — structured JSON logging for NestJS 11 based on Pino 10, with optional OpenTelemetry correlation
-> **Runtime:** Node.js 24+ | Zero direct dependencies (functionality via peer deps)
+> **Package:** `@bymax-one/nest-logger` — structured JSON logging for NestJS 12 based on Pino 10, with optional OpenTelemetry correlation
+> **Runtime:** Node.js 26+ | Zero direct dependencies (functionality via peer deps)
 
 ---
 
@@ -52,7 +52,7 @@
 - E2E tests in `test/e2e/` using `@nestjs/testing`.
 - **100% statements / branches / functions / lines** enforced by `jest.coverage.config.ts` (`pnpm test:cov:all`). Not a target — a pre-publish gate. Mutation testing (Stryker `break: 100`) is the deeper gate against weak tests.
 
-**8. Build** — tsup builds 2 subpaths → ESM (.mjs) + CJS (.cjs) + .d.ts. `sideEffects: false`. Peer deps always external.
+**8. Build** — tsup builds 3 subpaths → ESM (.mjs) + .d.ts, no CommonJS. `sideEffects: false`. Peer deps always external.
 
 ---
 
@@ -60,7 +60,7 @@
 
 | Subpath      | Purpose                       | Peer Deps                         |
 | ------------ | ----------------------------- | --------------------------------- |
-| `.` (server) | NestJS module + services      | NestJS 11, pino, reflect-metadata |
+| `.` (server) | NestJS module + services      | NestJS 12, pino, reflect-metadata |
 | `./shared`   | Types + constants (zero deps) | None                              |
 
 ---
@@ -74,7 +74,7 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm build
 ### Mutation testing (before tagging a release)
 
 Line coverage is 100%, but mutation testing is the real gate against weak tests.
-Run under Node 24:
+Run under Node 26:
 
 ```bash
 pnpm mutation             # incremental — re-tests only what changed (~10-20 min); writes reports/mutation/mutation.html
@@ -85,7 +85,7 @@ pnpm mutation:full        # cold — deletes the baseline first, measures the tr
 number). `scripts/mutate-const-tables.mjs` does, one entry at a time, against a test command you
 give it; it is a development tool, not a CI step (usage in its header). Run it on a clean working
 tree, with the type check off:
-`node scripts/mutate-const-tables.mjs -- pnpm exec jest --config jest.mutants.config.ts --findRelatedTests {file} --coverage=false --silent --bail=1`.
+`node scripts/mutate-const-tables.mjs -- node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.mutants.config.ts --findRelatedTests {file} --coverage=false --silent --bail=1`.
 
 Equivalent mutants are documented **in the source**, as
 `// Stryker disable next-line <Mutator>: <reason>` on the line they apply to, per

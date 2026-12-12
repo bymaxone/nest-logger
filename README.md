@@ -19,7 +19,7 @@
   <a href="https://www.bestpractices.dev/projects/17674"><img src="https://www.bestpractices.dev/projects/17674/badge" alt="OpenSSF Best Practices" /></a>
   <a href="https://github.com/bymaxone/nest-logger/blob/main/LICENSE"><img src="https://img.shields.io/github/license/bymaxone/nest-logger?style=flat-square&colorA=000000&colorB=000000" alt="license" /></a>
   <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" /></a>
-  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-24%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js" /></a>
+  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-26%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js" /></a>
 </p>
 
 <p align="center">
@@ -66,11 +66,11 @@ The library has **zero direct dependencies**: every package arrives as a peer de
 
 One package, three entry points — import only what your app needs:
 
-| Subpath           | Import                                 | Purpose                                                                                                                                                           |                         Dependencies                          |
-| ----------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-----------------------------------------------------------: |
-| **Server**        | `@bymax-one/nest-logger`               | NestJS module, logger service, interceptor, filter, decorators, destinations                                                                                      |            NestJS 11, pino, rxjs, reflect-metadata            |
-| **Shared**        | `@bymax-one/nest-logger/shared`        | Types, constants, the log-key regex — `LogLevel`, `LogEntry`, `ServiceMetadata`, `ResolvedServiceMetadata`, `EmittedServiceResource`, `EmittedDeploymentResource` |                             None                              |
-| **Observability** | `@bymax-one/nest-logger/observability` | The Prometheus counters and the readiness check of the logger, for `@bymax-one/nest-core` (see [Metrics and health](#-metrics-and-health))                        | `@bymax-one/nest-core` and `prom-client`, both optional peers |
+| Subpath           | Import                                 | Purpose                                                                                                                                                           |                              Dependencies                               |
+| ----------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------: |
+| **Server**        | `@bymax-one/nest-logger`               | NestJS module, logger service, interceptor, filter, decorators, destinations                                                                                      |                 NestJS 12, pino, rxjs, reflect-metadata                 |
+| **Shared**        | `@bymax-one/nest-logger/shared`        | Types, constants, the log-key regex — `LogLevel`, `LogEntry`, `ServiceMetadata`, `ResolvedServiceMetadata`, `EmittedServiceResource`, `EmittedDeploymentResource` |                                  None                                   |
+| **Observability** | `@bymax-one/nest-logger/observability` | The Prometheus counters and the readiness check of the logger, for `@bymax-one/nest-core` (see [Metrics and health](#-metrics-and-health))                        | `@bymax-one/nest-core` and `@prometheus-io/client`, both optional peers |
 
 ```
 shared (zero deps)
@@ -95,6 +95,8 @@ The `/shared` subpath is safe to import in isomorphic code, test helpers, CLI sc
 pnpm add @bymax-one/nest-logger
 ```
 
+Requires **Node.js 26 or later** and **NestJS 12**. The package is **ESM only**: it ships no CommonJS build. Load it with `import`; `require()` of it works through the `require(esm)` of Node.
+
 The library ships `"dependencies": {}`, so install the **peer dependencies** yourself:
 
 ```bash
@@ -108,7 +110,7 @@ pnpm add -D pino-pretty
 pnpm add @opentelemetry/api @opentelemetry/sdk-node
 
 # Optional — the /observability subpath (Prometheus counters and the readiness check)
-pnpm add @bymax-one/nest-core prom-client
+pnpm add @bymax-one/nest-core @prometheus-io/client
 ```
 
 > [!WARNING]
@@ -376,7 +378,7 @@ The levels are `info` for `HTTP_REQUEST_START`, `HTTP_REQUEST_SUCCESS` and `HTTP
 
 URLs are normalized (`/users/550e8400-e29b-41d4-a716-446655440000` becomes `/users/:id`) so label cardinality stays bounded. The **query string is stripped** from every logged URL and from the message of a logged exception, because a magic-link token in a query parameter is a secret no key-name redaction can scrub out of a string. Only a literal `?` starts a query. A path segment that looks like a credential (a long hex value, a JWT, an opaque token, an email address, or a dotted token such as `ya29.…` or `v4.local.…` of which any dot-separated part is a long opaque token) is written as `:redacted` in `url`, `fullUrl` and the not-found message, and `http.secretPathSegments` adds your own patterns. `fullUrl` is the raw path without its query and with those segments replaced, not the request as received. A long camelCase or Pascal-case name cannot be told from a token and is replaced too. A secret the rules cannot see, such as `;jsessionid=...` in a segment, stays in `url`, and the message of a 5xx error is the application's own text, which is not scrubbed.
 
-For a body that does not parse (`entity.parse.failed`), one the parser's `verify` refuses (`entity.verify.failed`), or an unsupported content encoding or charset, `HTTP_EXCEPTION_HANDLED` carries a fixed message and the parser `type` in `bodyParserType`, because the parser's message can quote part of the body. While `HttpExceptionFilter` is registered it also writes the response: an `HttpException` keeps its own body, a thrown value that exposes a 4xx status becomes `{ statusCode, message }`, and any other error becomes `500 { statusCode: 500, message: 'Internal server error' }`; the application owns the response only when it registers no such filter. The malformed-JSON case needs the Express adapter and a body parser mounted before `app.init()`, as Nest's default one is. The Fastify adapter is not supported: measured with `@nestjs/platform-fastify` 11.2.9 (Fastify 5.12.8), the same malformed body reaches `HTTP_EXCEPTION_HANDLED` with Fastify's own message and no `bodyParserType`, and the filter's response fails with `res.status(...).json is not a function`. A parser mounted after `app.init()` sits behind the router, so it never runs for a route that matches: that route handles the request without a parsed body (measured: a malformed JSON body to a route answered `201`, and no `HTTP_EXCEPTION_HANDLED` entry was written).
+For a body that does not parse (`entity.parse.failed`), one the parser's `verify` refuses (`entity.verify.failed`), or an unsupported content encoding or charset, `HTTP_EXCEPTION_HANDLED` carries a fixed message and the parser `type` in `bodyParserType`, because the parser's message can quote what the client sent. While `HttpExceptionFilter` is registered it also writes the response: an `HttpException` keeps its own body, a thrown value that exposes a 4xx status becomes `{ statusCode, message }`, and any other error becomes `500 { statusCode: 500, message: 'Internal server error' }`; the application owns the response only when it registers no such filter. A 4xx `http-errors` error with `expose: false` that a middleware passes to `next()` counts as any other error, although NestJS 12 rebuilds it as an `HttpException`. The malformed-JSON case needs the Express adapter, whose exception keeps the parser error as its `cause`. The Fastify adapter is not supported: measured with `@nestjs/platform-fastify` 11.2.9 (Fastify 5.12.8), the same malformed body reaches `HTTP_EXCEPTION_HANDLED` with Fastify's own message and no `bodyParserType`, and the filter's response fails with `res.status(...).json is not a function`. A parser mounted after `app.init()` sits behind the router, so it never runs for a route that matches: that route handles the request without a parsed body (measured: a malformed JSON body to a route answered `201`, and no `HTTP_EXCEPTION_HANDLED` entry was written).
 
 > [!IMPORTANT]
 > **Why middleware and not an interceptor.** NestJS runs middleware → guards → interceptors → handler, so an interceptor never sees a request a guard rejected or one that matched no route. Measured against a real backend, 401, 403, 429 and 404 produced no log line at all, which hid brute force and route enumeration. Without the middleware wiring, the interceptor-based behaviour remains, blind spot included.
@@ -830,7 +832,7 @@ Providers are singletons: `AsyncLocalStorage` delivers per-request context witho
 
 ## 📊 Metrics and health
 
-The `@bymax-one/nest-logger/observability` subpath publishes what the logger counts as Prometheus counters and as a readiness check, for an application that runs `@bymax-one/nest-core`. It needs the optional peers `@bymax-one/nest-core` and `prom-client`; the main entry imports neither, and nothing is created unless you import the subpath.
+The `@bymax-one/nest-logger/observability` subpath publishes what the logger counts as Prometheus counters and as a readiness check, for an application that runs `@bymax-one/nest-core`. It needs the optional peers `@bymax-one/nest-core` (`^1.8.0`) and `@prometheus-io/client` (`^0.16.1`); the main entry imports neither, and nothing is created unless you import the subpath.
 
 ```typescript
 import { Module } from '@nestjs/common'
@@ -1123,7 +1125,7 @@ Implements NestJS `LoggerService`. All methods are available via `@InjectLogger(
 
 ### Injection tokens and helpers
 
-Every token is a `Symbol`, never a string, so it cannot collide with one of yours; `LOGGER_OBSERVABILITY_TOKEN` is registered in the global symbol registry (`Symbol.for`), so a host that loads the package through ESM and CommonJS at once holds one token, and it collides only with a symbol registered under the identical description. Inject with an explicit `@Inject(TOKEN)`: the package is built without decorator metadata, and so is any consumer built the same way.
+Every token is a `Symbol`, never a string, so it cannot collide with one of yours; `LOGGER_OBSERVABILITY_TOKEN` is registered in the global symbol registry (`Symbol.for`), so a host that loads two copies of the package holds one token, and it collides only with a symbol registered under the identical description. Inject with an explicit `@Inject(TOKEN)`: the package is built without decorator metadata, and so is any consumer built the same way.
 
 | Export                       | Provides                                                                                                                                                                                                           | Use it to                                                                                                                                                     |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |

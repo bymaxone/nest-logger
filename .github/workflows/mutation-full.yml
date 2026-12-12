@@ -34,17 +34,21 @@ jobs:
     uses: bymaxone/.github/.github/workflows/mutation-full.yml@v1
     with:
       # The ceiling is per shard job. A run it cancels leaves no score and no baseline, so a wide
-      # ceiling costs only the minutes it uses.
-      timeout-minutes: 120
+      # ceiling costs only the minutes it uses. This stack (Node 26, Jest under
+      # --experimental-vm-modules, `maxTestRunnerReuse` 2) is not timed yet: after its second completed
+      # full run, set max(70, twice the slowest shard), and split further if that passes 360.
+      timeout-minutes: 350
       # A unit test the cold run did not run fails the job. The specs that judge no mutant are
       # listed, with the reason, in scripts/mutation-inventory.exempt.json.
       inventory: enforce
+      inventory-node-options: --experimental-vm-modules
+      node-version: '26'
       # Sixteen shards of two workers each. The plan weights shards by test executions, not by mutants
       # or time. In run 47910073118, on eight shards, shard 7 held 1,373 mutants against 387 to 692 in
       # the others, restarted a test runner out of memory 20 times and was cancelled at 120 minutes.
       # Restarts rerun the mutants in flight. Peak memory on the 16 GB runner was 10 to 11 GiB, which
-      # points to a worker's own heap filling and not to the runner. `maxTestRunnerReuse` is not set:
-      # at 50, in run 44096688399, one shard got faster and the single-file shard slower. The shard
+      # points to a worker's own heap filling and not to the runner. `stryker.config.json` sets
+      # `maxTestRunnerReuse` to 2, so a test runner process is restarted after two uses. The shard
       # count and the concurrency are passed here, not written into stryker.config.json, which the
       # per-push incremental job and local runs share.
       shards: 16
