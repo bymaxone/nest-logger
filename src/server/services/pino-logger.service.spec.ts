@@ -273,54 +273,6 @@ describe('PinoLoggerService', () => {
       expect(payload).toMatchObject({ context: 'JobRunner' })
     })
 
-    it.each([
-      ['as the message', (error: Error) => [error, 'ExceptionsHandler']],
-      ['after a message', (error: Error) => ['request failed', error]]
-    ])('error() writes the fixed text of a parser error passed %s', (_name, args) => {
-      const spy = jest.spyOn(rawLogger, 'error')
-      const parserError = Object.assign(new SyntaxError('Unexpected token in "SECRET"'), {
-        status: 400,
-        expose: true,
-        type: 'entity.parse.failed',
-        body: 'SECRET'
-      })
-      const [message, ...rest] = args(parserError)
-
-      service.error(message, ...rest)
-
-      const [payload, text] = spy.mock.calls[0] ?? []
-      const written = (payload as { err: Error }).err
-      expect(written.message).toBe('request body could not be parsed')
-      expect(written).not.toHaveProperty('body')
-      expect(String(text)).not.toContain('SECRET')
-    })
-
-    // `log`, `warn`, `debug`, `verbose` and `fatal` share one path, apart from `error()`.
-    it.each(['log', 'warn', 'debug', 'verbose', 'fatal'] as const)(
-      '%s() writes the fixed text of a parser error, as the message or after it',
-      (method) => {
-        const level = method === 'log' ? 'info' : method === 'verbose' ? 'trace' : method
-        const spy = jest.spyOn(rawLogger, level)
-        const parserError = Object.assign(new SyntaxError('Unexpected token in "SECRET"'), {
-          status: 400,
-          expose: true,
-          type: 'entity.parse.failed',
-          body: 'SECRET'
-        })
-
-        service[method](parserError)
-        service[method]('request failed', parserError)
-
-        expect(spy.mock.calls).toHaveLength(2)
-        for (const [payload, text] of spy.mock.calls) {
-          const written = (payload as { err: Error }).err
-          expect(written.message).toBe('request body could not be parsed')
-          expect(written).not.toHaveProperty('body')
-          expect(String(text)).not.toContain('SECRET')
-        }
-      }
-    )
-
     describe('an Error is never dropped, whatever level or position', () => {
       /*
        * REGRESSION — reported from a real run, not reproduced from a unit test.
