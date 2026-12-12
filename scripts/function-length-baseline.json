@@ -1,6 +1,5 @@
 {
   "functions": {
-    "[\"src/server/interceptors/http-logging.interceptor.ts\",[\"member\",\"HttpLoggingInterceptor\",\"logError\"]]": 51,
     "[\"src/server/middlewares/http-access-log.middleware.ts\",[\"member\",\"HttpAccessLogMiddleware\",\"logTerminal\"]]": 81,
     "[\"src/server/middlewares/http-access-log.middleware.ts\",[\"member\",\"HttpAccessLogMiddleware\",\"use\"]]": 93,
     "[\"src/server/middlewares/request-id.middleware.ts\",[\"member\",\"RequestIdMiddleware\",\"use\"]]": 60,

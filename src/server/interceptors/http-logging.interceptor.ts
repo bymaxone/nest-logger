@@ -25,7 +25,7 @@ import type { LoggableRequest, LoggableResponse } from '../interfaces/http-conte
 import type { ResolvedBymaxLoggerModuleOptions } from '../interfaces/logger-module-options.interface'
 import { PinoLoggerService } from '../services/pino-logger.service'
 import { cutIfText } from '../utils/bounded-text.util'
-import { readExposedClientError } from '../utils/exposed-client-error.util'
+import { readExposedClientError, withoutParserText } from '../utils/exposed-client-error.util'
 import type { ExposedClientError } from '../utils/exposed-client-error.util'
 import {
   HTTP_CLIENT_ERROR_MIN,
@@ -160,7 +160,7 @@ export class HttpLoggingInterceptor implements NestInterceptor {
   private recordOnly(req: LoggableRequest, next: CallHandler): Observable<unknown> {
     return next.handle().pipe(
       catchError((err: unknown) => {
-        recordError(req, toError(err))
+        recordError(req, withoutParserText(toError(err)))
         return throwError(() => err)
       })
     )
@@ -230,20 +230,9 @@ export class HttpLoggingInterceptor implements NestInterceptor {
           duration
         })
       } else {
-        this.logger.warnStructured(
-          RESERVED_LOG_KEYS.HTTP_REQUEST_CLIENT_ERROR,
-          `${method} ${url} → ${statusCode}`,
-          userId,
-          {
-            method,
-            url,
-            statusCode,
-            duration,
-            errorMessage: cutIfText(
-              withoutRequestSecretsIfText(err.message, this.secretPathSegments, ...rawUrls)
-            )
-          }
-        )
+        const { message } = withoutParserText(err)
+        const error = { status: statusCode, message, logMessage: message }
+        this.logClientError(error, method, url, userId, duration, rawUrls)
       }
       return
     }

@@ -273,6 +273,28 @@ describe('PinoLoggerService', () => {
       expect(payload).toMatchObject({ context: 'JobRunner' })
     })
 
+    it.each([
+      ['as the message', (error: Error) => [error, 'ExceptionsHandler']],
+      ['after a message', (error: Error) => ['request failed', error]]
+    ])('error() writes the fixed text of a parser error passed %s', (_name, args) => {
+      const spy = jest.spyOn(rawLogger, 'error')
+      const parserError = Object.assign(new SyntaxError('Unexpected token in "SECRET"'), {
+        status: 400,
+        expose: true,
+        type: 'entity.parse.failed',
+        body: 'SECRET'
+      })
+      const [message, ...rest] = args(parserError)
+
+      service.error(message, ...rest)
+
+      const [payload, text] = spy.mock.calls[0] ?? []
+      const written = (payload as { err: Error }).err
+      expect(written.message).toBe('request body could not be parsed')
+      expect(written).not.toHaveProperty('body')
+      expect(String(text)).not.toContain('SECRET')
+    })
+
     describe('an Error is never dropped, whatever level or position', () => {
       /*
        * REGRESSION — reported from a real run, not reproduced from a unit test.

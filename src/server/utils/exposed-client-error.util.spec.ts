@@ -4,6 +4,7 @@
  * Pins `readRebuiltClientError`: only the `HttpException` the adapter builds is read back.
  * Pins `readRebuiltHiddenError`: only the `HttpException` the adapter builds for a hidden error.
  * Pins `readRebuiltParserError`: a parser cause is read only when the exception repeats its message.
+ * Pins `withoutParserText`: a parser error gives way to the fixed text, and any other error is kept.
  *
  * Layer: server, utils, tests.
  */
@@ -13,7 +14,8 @@ import {
   readExposedClientError,
   readRebuiltClientError,
   readRebuiltHiddenError,
-  readRebuiltParserError
+  readRebuiltParserError,
+  withoutParserText
 } from './exposed-client-error.util'
 
 describe('readExposedClientError', () => {
@@ -289,5 +291,56 @@ describe('readRebuiltHiddenError', () => {
     })
 
     expect(readRebuiltHiddenError(exception)).toBeUndefined()
+  })
+})
+
+describe('withoutParserText', () => {
+  const parserError = (): Error =>
+    Object.assign(new SyntaxError('Unexpected token in "X"'), {
+      status: 400,
+      expose: true,
+      type: 'entity.parse.failed',
+      body: 'X'
+    })
+  const cause = parserError()
+
+  it.each([
+    ['the error of the parser', parserError()],
+    ['the exception the adapter rebuilds', new HttpException(cause.message, 400, { cause })],
+    [
+      'an exception that repeats the message of its cause',
+      new BadRequestException(cause.message, { cause })
+    ]
+  ])('stands the fixed text in for %s', (_name, error) => {
+    const loggable = withoutParserText(error)
+
+    expect(loggable.message).toBe('request body could not be parsed')
+    expect(loggable.stack).toBe('Error: request body could not be parsed')
+    expect(Object.keys(loggable)).toEqual([])
+    expect(loggable.cause).toBeUndefined()
+  })
+
+  it.each([
+    ['an ordinary error', new Error('m')],
+    [
+      'an exposed client error of no known type',
+      Object.assign(new Error('m'), { status: 413, expose: true })
+    ],
+    ['an exception of the application', new BadRequestException('refused', { cause })]
+  ])('keeps %s', (_name, error) => {
+    expect(withoutParserText(error)).toBe(error)
+  })
+})
+
+describe('withoutParserText, on a value that cannot be read', () => {
+  it('keeps it, without throwing', () => {
+    const hostile = new Error('m')
+    Object.defineProperty(hostile, 'type', {
+      get: () => {
+        throw new Error('hostile')
+      }
+    })
+
+    expect(withoutParserText(hostile)).toBe(hostile)
   })
 })

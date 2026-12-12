@@ -163,3 +163,33 @@ export function readRebuiltParserError(exception: HttpException): ExposedClientE
     return undefined
   }
 }
+
+/**
+ * Replace an error a body parser raised, whose message and `body` carry what the client sent, with
+ * one holding only the fixed log text of its type.
+ *
+ * @param error - What was thrown, already an `Error`, direct or rebuilt as an `HttpException`.
+ * @returns The stand-in, or `error` itself when it has no fixed text. Never throws.
+ */
+export function withoutParserText(error: Error): Error {
+  const logged = parserLogMessage(error)
+  if (logged === undefined) return error
+  const standIn = new Error(logged)
+  standIn.stack = `Error: ${logged}`
+  return standIn
+}
+
+function parserLogMessage(error: Error): string | undefined {
+  try {
+    if (error instanceof HttpException) {
+      const rebuilt = readRebuiltClientError(error) ?? readRebuiltParserError(error)
+      return rebuilt?.bodyParserType === undefined ? undefined : rebuilt.logMessage
+    }
+    // The type is read first, so the message of an ordinary error is left unread here.
+    const type = (error as { type?: unknown }).type as string
+    if (!FIXED_LOG_MESSAGES.has(type)) return undefined
+    return readExposedClientError(error)?.logMessage
+  } catch {
+    return undefined
+  }
+}
