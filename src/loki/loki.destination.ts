@@ -146,7 +146,7 @@ export class LokiDestination implements ILogDestination {
     if (options.minLevel !== undefined) this.minLevel = options.minLevel
   }
 
-  /** Entries dropped since start: over the buffer limit, or refused by Loki as invalid. */
+  /** Entries dropped since start: over the buffer limit, or refused by Loki. */
   droppedTotal(): number {
     return this.dropped
   }
