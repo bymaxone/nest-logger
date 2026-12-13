@@ -12,6 +12,10 @@ heading here.
 
 ## [Unreleased]
 
+### Security
+
+- The user info and the `#fragment` of a request target no longer reach the log. Only the query string was removed, so an absolute-form target (one carrying a user name and a password before the host) or a target sent with a fragment was written as received in `url`, `fullUrl`, `req.url` and the not-found message. User info is now written as `REDACTED:REDACTED@` and the fragment is removed. A password that holds an unencoded `/` or `\` is not recognised.
+
 ## [1.6.0] - 2026-12-12
 
 ### Breaking

@@ -8,7 +8,8 @@
  * serializer keeps the facts a request line is for and leaves the connection out: its sockets, parser
  * and server are no part of a request line, and the redaction walk would have to traverse them.
  */
-import { scrubSecretSegments, stripQueryString } from './normalize-url.util'
+import { scrubSecretSegments } from './normalize-url.util'
+import { redactUrlTarget } from './url-target.util'
 
 /** The fields of a request the serializer reads. */
 interface RequestLike {
@@ -74,7 +75,7 @@ export function serializeRequestValue(
     return {
       method: input.method,
       url:
-        typeof url === 'string' ? scrubSecretSegments(stripQueryString(url), secretSegments) : url,
+        typeof url === 'string' ? scrubSecretSegments(redactUrlTarget(url), secretSegments) : url,
       headers: copyHeaders(input.headers),
       remoteAddress: socket?.remoteAddress
     } satisfies SerializedRequest

@@ -63,10 +63,10 @@ import {
 import { matchesExcludePath } from '../utils/matches-exclude-path.util'
 import {
   normalizeUrl,
-  stripQueryString,
   scrubSecretSegments,
   withoutRequestSecretsIfText
 } from '../utils/normalize-url.util'
+import { redactUrlTarget } from '../utils/url-target.util'
 
 /**
  * Records the HTTP access log for every request, including the ones no
@@ -132,7 +132,7 @@ export class HttpAccessLogMiddleware implements NestMiddleware {
     // would drop the prefix from every entry and stop an `excludePaths` pattern
     // written against the real path from matching.
     const target = req.originalUrl ?? req.url
-    const path = stripQueryString(target)
+    const path = redactUrlTarget(target)
     // Excluded paths bypass logging entirely — no START, no terminal entry — so
     // health-check and metrics traffic does not flood the sink. The recorder is
     // NOT marked active here, so the interceptor keeps its own exclude handling

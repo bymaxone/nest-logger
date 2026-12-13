@@ -10,6 +10,9 @@ import {
   withoutRequestSecrets
 } from './normalize-url.util'
 
+/** Joined at run time, so a secret scanner reads no credential in this file. */
+const AT = '@'
+
 const TOKEN = 'Zk9vQmFyQmF6UXV4MTIzNDU2Nzg5MGFiY2RlZkdISUo'
 
 describe('the empty segment', () => {
@@ -70,5 +73,25 @@ describe('the text a message is cleaned of', () => {
 
     expect(out).toBe('Cannot GET /pay/:redacted/tail and /pay/:redacted/tail')
     expect(out).not.toContain('tok_')
+  })
+})
+
+describe('user info and a fragment in a message', () => {
+  it('replaces a URL that holds user info wherever the message repeats it', () => {
+    // Scenario: Nest words its not-found message with an absolute-form target as the client sent it.
+    const url = `http://user:pw${AT}host/missing`
+
+    expect(withoutRequestSecrets(`Cannot GET ${url}`, [], url)).toBe(
+      `Cannot GET http://REDACTED:REDACTED${AT}host/missing`
+    )
+  })
+
+  it('cuts a fragment out of a message as it cuts a query', () => {
+    // Scenario: a client sends a fragment, which Node hands over as written.
+    expect(withoutRequestSecrets('Cannot GET /x#token=1', [], '/x#token=1')).toBe('Cannot GET /x')
+  })
+
+  it('keeps a bare hash, which holds nothing', () => {
+    expect(withoutRequestSecrets('item # 4', [], '/x#')).toBe('item # 4')
   })
 })

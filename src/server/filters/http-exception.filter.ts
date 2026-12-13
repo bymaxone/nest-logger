@@ -15,7 +15,7 @@
  * always returns the fixed, detail-free `{ statusCode: 500, message: 'Internal
  * server error' }`. The `http-errors` shape answers `{ statusCode, message }`.
  *
- * The logged `url` has its query string stripped (`stripQueryString`): query
+ * The logged `url` has its query string stripped (`redactUrlTarget`): query
  * params routinely carry secrets (reset tokens, OAuth codes, signed-URL
  * signatures) and Pino's `redact.paths` cannot scrub a substring inside a string
  * value — so the query must be removed before the URL is logged, exactly as the
@@ -39,12 +39,9 @@ import {
   readRebuiltParserError
 } from '../utils/exposed-client-error.util'
 import type { ExposedClientError } from '../utils/exposed-client-error.util'
-import {
-  scrubSecretSegments,
-  stripQueryString,
-  withoutRequestSecrets
-} from '../utils/normalize-url.util'
+import { scrubSecretSegments, withoutRequestSecrets } from '../utils/normalize-url.util'
 import { sanitizeError } from '../utils/sanitize-error.util'
+import { redactUrlTarget } from '../utils/url-target.util'
 
 /** The request facts every entry the filter writes carries. */
 interface RequestFacts {
@@ -102,7 +99,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     // `id` for an ORM principal, `sub` for a JWT one — see LoggableRequest.
     const userId = req.user?.sub ?? req.user?.id
     // The query string may carry secrets that cannot be redacted inside the logged `url`.
-    const url = scrubSecretSegments(stripQueryString(req.url), this.secretPathSegments)
+    const url = scrubSecretSegments(redactUrlTarget(req.url), this.secretPathSegments)
 
     // An error with the `http-errors` shape that exposes a 4xx keeps its status and message: that is
     // how the body parser refuses a body over the limit or in an unsupported encoding. NestJS hands

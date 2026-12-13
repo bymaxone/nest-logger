@@ -10,6 +10,7 @@
 
 import { pinoBuiltinsIntact } from './captured-builtins.util'
 import { matchesExcludePath } from './matches-exclude-path.util'
+import { hasUserInfo, redactUrlTarget } from './url-target.util'
 
 // Each fixed-length pattern ends with a negative lookahead asserting the next
 // character is NOT another character of the same class. Without it the regex
@@ -117,7 +118,7 @@ function looksLikeToken(value: string): boolean {
 export function secretPathSegments(url: string, extra: readonly RegExp[] = []): string[] {
   if (!pinoBuiltinsIntact()) return [url]
   const found = new Set<string>()
-  for (const segment of stripQueryString(url).split('/')) {
+  for (const segment of redactUrlTarget(url).split('/')) {
     if (isSecretSegment(segment, extra)) found.add(segment)
   }
   return [...found]
@@ -174,7 +175,7 @@ export function scrubSecretSegments(path: string, extra: readonly RegExp[] = [])
  *   // → '/health'
  */
 export function normalizeUrl(url: string, extra: readonly RegExp[] = []): string {
-  return scrubSecretSegments(stripQueryString(url), extra)
+  return scrubSecretSegments(redactUrlTarget(url), extra)
     .replace(UUID_REGEX, ID_PLACEHOLDER)
     .replace(ULID_REGEX, ID_PLACEHOLDER)
     .replace(NANOID_REGEX, ID_PLACEHOLDER)
@@ -182,43 +183,21 @@ export function normalizeUrl(url: string, extra: readonly RegExp[] = []): string
 }
 
 /**
- * Strip the query string from a URL, returning only the path portion.
- *
- * Used to keep query parameters (which routinely carry secrets — reset tokens,
- * OAuth codes, signed-URL signatures) out of logged URLs. Pino's `redact.paths`
- * cannot scrub substrings inside a string value, so the query must be removed
- * before the URL is logged.
- *
- * Uses indexOf/slice rather than `split('?')[0]`: under `noUncheckedIndexedAccess`
- * the indexed form needs a `?? ''` fallback runtime can never reach, leaving an
- * uncoverable branch. Both arms of this ternary are reachable.
- *
- * @param url - The raw request URL (path plus optional query string).
- * @returns The path portion, without the `?`-delimited query string.
- * @example
- *   stripQueryString('/reset?token=secret') // → '/reset'
- */
-export function stripQueryString(url: string): string {
-  const queryStart = url.indexOf('?')
-  return queryStart === -1 ? url : url.slice(0, queryStart)
-}
-
-/**
- * Remove the raw query string and the credential path segments of the request from a text that is
- * about to be logged.
+ * Remove the raw user info, query string, fragment and credential path segments of the request from a
+ * text that is about to be logged.
  *
  * Nest words its not-found message as `Cannot GET /path?code=...`, with the whole URL, and an
  * application may echo the URL in a message of its own. A `url` field is scrubbed on its own, but a
- * message is free text, which no key-name redaction can censor, so the query is cut out of it by
- * exact substring and each credential segment (`/auth/reset/<token>`) becomes `:redacted`. Only the
+ * message is free text, which no key-name redaction can censor, so the query and the fragment are cut
+ * out of it by exact substring, a URL with user info is replaced whole, and each credential segment (`/auth/reset/<token>`) becomes `:redacted`. Only the
  * bytes the request carried are matched: a URL a message words in another encoding is not found, and
  * is the application's own text.
  *
  * @param text - The text to be logged.
  * @param extra - The host's own credential patterns ({@link scrubSecretSegments}).
  * @param urls - The request URLs (`originalUrl` and `url`, which differ for a mounted request).
- * @returns The text without the `?`-led query or the credential segments of any of the URLs; a bare
- *   `?` is not a query.
+ * @returns The text without the user info, the `?`- or `#`-led tail or the credential segments of
+ *   any of the URLs; a bare `?` or `#` is kept.
  */
 export function withoutRequestSecrets(
   text: string,
@@ -230,7 +209,8 @@ export function withoutRequestSecrets(
   const segments = new Set<string>()
   for (const url of urls) {
     if (url === undefined) continue
-    const queryStart = url.indexOf('?')
+    if (hasUserInfo(url)) result = result.split(url).join(redactUrlTarget(url))
+    const queryStart = url.search(/[?#]/)
     if (queryStart !== -1 && url.length - queryStart > 1) {
       result = result.split(url.slice(queryStart)).join('')
     }
