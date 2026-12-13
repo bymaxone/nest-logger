@@ -41,18 +41,21 @@ async function observe(
   const snapshot = {
     truncatedTotal: observability.truncatedTotal.bind(observability),
     destinationErrorTotal: observability.destinationErrorTotal.bind(observability),
+    destinationDroppedTotal: observability.destinationDroppedTotal.bind(observability),
     deliveryState: observability.deliveryState.bind(observability)
   }
   const frozen = {
     entry: snapshot.truncatedTotal('max_entry_size'),
     string: snapshot.truncatedTotal('max_string_length'),
     errors: snapshot.destinationErrorTotal(),
+    dropped: snapshot.destinationDroppedTotal(),
     state: snapshot.deliveryState()
   }
   await app.close()
   return {
     truncatedTotal: (reason) => (reason === 'max_entry_size' ? frozen.entry : frozen.string),
     destinationErrorTotal: () => frozen.errors,
+    destinationDroppedTotal: () => frozen.dropped,
     deliveryState: () => frozen.state
   }
 }

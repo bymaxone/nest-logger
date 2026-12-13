@@ -21,7 +21,9 @@ const PACKAGE = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as 
 const BARRELS: Readonly<Record<string, string>> = {
   '.': 'src/server/index.ts',
   './shared': 'src/shared/index.ts',
-  './observability': 'src/observability/index.ts'
+  './observability': 'src/observability/index.ts',
+  './loki': 'src/loki/index.ts',
+  './admin': 'src/admin/index.ts'
 }
 
 /** The public subpaths named by `package.json`, apart from the manifest itself. */

@@ -28,10 +28,22 @@ const BANNED: ReadonlyArray<readonly [string, RegExp]> = [
  * listed one by one and read "captured".
  */
 const EXEMPT: Readonly<Record<string, string>> = {
+  'admin/services/log-query.service.ts|a static or bracket read of Promise|const [services, levels, errors] = await Promise.all([':
+    'the three store reads of the facets: promises this service creates, each settled by the store client, no outcome of consumer code is adopted',
   'server/services/destination-registry.service.ts|a new Promise|await new Promise<void>((resolve) => {':
     'a wait for one event-loop turn (the first of two such lines): resolved by a timer callback, no outcome is read',
   'server/services/destination-registry.service.ts|a new Promise|await new Promise<void>((resolve) => { #2':
     'a wait for the next drain poll (the second of two such lines): resolved by a timer callback, no outcome is read',
+  "loki/loki.destination.ts|the captured intrinsic|import { awaitOutcome, IntrinsicPromise, tag } from '../server/utils/native-promise.util'":
+    'captured: the import',
+  'loki/loki.destination.ts|the captured intrinsic|new IntrinsicPromise<void>((resolve) => {':
+    'captured: the wait for the injected fetch, settled by awaitOutcome and never by the caller promise',
+  'loki/loki.destination.ts|a new Promise|const expired = new Promise<void>((resolve) => {':
+    'lib-created promise, no outcome of caller input read: the shutdown deadline, resolved by the abort event of its own signal',
+  'loki/loki.destination.ts|a static or bracket read of Promise|await Promise.race([this.inFlight, expired])':
+    'lib-created promise, no outcome of caller input read: the push under way settles after its fetch result went through awaitOutcome, and the loop reads the buffer',
+  'loki/loki.destination.ts|then, catch or finally called|const run = this.push(extra).finally(() => {':
+    'lib-created promise, no outcome of caller input read: clears the lane flag once the push settles',
   'server/destinations/pretty-dev.destination.ts|a new Promise|await new Promise<void>((resolve, reject) => {':
     'the end of a stream the destination owns: resolved by its own callback, no outcome of consumer code is read',
   'server/utils/native-promise.util.ts|the captured intrinsic|export const IntrinsicPromise = Object.getPrototypeOf(settleNothing())':

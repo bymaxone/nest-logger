@@ -187,7 +187,7 @@ BymaxLoggerModule.forRootAsync({
     level: config.get('LOG_LEVEL'),
     redactPaths: config.get('LOG_REDACT_PATHS', '').split(',').filter(Boolean),
     http: { isEnabled: true },
-    destinations: [new LokiDestination({ url: config.get('LOKI_URL') })]
+    destinations: [new CustomLokiDestination({ url: config.get('LOKI_URL') })]
   })
 })
 ```
@@ -663,7 +663,7 @@ export class AppModule {}
 import { Module } from '@nestjs/common'
 import { ConfigModule, ConfigService } from '@nestjs/config'
 import { BymaxLoggerModule } from '@bymax-one/nest-logger'
-import { LokiDestination } from './observability/loki.destination'
+import { CustomLokiDestination } from './observability/loki.destination'
 
 @Module({
   imports: [
@@ -684,7 +684,7 @@ import { LokiDestination } from './observability/loki.destination'
         },
         destinations:
           config.get('NODE_ENV') === 'production'
-            ? [new LokiDestination({ url: config.getOrThrow('LOKI_URL') })]
+            ? [new CustomLokiDestination({ url: config.getOrThrow('LOKI_URL') })]
             : []
       })
     })
@@ -819,7 +819,7 @@ Opt in with `destinations: [new PrettyDevDestination()]` (options: `minLevel`, `
 ```typescript
 import { ILogDestination, LogLevel } from '@bymax-one/nest-logger'
 
-interface LokiDestinationOptions {
+interface CustomLokiDestinationOptions {
   url: string // e.g., 'https://logs-prod.grafana.net/loki/api/v1/push'
   username?: string // Basic auth (optional)
   password?: string
@@ -828,12 +828,12 @@ interface LokiDestinationOptions {
   labels?: Record<string, string> // Fixed Loki labels (e.g., { service: 'my-app' })
 }
 
-export class LokiDestination implements ILogDestination {
+export class CustomLokiDestination implements ILogDestination {
   readonly name = 'loki'
   private buffer: { ts: string; line: string }[] = []
   private flushTimer?: NodeJS.Timeout
 
-  constructor(private readonly opts: LokiDestinationOptions) {}
+  constructor(private readonly opts: CustomLokiDestinationOptions) {}
 
   onInit(): void {
     const interval = this.opts.flushIntervalMs ?? 5000
@@ -1883,7 +1883,7 @@ bootstrap()
 import { Module } from '@nestjs/common'
 import { ConfigModule, ConfigService } from '@nestjs/config'
 import { BymaxLoggerModule } from '@bymax-one/nest-logger'
-import { LokiDestination } from './observability/loki.destination'
+import { CustomLokiDestination } from './observability/loki.destination'
 
 @Module({
   imports: [
@@ -1899,7 +1899,7 @@ import { LokiDestination } from './observability/loki.destination'
         level: cfg.get('LOG_LEVEL') ?? 'info',
         http: { isEnabled: true },
         destinations: [
-          new LokiDestination({
+          new CustomLokiDestination({
             url: cfg.getOrThrow('LOKI_URL'),
             username: cfg.getOrThrow('LOKI_USER'),
             password: cfg.getOrThrow('LOKI_PASSWORD'),

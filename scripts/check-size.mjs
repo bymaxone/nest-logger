@@ -33,6 +33,15 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
+//   - 2026-12-13 — loki: 3,588 B real -> 3,618 B budget, admin: 9,033 B real -> 9,063 B budget,
+//     both measured + 30 by the same rule, as approved by the project manager. What the bytes
+//     bought over 3,262 and 8,855: in Loki, the allow list of the `level` label (it inlines the
+//     level tables of the server constants), a 408 that is retried, push response bodies that are
+//     cancelled, and a prepend and a slash trim that hold for input of any size; in admin, a
+//     redirect that is refused, a body cancelled on a refusal, entries held to the window asked
+//     for and the same slash trim.
+//   - 2026-12-13 — server: 53,670 B real under a budget of 53,683 B, which moved with the `./loki`
+//     and `./admin` work: `droppedTotal` and the shared label constants.
 //   - 2026-12-12 — server: 53,163 B real -> 53,193 B budget (51.95 KiB), measured + 30 by the same
 //     rule, within the 53,194 B the project manager approved. A security fix: a body parser error
 //     is written as its fixed text by the access log, the logging interceptor, the
@@ -42,6 +51,19 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //     Reading an `errors` list by index afterwards took it to 53,276 B under the same budget.
 //   - 2026-12-12 — server: 53,307 B real -> 53,337 B budget (52.09 KiB), measured + 30, approved by
 //     the project manager. The same fix, for the `cause` that `HttpException` keeps in `options`.
+//   - 2026-12-12 — loki: 2,879 B real -> 2,909 B budget, admin: 5,422 B real -> 5,452 B budget, both
+//     measured + 30 by the same rule, as approved by the project manager (DEC-388, option A). Loki
+//     is +979 B over its first budget (1,900 B) because `native-promise.util` (`awaitOutcome`,
+//     `absorb`, `IntrinsicPromise`) is inlined in the standalone `./loki` entry, so the outcome of
+//     the injected `fetch` is never adopted by an `await` outside the baseline check. Admin is
+//     +405 B over its first budget (5,017 B): the masking of the client address and the read-only
+//     and limit code added from 59819a9 to 9b89635.
+//   - 2026-12-12 — server: 53,069 B real -> 53,099 B budget (51.85 KiB), observability: 1,360 B real
+//     -> 1,390 B budget, both measured + 30 by the same rule, as approved by the project manager
+//     (DEC-388). What the bytes bought: +105 B in the server and +43 B in observability for the
+//     contributor API of the Loki destination, `ILogDestination.droppedTotal` and
+//     `ILoggerObservability.destinationDroppedTotal`, which feed the
+//     `bymax_logger_destination_dropped_total` counter.
 //   - 2026-12-10 — server: 52,964 B real -> 52,994 B budget (51.75 KiB), measured + 30 by the same
 //     rule, as approved by the project manager. What the 42 B over the entry below bought: a client
 //     error its raiser hid is answered as an unhandled 500 again, although NestJS 12 rebuilds it.
@@ -496,13 +518,15 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //     headroom defeats bloat detection; 1.0 KiB still absorbs years of
 //     constant/type growth while catching a real regression).
 const BUDGETS = [
-  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 53_337 },
+  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 53_683 },
   { name: 'shared (types + constants)', path: 'dist/shared/index.mjs', brotli: 1.0 * 1024 },
   {
     name: 'observability (metrics + health)',
     path: 'dist/observability/index.mjs',
-    brotli: 1_347
-  }
+    brotli: 1_390
+  },
+  { name: 'loki (destination)', path: 'dist/loki/index.mjs', brotli: 3_618 },
+  { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 9_063 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

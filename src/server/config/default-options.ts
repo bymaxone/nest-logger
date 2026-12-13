@@ -8,6 +8,7 @@
  * `serializers`, `http`, `otel`, `excludePaths`, `redactPaths`, `destinations`)
  * so per-request handlers cannot corrupt the shared runtime snapshot.
  */
+import { DEFAULT_EXCLUDE_PATHS, DEFAULT_HTTP_ENABLED } from '../constants/default-http.constants'
 import {
   DEFAULT_DRAIN_TIMEOUT_MS,
   DEFAULT_HOOK_TIMEOUT_MS,
@@ -24,10 +25,10 @@ import type {
 import { dropUnsetOptions } from './drop-unset-options'
 
 const DEFAULT_HTTP: ResolvedHttpOptions = {
-  isEnabled: false,
+  isEnabled: DEFAULT_HTTP_ENABLED,
   shouldCaptureExceptions: true,
   shouldGenerateRequestId: true,
-  excludePaths: [/^\/health$/, /^\/health\/live$/, /^\/health\/ready$/, /^\/metrics$/],
+  excludePaths: DEFAULT_EXCLUDE_PATHS,
   secretPathSegments: [],
   tenantIdHeader: 'x-tenant-id',
   tenantIdResolver: undefined

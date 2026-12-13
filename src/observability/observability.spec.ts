@@ -24,6 +24,7 @@ class FakeObservability implements ILoggerObservability {
   entrySize = 0
   stringLength = 0
   errors = 0
+  dropped = 0
   state: DeliveryState = {
     destinations: 1,
     failedInit: 0,
@@ -39,6 +40,10 @@ class FakeObservability implements ILoggerObservability {
     return this.errors
   }
 
+  destinationDroppedTotal(): number {
+    return this.dropped
+  }
+
   deliveryState(): DeliveryState {
     return this.state
   }
@@ -50,6 +55,7 @@ async function scrape(registry: Registry): Promise<string> {
 
 const TRUNCATED = 'bymax_logger_entries_truncated_total'
 const ERRORS = 'bymax_logger_destination_errors_total'
+const DROPPED = 'bymax_logger_destination_dropped_total'
 
 function sample(text: string, line: string): number | undefined {
   const match = text.split('\n').find((row) => row.startsWith(`${line} `))
@@ -83,6 +89,7 @@ describe('LoggerMetricsContributor', () => {
     expect(sample(text, `${TRUNCATED}{reason="max_entry_size"}`)).toBe(0)
     expect(sample(text, `${TRUNCATED}{reason="max_string_length"}`)).toBe(0)
     expect(sample(text, ERRORS)).toBe(0)
+    expect(sample(text, DROPPED)).toBe(0)
   })
 
   it('shows the counts of the logger, and only the growth since the last scrape is added', async () => {
@@ -90,21 +97,26 @@ describe('LoggerMetricsContributor', () => {
     observability.entrySize = 3
     observability.stringLength = 5
     observability.errors = 2
+    observability.dropped = 6
 
     const first = await scrape(registry)
     const second = await scrape(registry)
     observability.entrySize = 4
     observability.errors = 7
+    observability.dropped = 10
     const third = await scrape(registry)
 
     expect(sample(first, `${TRUNCATED}{reason="max_entry_size"}`)).toBe(3)
     expect(sample(first, `${TRUNCATED}{reason="max_string_length"}`)).toBe(5)
     expect(sample(first, ERRORS)).toBe(2)
+    expect(sample(first, DROPPED)).toBe(6)
     expect(sample(second, `${TRUNCATED}{reason="max_entry_size"}`)).toBe(3)
     expect(sample(second, ERRORS)).toBe(2)
+    expect(sample(second, DROPPED)).toBe(6)
     expect(sample(third, `${TRUNCATED}{reason="max_entry_size"}`)).toBe(4)
     expect(sample(third, `${TRUNCATED}{reason="max_string_length"}`)).toBe(5)
     expect(sample(third, ERRORS)).toBe(7)
+    expect(sample(third, DROPPED)).toBe(10)
   })
 
   it('keeps the label values to the closed set, whatever the counts', async () => {

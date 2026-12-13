@@ -288,7 +288,7 @@ const LOKI_MAX_BUFFERED = 10_000
 
 // `reportToStderrSafely` is the guarded helper defined in §3 — it lives in the
 // consumer's own module, not in this package, so there is nothing to import.
-export class LokiDestination implements ILogDestination {
+export class CustomLokiDestination implements ILogDestination {
   readonly name = 'loki'
   private buffer: string[] = []
   private flushTimer?: NodeJS.Timeout
@@ -870,7 +870,7 @@ export class PrismaPostgresDestination implements ILogDestination {
 ### AAA test pattern
 
 ```typescript
-describe('LokiDestination', () => {
+describe('CustomLokiDestination', () => {
   let fetchMock: jest.Mock
 
   beforeEach(() => {
@@ -880,7 +880,7 @@ describe('LokiDestination', () => {
 
   it('batches up to batchSize before flushing', async () => {
     // Arrange
-    const dest = new LokiDestination({
+    const dest = new CustomLokiDestination({
       url: 'http://loki/api/push',
       batchSize: 3,
       flushIntervalMs: 60_000
@@ -908,7 +908,7 @@ describe('LokiDestination', () => {
 
   it('fails soft on fetch error', async () => {
     fetchMock.mockRejectedValueOnce(new Error('network'))
-    const dest = new LokiDestination({ url: 'http://loki/api/push', batchSize: 1 })
+    const dest = new CustomLokiDestination({ url: 'http://loki/api/push', batchSize: 1 })
     dest.onInit()
     // Trigger flush via public API: write batchSize entries OR call onShutdown
     dest.write('{"a":1}\n') // batchSize=1 → flush
@@ -924,7 +924,7 @@ For high confidence, run the destination against a **real Loki/Datadog** via Tes
 ```typescript
 import { GenericContainer } from 'testcontainers'
 
-describe('LokiDestination (E2E)', () => {
+describe('CustomLokiDestination (E2E)', () => {
   let container: StartedTestContainer
 
   beforeAll(async () => {
@@ -934,7 +934,7 @@ describe('LokiDestination (E2E)', () => {
   afterAll(() => container.stop())
 
   it('actually delivers logs to Loki', async () => {
-    const dest = new LokiDestination({
+    const dest = new CustomLokiDestination({
       url: `http://localhost:${container.getMappedPort(3100)}/loki/api/v1/push`
     })
     // ... ...

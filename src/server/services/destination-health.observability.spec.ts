@@ -29,6 +29,59 @@ describe('DestinationHealth as the observability view of the logger', () => {
     })
   })
 
+  describe('the entries the destinations dropped themselves', () => {
+    const counting = (name: string, count: () => number): ILogDestination => ({
+      name,
+      write: () => undefined,
+      droppedTotal: count
+    })
+
+    it('starts at zero, and a destination that does not report counts as zero', () => {
+      const health = new DestinationHealth()
+      health.markHealthy(sink('plain'), 'info')
+
+      expect(health.destinationDroppedTotal()).toBe(0)
+    })
+
+    it('sums what every destination reports, a failed one included', () => {
+      const health = new DestinationHealth()
+      health.markHealthy(
+        counting('a', () => 4),
+        'info'
+      )
+      health.markHealthy(
+        counting('b', () => 3),
+        'info'
+      )
+      health.markFailed(
+        counting('c', () => 2),
+        'info'
+      )
+
+      expect(health.destinationDroppedTotal()).toBe(9)
+    })
+
+    it.each([
+      [
+        'throws',
+        () => {
+          throw new Error('boom')
+        }
+      ],
+      ['is not finite', () => Number.NaN],
+      ['is negative', () => -5]
+    ])('counts a destination whose report %s as zero', (_name, count) => {
+      const health = new DestinationHealth()
+      health.markHealthy(counting('bad', count), 'info')
+      health.markHealthy(
+        counting('good', () => 2),
+        'info'
+      )
+
+      expect(health.destinationDroppedTotal()).toBe(2)
+    })
+  })
+
   describe('the writes the destinations refused', () => {
     it('starts at zero', () => {
       expect(new DestinationHealth().destinationErrorTotal()).toBe(0)

@@ -232,12 +232,11 @@ describe('normalizeUrl', () => {
   })
 
   /*
-   * Only `?` delimits the query string; a `#` fragment is treated as a literal
-   * path character (real HTTP requests never carry one). The numeric id before
-   * the fragment is still normalized, the fragment is preserved.
+   * A client can send a `#` fragment, which Node hands over as written, so it is
+   * removed like a query and the numeric id before it is still normalized.
    */
-  it('should split on "?" only and preserve a fragment literally', () => {
-    expect(normalizeUrl('/users/123#section')).toBe('/users/:id#section')
+  it('should remove a fragment as it removes a query', () => {
+    expect(normalizeUrl('/users/123#section')).toBe('/users/:id')
   })
 
   /*

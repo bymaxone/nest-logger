@@ -40,10 +40,10 @@ import {
 import { matchesExcludePath } from '../utils/matches-exclude-path.util'
 import {
   normalizeUrl,
-  stripQueryString,
   scrubSecretSegments,
   withoutRequestSecretsIfText
 } from '../utils/normalize-url.util'
+import { redactUrlTarget } from '../utils/url-target.util'
 
 /** Lower bound of the HTTP success (2xx) range. */
 const HTTP_SUCCESS_MIN = 200
@@ -109,7 +109,7 @@ export class HttpLoggingInterceptor implements NestInterceptor {
     const { method, url, ip } = req
 
     // Excluded paths (health checks, metrics) get no access entry.
-    if (this.isExcluded(stripQueryString(url))) {
+    if (this.isExcluded(redactUrlTarget(url))) {
       return next.handle()
     }
 
@@ -124,7 +124,7 @@ export class HttpLoggingInterceptor implements NestInterceptor {
       // Query string stripped: it may carry secrets (reset tokens, OAuth codes)
       // that Pino's path-based redaction cannot scrub from a string value. The
       // raw (un-normalized) path is kept for per-request debugging.
-      fullUrl: scrubSecretSegments(stripQueryString(url), this.secretPathSegments),
+      fullUrl: scrubSecretSegments(redactUrlTarget(url), this.secretPathSegments),
       ip,
       userAgent
     })

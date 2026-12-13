@@ -33,6 +33,14 @@
       "types": "./dist/observability/index.d.ts",
       "default": "./dist/observability/index.mjs"
     },
+    "./loki": {
+      "types": "./dist/loki/index.d.ts",
+      "default": "./dist/loki/index.mjs"
+    },
+    "./admin": {
+      "types": "./dist/admin/index.d.ts",
+      "default": "./dist/admin/index.mjs"
+    },
     "./package.json": "./package.json"
   },
   "main": "./dist/server/index.mjs",
@@ -51,10 +59,12 @@
     "check:property-path": "node scripts/check-have-property-path.mjs",
     "check:suppressions": "node scripts/check-suppressions-baseline.mjs",
     "clean": "rm -rf dist coverage",
+    "check:admin-types": "node scripts/check-admin-types.mjs",
+    "check:admin-readonly": "node scripts/check-admin-readonly.mjs",
     "check:socket-gate": "node scripts/check-socket-gate.mjs",
     "check:trufflehog-version": "node scripts/check-trufflehog-version.mjs",
     "format:check": "prettier --check .",
-    "lint": "eslint --max-warnings 0 src scripts test bench '*.config.ts' '*.config.mjs' '*.config.cjs' && pnpm check:socket-gate && pnpm check:spec-headers && node --test scripts/check-spec-headers.test.mjs && node --test scripts/check-suppressions-baseline.test.mjs && pnpm check:property-path && node --test scripts/check-have-property-path.test.mjs && node --test scripts/check-dist-fresh.test.mjs && node --test scripts/generate-glyph-letters.test.mjs && node --test scripts/entry-guards.test.mjs && node --test scripts/check-mutation-directives.test.mjs && node scripts/check-trufflehog-version.mjs && node --test scripts/check-trufflehog-version.test.mjs && node --test scripts/git-env-isolation.test.mjs",
+    "lint": "eslint --max-warnings 0 src scripts test bench '*.config.ts' '*.config.mjs' '*.config.cjs' && pnpm check:socket-gate && pnpm check:admin-readonly && node --test scripts/check-admin-readonly.test.mjs && pnpm check:admin-types && node --test scripts/check-admin-types.test.mjs && pnpm check:spec-headers && node --test scripts/check-spec-headers.test.mjs && node --test scripts/check-suppressions-baseline.test.mjs && pnpm check:property-path && node --test scripts/check-have-property-path.test.mjs && node --test scripts/check-dist-fresh.test.mjs && node --test scripts/generate-glyph-letters.test.mjs && node --test scripts/entry-guards.test.mjs && node --test scripts/check-mutation-directives.test.mjs && node scripts/check-trufflehog-version.mjs && node --test scripts/check-trufflehog-version.test.mjs && node --test scripts/git-env-isolation.test.mjs",
     "lint:fix": "eslint src scripts test bench '*.config.ts' '*.config.mjs' '*.config.cjs' --fix",
     "mutation": "stryker run",
     "mutation:full": "node -e \"require('node:fs').rmSync('reports/stryker-incremental.json',{force:true,recursive:true})\" && stryker run",

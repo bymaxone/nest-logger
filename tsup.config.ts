@@ -67,5 +67,36 @@ export default defineConfig([
     splitting: false,
     treeshake: true,
     sourcemap: false
+  },
+  // Loki entry — the destination that ships entries to Grafana Loki. It needs no peer of its own: it
+  // sends with the global `fetch`, and reads the logger types only.
+  {
+    entry: { 'loki/index': 'src/loki/index.ts' },
+    format: ['esm'],
+    dts: true,
+    tsconfig: 'tsconfig.build.json',
+    outDir: 'dist',
+    outExtension: () => ({ js: '.mjs' }),
+    external: [/^@nestjs\//, 'reflect-metadata', '@bymax-one/nest-logger'],
+    target: 'node26',
+    clean: false,
+    splitting: false,
+    treeshake: true,
+    sourcemap: false
+  },
+  // Admin entry — the read-only log query module. It needs the Nest peers and the global `fetch` only.
+  {
+    entry: { 'admin/index': 'src/admin/index.ts' },
+    format: ['esm'],
+    dts: true,
+    tsconfig: 'tsconfig.build.json',
+    outDir: 'dist',
+    outExtension: () => ({ js: '.mjs' }),
+    external: [/^@nestjs\//, 'reflect-metadata', 'rxjs', '@bymax-one/nest-logger'],
+    target: 'node26',
+    clean: false,
+    splitting: false,
+    treeshake: true,
+    sourcemap: false
   }
 ])
