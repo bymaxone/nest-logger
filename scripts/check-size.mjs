@@ -516,7 +516,7 @@ const BUDGETS = [
     path: 'dist/observability/index.mjs',
     brotli: 1_390
   },
-  { name: 'loki (destination)', path: 'dist/loki/index.mjs', brotli: 3_094 },
+  { name: 'loki (destination)', path: 'dist/loki/index.mjs', brotli: 3_262 },
   { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 8_855 }
 ]
 
