@@ -96,7 +96,7 @@ function toNanos(time: unknown): string {
 function classify(line: string): { level: string; ts: string } {
   try {
     const parsed: unknown = JSON.parse(line)
-    // `Object()` hands back the value itself only for an object: `null` and primitives do not pass.
+    // Only an object is its own `Object()`.
     if (Object(parsed) !== parsed || Array.isArray(parsed)) {
       return { level: LOKI_LEVEL_UNPARSED, ts: toNanos(undefined) }
     }
@@ -199,8 +199,7 @@ export class LokiDestination implements ILogDestination {
     clearInterval(this.timer)
     this.timer = undefined
     const deadline = AbortSignal.timeout(this.opts.shutdownTimeoutMs)
-    // The signal needs a turn of the event loop to fire; a `fetch` that never gives one up is
-    // bounded by the clock instead.
+    // The clock bounds a `fetch` that never yields a turn for the signal to fire.
     const until = performance.now() + this.opts.shutdownTimeoutMs
     const expired = new Promise<void>((resolve) => {
       deadline.addEventListener('abort', () => resolve())
@@ -257,7 +256,7 @@ export class LokiDestination implements ILogDestination {
       values
     }))
     const timeout = AbortSignal.timeout(this.opts.timeoutMs)
-    const signal = extra === undefined ? timeout : AbortSignal.any([timeout, extra])
+    const signal = extra ? AbortSignal.any([timeout, extra]) : timeout
     const answer = await this.post(JSON.stringify({ streams }), signal)
     // A throw, a rejection, a timeout and a promise baseline that does not hold leave the verdict at retry.
     this.retryAt = answer === 'retry' ? performance.now() + this.opts.flushIntervalMs : 0
@@ -279,28 +278,28 @@ export class LokiDestination implements ILogDestination {
     const verdict: { value: Verdict } = { value: 'retry' }
     await tag(
       new IntrinsicPromise<void>((resolve) => {
-        // An injected `fetch` may ignore the signal: the wait ends on it all the same.
-        signal.addEventListener('abort', () => resolve())
-        awaitOutcome(
-          async () => {
-            const response = await this.send(this.endpoint, {
-              method: 'POST',
-              headers: this.headers,
-              body,
-              redirect: 'manual',
-              signal
-            })
-            verdict.value = verdictOf(response)
-            // Nothing reads the body, and an unread one holds its socket.
-            awaitOutcome(
-              () => response.body?.cancel(),
-              () => undefined
-            )
-          },
-          () => {
-            resolve()
-          }
-        )
+        // A `fetch` may ignore the signal, so the wait ends on it too. A listener left there
+        // would keep the batch until the signal fires.
+        const end = (): void => {
+          signal.removeEventListener('abort', end)
+          resolve()
+        }
+        signal.addEventListener('abort', end)
+        awaitOutcome(async () => {
+          const response = await this.send(this.endpoint, {
+            method: 'POST',
+            headers: this.headers,
+            body,
+            redirect: 'manual',
+            signal
+          })
+          verdict.value = verdictOf(response)
+          // Nothing reads the body, and an unread one holds its socket.
+          awaitOutcome(
+            () => response.body?.cancel(),
+            () => undefined
+          )
+        }, end)
       })
     )
     return verdict.value

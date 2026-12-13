@@ -2,13 +2,15 @@
  * Pins LokiDestination: stream labels, batching, bounded buffer, failure handling and shutdown flush.
  * Layer: server, tests. The loki subpath.
  */
+import { getEventListeners } from 'node:events'
+
 import { LokiDestination } from './loki.destination'
 
 interface Pushed {
   streams: { stream: Record<string, string>; values: [string, string][] }[]
 }
 
-type Call = [string, { body: string; headers: Record<string, string> }]
+type Call = [string, { body: string; headers: Record<string, string>; signal: AbortSignal }]
 
 function okFetch(): { fetch: jest.Mock<Promise<Response>, Call>; bodies: () => Pushed[] } {
   const fetch = jest.fn<Promise<Response>, Call>(async () => new Response(null, { status: 204 }))
@@ -21,8 +23,9 @@ function okFetch(): { fetch: jest.Mock<Promise<Response>, Call>; bodies: () => P
 const line = (level: string, time = '2026-12-11T10:00:00.123Z', extra = ''): string =>
   `{"level":"${level}","time":"${time}","msg":"m${extra}"}\n`
 
-// A shutdown that loops without yielding starves every timer, the test timeout included. Each turn
-// of that loop races a promise, so a cap on the races turns a spin into a failure.
+// A shutdown that loops without yielding starves every timer, the test timeout included. The turns
+// that wait for a push under way race a promise, so a cap on the races turns a spin there into a
+// failure.
 const race = Promise.race.bind(Promise)
 let watchdog: jest.SpyInstance
 beforeEach(() => {
@@ -689,6 +692,17 @@ describe('LokiDestination bounds and identity', () => {
     await d.onShutdown()
     expect(fetch.mock.calls.length).toBeGreaterThan(1)
   }, 2000)
+
+  it('lets go of the signal of a push that was answered', async () => {
+    // Protects the memory of the host: a listener left on the signal keeps the whole batch alive
+    // until timeoutMs, outside the bound of the buffer.
+    const { fetch } = okFetch()
+    const d = new LokiDestination({ ...options, batchSize: 1, fetch })
+    d.write(line('info'))
+    await d.onShutdown()
+    const signal = fetch.mock.calls[0]?.[1].signal as AbortSignal
+    expect(getEventListeners(signal, 'abort')).toHaveLength(0)
+  })
 
   it('stops at its deadline while each push succeeds and logs another entry', async () => {
     // Protects shutdown from a fetch that answers without I/O and logs through this destination:
