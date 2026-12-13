@@ -58,13 +58,13 @@ The library has **zero direct dependencies**: every package arrives as a peer de
 - ✅ **HTTP access log before guards**: 401/403/429 and 404 are logged, URLs normalized, query stripped
 - ✅ **Pluggable destinations** with managed lifecycle; a failing sink never reaches the app
 - ✅ **Dev-friendly output**: opt-in `PrettyDevDestination` with a configurable view
-- ✅ **Zero runtime dependencies**, two subpath exports, strict TypeScript, 100% coverage and mutation score
+- ✅ **Zero runtime dependencies**, optional subpath exports, strict TypeScript, 100% coverage and mutation score
 
 ---
 
 ## 📦 Subpath Exports
 
-One package, five entry points — import only what your app needs:
+One package, separate entry points — import only what your app needs:
 
 | Subpath           | Import                                 | Purpose                                                                                                                                                           |                              Dependencies                               |
 | ----------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------: |
@@ -72,7 +72,7 @@ One package, five entry points — import only what your app needs:
 | **Shared**        | `@bymax-one/nest-logger/shared`        | Types, constants, the log-key regex — `LogLevel`, `LogEntry`, `ServiceMetadata`, `ResolvedServiceMetadata`, `EmittedServiceResource`, `EmittedDeploymentResource` |                                  None                                   |
 | **Observability** | `@bymax-one/nest-logger/observability` | The Prometheus counters and the readiness check of the logger, for `@bymax-one/nest-core` (see [Metrics and health](#-metrics-and-health))                        | `@bymax-one/nest-core` and `@prometheus-io/client`, both optional peers |
 | **Loki**          | `@bymax-one/nest-logger/loki`          | `LokiDestination`: ships entries to Grafana Loki in batches (see [Shipping to Loki](#-shipping-to-loki-and-reading-it-back))                                      |                                  None                                   |
-| **Admin**         | `@bymax-one/nest-logger/admin`         | `BymaxLoggerAdminModule`, `LogQueryService` and `describeLoggingPolicy`: read-only queries over the Loki store                                                    |                                  None                                   |
+| **Admin**         | `@bymax-one/nest-logger/admin`         | `BymaxLoggerAdminModule`, `LogQueryService` and `describeLoggingPolicy`: read-only queries over the Loki store                                                    |                                NestJS 12                                |
 
 ```
 shared (zero deps)
@@ -378,7 +378,7 @@ The levels are `info` for `HTTP_REQUEST_START`, `HTTP_REQUEST_SUCCESS` and `HTTP
 
 `HTTP_REQUEST_START` is emitted **before guards**, so it carries no `userId`: authentication runs in a guard and there is no principal yet. The acting user is on the terminal entry. Both entries carry the same `requestId`.
 
-URLs are normalized (`/users/550e8400-e29b-41d4-a716-446655440000` becomes `/users/:id`) so label cardinality stays bounded. The **query string is stripped** from every logged URL and from the message of a logged exception, because a magic-link token in a query parameter is a secret no key-name redaction can scrub out of a string. Only a literal `?` starts a query. A path segment that looks like a credential (a long hex value, a JWT, an opaque token, an email address, or a dotted token such as `ya29.…` or `v4.local.…` of which any dot-separated part is a long opaque token) is written as `:redacted` in `url`, `fullUrl` and the not-found message, and `http.secretPathSegments` adds your own patterns. `fullUrl` is the raw path without its query and with those segments replaced, not the request as received. A long camelCase or Pascal-case name cannot be told from a token and is replaced too. A secret the rules cannot see, such as `;jsessionid=...` in a segment, stays in `url`, and the message of a 5xx error is the application's own text, which is not scrubbed. The same holds for a `#fragment`, and user info (`user:password@`) is written as `REDACTED:REDACTED@`; a password that holds an unencoded `/` or `\` is not recognised, and a URL written as free text in a message of your own is not changed.
+URLs are normalized (`/users/550e8400-e29b-41d4-a716-446655440000` becomes `/users/:id`) so label cardinality stays bounded. The **query string is stripped** from every logged URL and from the message of a logged exception, because a magic-link token in a query parameter is a secret no key-name redaction can scrub out of a string. Only a literal `?` starts a query. A path segment that looks like a credential (a long hex value, a JWT, an opaque token, an email address, or a dotted token such as `ya29.…` or `v4.local.…` of which any dot-separated part is a long opaque token) is written as `:redacted` in `url`, `fullUrl` and the not-found message, and `http.secretPathSegments` adds your own patterns. `fullUrl` is the raw path without its query or fragment and with those segments replaced, not the request as received. A long camelCase or Pascal-case name cannot be told from a token and is replaced too. A secret the rules cannot see, such as `;jsessionid=...` in a segment, stays in `url`, and the message of a 5xx error is the application's own text, which is not scrubbed. A `#fragment` is removed like the query, and user info (`user:password@`) is written as `REDACTED:REDACTED@`; a password that holds an unencoded `/` or `\` is not recognised, and a URL written as free text in a message of your own is not changed.
 
 For a body that does not parse (`entity.parse.failed`), one the parser's `verify` refuses (`entity.verify.failed`), or an unsupported content encoding or charset, `HTTP_EXCEPTION_HANDLED` carries a fixed message and the parser `type` in `bodyParserType`, because the parser's message can quote what the client sent. While `HttpExceptionFilter` is registered it also writes the response: an `HttpException` keeps its own body, a thrown value that exposes a 4xx status becomes `{ statusCode, message }`, and any other error becomes `500 { statusCode: 500, message: 'Internal server error' }`; the application owns the response only when it registers no such filter. A plain `HttpException`, not a subclass, whose response and status are those of a `cause` that exposes a 4xx does not keep its own body, and that is how NestJS 12 rebuilds some parser errors. It is answered `{ statusCode, message }`, with a fixed message for an unsupported encoding or charset. The access log, the logging interceptor, the unexpected-error sink and the Nest-style methods of `PinoLoggerService` write the same fixed log message for those parser errors, and so does the error serializer for one kept as the `cause` of another error. That does not cover a parser error you pass to `errorStructured` or as a field, what your own `toJSON` returns, one you keep in a field of your own error other than `cause` or `errors` (`original`, for one), which can be written with its `body`, the message of a parser error whose status is 500 or more, including what your `verify` wrote in it, nor what nothing walks: a field or child binding with every redaction off, and the message, placeholders and child bindings of the raw logger under `redactStrategy: 'paths'`. A 4xx `http-errors` error with `expose: false` that a middleware passes to `next()` counts as any other error, although NestJS 12 rebuilds it as an `HttpException`. The malformed-JSON case needs the Express adapter, whose exception keeps the parser error as its `cause`. The Fastify adapter is not supported: measured with `@nestjs/platform-fastify` 11.2.9 (Fastify 5.12.8), the same malformed body reaches `HTTP_EXCEPTION_HANDLED` with Fastify's own message and no `bodyParserType`, and the filter's response fails with `res.status(...).json is not a function`. A parser mounted after `app.init()` sits behind the router, so it never runs for a route that matches: that route handles the request without a parsed body (measured: a malformed JSON body to a route answered `201`, and no `HTTP_EXCEPTION_HANDLED` entry was written).
 
@@ -834,7 +834,7 @@ Providers are singletons: `AsyncLocalStorage` delivers per-request context witho
 
 ## 📮 Shipping to Loki and reading it back
 
-Two optional subpaths, `@bymax-one/nest-logger/loki` and `@bymax-one/nest-logger/admin`, add Grafana Loki as a destination and a read-only way to query what it holds. Neither is imported by the main entry, and neither adds a dependency: both use the global `fetch`.
+The optional subpaths `@bymax-one/nest-logger/loki` and `@bymax-one/nest-logger/admin`, add Grafana Loki as a destination and a read-only way to query what it holds. Neither is imported by the main entry, and neither adds a dependency: both use the global `fetch`.
 
 ### `LokiDestination`
 
@@ -854,11 +854,11 @@ BymaxLoggerModule.forRoot({
 })
 ```
 
-A listed destination **replaces** stdout, so keep stdout beside Loki by listing both, `destinations: [new DefaultStdoutDestination(), new LokiDestination({ ... })]`: a container runtime still collects the lines while the store is down. Entries are pushed in batches (`batchSize` 100, `flushIntervalMs` 5000, `bufferLimit` 10000, `timeoutMs` 10000, `shutdownTimeoutMs` 5000) to `<url>/loki/api/v1/push`; the shutdown hook flushes what is held within `shutdownTimeoutMs`. Each of these five is a positive integer of at most 2147483647; anything else is refused when the destination is built.
+A listed destination **replaces** stdout, so keep stdout beside Loki by listing both, `destinations: [new DefaultStdoutDestination(), new LokiDestination({ ... })]`: a container runtime still collects the lines while the store is down. Entries are pushed in batches (`batchSize` 100, `flushIntervalMs` 5000, `bufferLimit` 10000, `timeoutMs` 10000, `shutdownTimeoutMs` 5000) to `<url>/loki/api/v1/push`; the shutdown hook tries to flush what is held within `shutdownTimeoutMs`. Each of these is a positive integer of at most 2147483647; anything else is refused when the destination is built.
 
-- **Labels are low cardinality by construction**: `service_name`, `deployment_environment` and `level`, named by `LOKI_SERVICE_LABEL`, `LOKI_DEPLOYMENT_LABEL` and `LOKI_LEVEL_LABEL` from `/shared` (`LOKI_STREAM_LABELS` lists all three). A line with no level is labelled `unknown` (`LOKI_LEVEL_UNKNOWN`) and a line that is not a JSON object `unparsed` (`LOKI_LEVEL_UNPARSED`). Everything else stays in the line.
+- **Labels are low cardinality by construction**: `service_name`, `deployment_environment` and `level`, named by `LOKI_SERVICE_LABEL`, `LOKI_DEPLOYMENT_LABEL` and `LOKI_LEVEL_LABEL` from `/shared` (`LOKI_STREAM_LABELS` lists them). A line with no level is labelled `unknown` (`LOKI_LEVEL_UNKNOWN`) and a line that is not a JSON object `unparsed` (`LOKI_LEVEL_UNPARSED`). Everything else stays in the line.
 - **A failing Loki never reaches the application.** A 5xx, a 429 or a network failure re-queues the batch; a 4xx drops it. Past `bufferLimit` the oldest entry held is dropped. Each drop is counted (`droppedTotal()`, exposed as `bymax_logger_destination_dropped_total`, see [Metrics](#metrics)) and the first one writes one `LOGGER_LOKI_DROPPED` line to stdout without any entry content, and the next one is reported again after a successful push. The credential is never logged.
-- **Redaction applies first.** The destination receives the line the logger already redacted. Entries sent to Loki through an OpenTelemetry exporter instead do not pass through it: in a measured OTLP push the level was structured metadata, not a stream label, and the service label was `service_name`.
+- **Redaction applies first.** The destination receives the line the logger already redacted. Entries sent to Loki through an OpenTelemetry exporter instead do not pass through this destination: in a measured OTLP push the level was structured metadata, not a stream label, and the service label was `service_name`.
 - Options: `LokiDestinationOptions`; a replacement transport is typed `LokiFetch`.
 
 ### `BymaxLoggerAdminModule`
@@ -884,7 +884,7 @@ export class AdminLogsModule {}
 > [!WARNING]
 > `LogQueryService` returns your logs. Wire it behind your own authentication and authorization; a route that exposes it without a guard publishes the logs of the service.
 
-`LogQueryService` has four methods:
+`LogQueryService` methods:
 
 | Method                 | Returns                                                                            |
 | ---------------------- | ---------------------------------------------------------------------------------- |
@@ -912,7 +912,7 @@ export class AdminLogsModule {}
 
 #### Query parameters
 
-`from` and `to` (a `Date` or epoch milliseconds, half-open) and `signal` are read by every method. `queryEntries` and `countByLevel` also take:
+`from` and `to` (a `Date` or epoch milliseconds, half-open) and `signal` are read by every method that takes a window. `queryEntries` and `countByLevel` also take:
 
 | Parameter   | Matches                                                                |
 | ----------- | ---------------------------------------------------------------------- |
@@ -926,7 +926,7 @@ export class AdminLogsModule {}
 
 #### Results
 
-An entry is typed: `timestampNs` (the store's nanoseconds, as text, since a number of that size is not safe in a double), `time` (ISO 8601), `level`, `msg`, `service`, `isLevelIndexed`, and, when the line carries them, `deployment`, `context`, `trace_id`, `span_id`, `trace_flags`, `requestId`, `method`, `url`, `statusCode`, `duration`, `ip`, `userAgent`, `errorType` and `errorMessage`. **The stored line is not returned**: a member with no place above is left out. A line that is not a JSON object is returned as `msg` with level `unparsed`.
+An entry is typed: `timestampNs` (the store's nanoseconds, as text, since a number of that size is not safe in a double), `time` (ISO 8601), `level`, `msg`, `service`, `isLevelIndexed`, and, when the line carries them, `deployment`, `context`, `trace_id`, `span_id`, `trace_flags`, `requestId`, `method`, `url`, `statusCode`, `duration`, `ip`, `userAgent`, `errorType` and `errorMessage`. A member with no place above is left out. A line that is not a JSON object is returned whole as `msg`.
 
 `countByLevel` counts entries per level label; `unindexed` counts the ones in streams with no level label, which a `levels` filter cannot reach. `isComplete: false` means the store limited the scan, so the numbers are a floor. `errorTypes` are the class names found in the window's lines, under the `selector`.
 
@@ -977,12 +977,12 @@ It does not authenticate or authorize, does not write to or delete from the stor
 > [!WARNING]
 > Entries carry personal data of the people who used your service (identifiers, user agents, messages your code wrote). Sending them off your network, or showing them to more people than the store already does, is a decision with legal weight where you operate.
 
-| Code                       | Status | When                                                                    |
-| -------------------------- | :----: | ----------------------------------------------------------------------- |
-| `logger.store_unavailable` |  503   | The store cannot be reached, answers an error or exceeds a bound        |
-| `logger.invalid_query`     |  400   | A parameter is malformed, a label is not allowed or the cursor is wrong |
-| `logger.limit_exceeded`    |  400   | The window or the limit is over its bound                               |
-| `logger.not_configured`    |  503   | The module has no `storeUrl`                                            |
+| Code                       | Status | When                                                             |
+| -------------------------- | :----: | ---------------------------------------------------------------- |
+| `logger.store_unavailable` |  503   | The store cannot be reached, answers an error or exceeds a bound |
+| `logger.invalid_query`     |  400   | A parameter is malformed or the cursor is wrong                  |
+| `logger.limit_exceeded`    |  400   | A parameter is over its bound                                    |
+| `logger.not_configured`    |  503   | The module has no `storeUrl`                                     |
 
 Each is an `HttpException` (`LogStoreUnavailableException`, `InvalidLogQueryException`, `LogQueryLimitExceededException`, `LogStoreNotConfiguredException`, all `LogQueryException`) whose body is `{ code, message, details? }`; `details` names the parameter, never its value. The codes are `LOG_QUERY_ERROR_CODES` (`LogQueryErrorCode`) and `LogQueryErrorDetails` types the details. Options that are out of range throw `InvalidLoggerAdminOptionError` at startup.
 
@@ -1012,11 +1012,11 @@ export class AppModule {}
 
 ### Metrics
 
-| Name                                     | Type    | Labels                                          | Meaning                                                                                                                                         |
-| ---------------------------------------- | ------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bymax_logger_entries_truncated_total`   | counter | `reason`: `max_entry_size`, `max_string_length` | Fields of a log entry cut or replaced for a size bound; one field counts once (see `truncatedTotal`)                                            |
-| `bymax_logger_destination_errors_total`  | counter | none                                            | Writes to a log destination that threw or rejected; an entry dropped for want of queue room is not one                                          |
-| `bymax_logger_destination_dropped_total` | counter | none                                            | Entries a destination dropped, over its buffer or refused by its store as invalid; only a destination that defines `droppedTotal()` contributes |
+| Name                                     | Type    | Labels                                          | Meaning                                                                                                                              |
+| ---------------------------------------- | ------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `bymax_logger_entries_truncated_total`   | counter | `reason`: `max_entry_size`, `max_string_length` | Fields of a log entry cut or replaced for a size bound; one field counts once (see `truncatedTotal`)                                 |
+| `bymax_logger_destination_errors_total`  | counter | none                                            | Writes to a log destination that threw or rejected; an entry dropped for want of queue room is not one                               |
+| `bymax_logger_destination_dropped_total` | counter | none                                            | Entries a destination dropped, over its buffer or refused by its store; only a destination that defines `droppedTotal()` contributes |
 
 The counters read the logger's own counts at scrape time, so a log call costs no more than before and each scrape adds the growth since the previous one. Both `reason` series exist from the first scrape, at zero. The label values are a closed set; no destination name, field name or message is ever a label.
 
