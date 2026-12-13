@@ -711,3 +711,65 @@ describe('ownFieldForLog', () => {
     expect(Object.keys(node)).toStrictEqual(['name', 'message', 'stack', 'code'])
   })
 })
+
+describe('sanitizeError on a parser error below the top', () => {
+  const parserError = (): Error =>
+    Object.assign(new SyntaxError('Unexpected token in "SECRET"'), {
+      status: 400,
+      expose: true,
+      type: 'entity.parse.failed',
+      body: 'SECRET'
+    })
+
+  it.each([
+    ['the cause', new Error('outer', { cause: parserError() })],
+    ['an aggregated error', new AggregateError([parserError()], 'outer')]
+  ])('writes the fixed text in place of %s', (_name, error) => {
+    const written = JSON.stringify(sanitizeError(error))
+
+    expect(written).toContain('request body could not be parsed')
+    expect(written).not.toContain('SECRET')
+  })
+
+  it('writes one passed directly as it is, which is the choice of the caller', () => {
+    expect(sanitizeError(parserError()).message).toBe('Unexpected token in "SECRET"')
+  })
+})
+
+describe('ownFieldForLog on a link to a parser error', () => {
+  // With errors walked as data the own field is what reaches the line, so it is replaced here.
+  it.each(['cause', 'errors'])('writes the fixed text for one under %s', (key) => {
+    const error = Object.assign(new SyntaxError('Unexpected token in "secret"'), {
+      status: 400,
+      expose: true,
+      type: 'entity.parse.failed',
+      body: 'secret'
+    })
+    const value: unknown = key === 'errors' ? [error] : error
+
+    const written = ownFieldForLog(new Error('import failed'), key, value, {
+      safe: false,
+      names: new Set<string>()
+    })
+
+    const link = (key === 'errors' ? (written as unknown[])[0] : written) as Error
+    expect(link.message).toBe('request body could not be parsed')
+  })
+})
+
+describe('sanitizeError on a very long aggregate list', () => {
+  /** The list is read for the members that are written, not converted whole and thrown away. */
+  it('reads only the members it writes', () => {
+    let reads = 0
+    const members = new Proxy(new Array<unknown>(1_000), {
+      get(target, key): unknown {
+        if (typeof key === 'string' && /^\d+$/.test(key)) reads++
+        return Reflect.get(target, key)
+      }
+    })
+
+    sanitizeError(Object.assign(new Error('wrapper'), { errors: members }))
+
+    expect(reads).toBeLessThanOrEqual(11)
+  })
+})

@@ -4,16 +4,23 @@
  * Pins `readRebuiltClientError`: only the `HttpException` the adapter builds is read back.
  * Pins `readRebuiltHiddenError`: only the `HttpException` the adapter builds for a hidden error.
  * Pins `readRebuiltParserError`: a parser cause is read only when the exception repeats its message.
+ * Pins `withoutParserText`: a parser error gives way to the fixed text, and any other error is kept.
+ * Pins `linkWithoutParserText`: the same holds for a `cause` and for a list of `errors`, and a
+ * list is replaced only when one of its members is.
+ * Pins `optionsWithoutParserText`: the same holds for the `cause` inside `options`.
  *
  * Layer: server, utils, tests.
  */
 import { BadRequestException, HttpException } from '@nestjs/common'
 
 import {
+  linkWithoutParserText,
+  optionsWithoutParserText,
   readExposedClientError,
   readRebuiltClientError,
   readRebuiltHiddenError,
-  readRebuiltParserError
+  readRebuiltParserError,
+  withoutParserText
 } from './exposed-client-error.util'
 
 describe('readExposedClientError', () => {
@@ -289,5 +296,166 @@ describe('readRebuiltHiddenError', () => {
     })
 
     expect(readRebuiltHiddenError(exception)).toBeUndefined()
+  })
+})
+
+describe('withoutParserText', () => {
+  const parserError = (): Error =>
+    Object.assign(new SyntaxError('Unexpected token in "X"'), {
+      status: 400,
+      expose: true,
+      type: 'entity.parse.failed',
+      body: 'X'
+    })
+  const cause = parserError()
+
+  it.each([
+    ['the error of the parser', parserError()],
+    ['the exception the adapter rebuilds', new HttpException(cause.message, 400, { cause })],
+    [
+      'an exception that repeats the message of its cause',
+      new BadRequestException(cause.message, { cause })
+    ]
+  ])('stands the fixed text in for %s', (_name, error) => {
+    const loggable = withoutParserText(error)
+
+    expect(loggable.message).toBe('request body could not be parsed')
+    expect(loggable.stack).toBe('Error: request body could not be parsed')
+    expect(Object.keys(loggable)).toEqual([])
+    expect(loggable.cause).toBeUndefined()
+  })
+
+  it.each([
+    ['an ordinary error', new Error('m')],
+    [
+      'an exposed client error of no known type',
+      Object.assign(new Error('m'), { status: 413, expose: true })
+    ],
+    ['an exception of the application', new BadRequestException('refused', { cause })]
+  ])('keeps %s', (_name, error) => {
+    expect(withoutParserText(error)).toBe(error)
+  })
+})
+
+describe('withoutParserText, on a value that cannot be read', () => {
+  it('keeps it, without throwing', () => {
+    const hostile = new Error('m')
+    Object.defineProperty(hostile, 'type', {
+      get: () => {
+        throw new Error('hostile')
+      }
+    })
+
+    expect(withoutParserText(hostile)).toBe(hostile)
+  })
+})
+
+describe('linkWithoutParserText', () => {
+  const parser = (): Error =>
+    Object.assign(new SyntaxError('Unexpected token in "secret"'), {
+      status: 400,
+      expose: true,
+      type: 'entity.parse.failed',
+      body: 'secret'
+    })
+
+  // One parser error, alone or in a list, gives way to the fixed text.
+  it('replaces a parser error, alone and as a member of a list', () => {
+    const other = new Error('kept')
+
+    const alone = linkWithoutParserText(parser()) as Error
+    const list = linkWithoutParserText([other, parser(), 'text']) as unknown[]
+
+    expect(alone.message).toBe('request body could not be parsed')
+    expect(list).toHaveLength(3)
+    expect(list[0]).toBe(other)
+    expect((list[1] as Error).message).toBe('request body could not be parsed')
+    expect(list[2]).toBe('text')
+  })
+
+  // Identity is kept, so the walk sees the objects the application built.
+  it.each([
+    ['another error', new Error('kept')],
+    ['a list with no parser error', [new Error('kept'), 'text']],
+    ['a plain object', { message: 'kept' }],
+    ['text', 'kept'],
+    ['nothing', undefined]
+  ])('returns %s as it is', (_name, value) => {
+    expect(linkWithoutParserText(value)).toBe(value)
+  })
+
+  // The members are what gets written, so a `map` of the list's own decides nothing.
+  it('reads the members of a list by index', () => {
+    const list = Object.assign([parser()], { map: (): string[] => [] })
+
+    const written = linkWithoutParserText(list) as Error[]
+
+    expect(written.map((error) => error.message)).toEqual(['request body could not be parsed'])
+  })
+
+  // A list that cannot be read is left to the walk, which guards its own reads.
+  it('returns a list that cannot be read as it is', () => {
+    const hostile = new Proxy([1], {
+      get(): never {
+        throw new Error('no')
+      }
+    })
+
+    expect(linkWithoutParserText(hostile)).toBe(hostile)
+  })
+})
+
+describe('linkWithoutParserText on a long list', () => {
+  /** The function makes one pass over the list it is given. */
+  it('reads each member once', () => {
+    let reads = 0
+    const members = new Proxy(['a', 'b', 'c'], {
+      get(target, key): unknown {
+        if (typeof key === 'string' && /^\d+$/.test(key)) reads++
+        return Reflect.get(target, key)
+      }
+    })
+
+    expect(linkWithoutParserText(members)).toBe(members)
+    expect(reads).toBe(3)
+  })
+})
+
+describe('optionsWithoutParserText', () => {
+  const parser = (): Error =>
+    Object.assign(new SyntaxError('Unexpected token in "secret"'), {
+      status: 400,
+      expose: true,
+      type: 'entity.parse.failed',
+      body: 'secret'
+    })
+
+  // The cause gives way to the fixed text, and what else the options hold stays.
+  it('replaces a parser error kept as the cause', () => {
+    const written = optionsWithoutParserText({ cause: parser(), description: 'kept' }) as {
+      cause: Error
+      description: string
+    }
+
+    expect(written.cause.message).toBe('request body could not be parsed')
+    expect(written.description).toBe('kept')
+  })
+
+  // Identity is kept, and a value that cannot be read is left to the walk.
+  it.each([
+    ['options with another cause', { cause: new Error('kept') }],
+    ['options with no cause', { description: 'kept' }],
+    ['text', 'kept'],
+    ['nothing', undefined],
+    [
+      'options whose cause cannot be read',
+      {
+        get cause(): never {
+          throw new Error('hostile')
+        }
+      }
+    ]
+  ])('returns %s as it is', (_name, value) => {
+    expect(optionsWithoutParserText(value)).toBe(value)
   })
 })

@@ -27,6 +27,11 @@ import {
 import { splitCensoredHeader } from './censor-stack-header.util'
 import { readStackText } from './error-stack-text.util'
 import { escapeControlCharacters } from './escape-log-text.util'
+import {
+  linkWithoutParserText,
+  optionsWithoutParserText,
+  withoutParserText
+} from './exposed-client-error.util'
 import { hideMessagesInStack } from './hide-message-in-stack.util'
 import { isError } from './is-error.util'
 import {
@@ -409,6 +414,8 @@ export function ownFieldForLog(
   if (!allowsOwnField(policy, key)) return OMIT_OWN_FIELD
   if (ARGUMENT_FIELDS.has(lowerCase(key))) return OMIT_OWN_FIELD
   if (DATABASE_VALUE_FIELDS.has(key) && isDatabaseError(source)) return OMIT_OWN_FIELD
+  if (key === 'cause' || key === 'errors') return withBinaryAsSize(linkWithoutParserText(value))
+  if (key === 'options') return withBinaryAsSize(optionsWithoutParserText(value))
   if (key !== 'command' || typeof value !== 'object' || value === null) {
     return withBinaryAsSize(value)
   }
@@ -494,11 +501,10 @@ export function assignOwnErrorFields(
   try {
     const own = Array.isArray(source) ? {} : (source as Record<string, unknown>)
     for (const [key, field] of Object.entries(own)) {
+      // Before the conversion, which reads an `errors` list whole.
+      if (Object.hasOwn(target, key) || DERIVED_ERROR_FIELDS.has(key)) continue
       const value = ownFieldForLog(own, key, field, policy)
-      if (value === OMIT_OWN_FIELD) continue
-      if (!Object.hasOwn(target, key) && !DERIVED_ERROR_FIELDS.has(key)) {
-        defineErrorField(target, key, value)
-      }
+      if (value !== OMIT_OWN_FIELD) defineErrorField(target, key, value)
     }
   } catch {
     // A hostile own-property enumeration degrades to a node without its own fields
@@ -564,7 +570,8 @@ function toSanitizedChild(
   if (weakSetHas(seen, value as object)) {
     return CIRCULAR_SENTINEL
   }
-  return toSanitizedError(value, seen, depth, walk)
+  // Below the top the library is what writes the error, so a parser error gives way to its text.
+  return toSanitizedError(isError(value) ? withoutParserText(value) : value, seen, depth, walk)
 }
 
 /**

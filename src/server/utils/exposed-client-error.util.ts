@@ -10,6 +10,8 @@ import { STATUS_CODES } from 'node:http'
 
 import { HttpException } from '@nestjs/common'
 
+import { isError } from './is-error.util'
+
 /** The status and the message of an exposed client error. */
 export interface ExposedClientError {
   /** The 4xx status the error carries. */
@@ -159,6 +161,81 @@ export function readRebuiltParserError(exception: HttpException): ExposedClientE
     const exposed = readExposedClientError(cause)
     if (exposed?.bodyParserType === undefined) return undefined
     return exception.message === (cause as Error).message ? exposed : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Replace an error a body parser raised, whose message and `body` carry what the client sent, with
+ * one holding only the fixed log text of its type.
+ *
+ * @param error - What was thrown, already an `Error`, direct or rebuilt as an `HttpException`.
+ * @returns The stand-in, or `error` itself when it has no fixed text. Never throws.
+ */
+export function withoutParserText(error: Error): Error {
+  const logged = parserLogMessage(error)
+  if (logged === undefined) return error
+  const standIn = new Error(logged)
+  standIn.stack = `Error: ${logged}`
+  return standIn
+}
+
+/**
+ * {@link withoutParserText} on a `cause` or an `errors` list.
+ *
+ * @param value - One error, or a list of them.
+ * @returns The same value when it holds no parser error. Never throws.
+ */
+export function linkWithoutParserText(value: unknown): unknown {
+  try {
+    if (!Array.isArray(value)) return writtenLink(value)
+    // By index: a list may carry its own iterator.
+    const members: unknown[] = []
+    let replaced = false
+    for (let index = 0; index < value.length; index++) {
+      const member: unknown = Reflect.get(value, index)
+      const written = writtenLink(member)
+      replaced ||= written !== member
+      members.push(written)
+    }
+    return replaced ? members : value
+  } catch {
+    return value
+  }
+}
+
+/**
+ * {@link withoutParserText} on the `cause` of an `options` field, where `HttpException` keeps the
+ * cause it is given a second time.
+ *
+ * @param value - The own field `options` of an error.
+ * @returns The same value when its `cause` is no parser error. Never throws.
+ */
+export function optionsWithoutParserText(value: unknown): unknown {
+  try {
+    const { cause } = value as { cause?: unknown }
+    const written = writtenLink(cause)
+    return written === cause ? value : { ...(value as object), cause: written }
+  } catch {
+    return value
+  }
+}
+
+function writtenLink(member: unknown): unknown {
+  return isError(member) ? withoutParserText(member) : member
+}
+
+function parserLogMessage(error: Error): string | undefined {
+  try {
+    if (error instanceof HttpException) {
+      const rebuilt = readRebuiltClientError(error) ?? readRebuiltParserError(error)
+      return rebuilt?.bodyParserType === undefined ? undefined : rebuilt.logMessage
+    }
+    // The type is read first, so the message of an ordinary error is left unread here.
+    const type = (error as { type?: unknown }).type as string
+    if (!FIXED_LOG_MESSAGES.has(type)) return undefined
+    return readExposedClientError(error)?.logMessage
   } catch {
     return undefined
   }

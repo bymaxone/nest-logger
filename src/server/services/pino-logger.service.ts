@@ -31,6 +31,7 @@ import { createEntryTextFinisher, ENTRY_TEXT_FINISHER } from '../utils/entry-tex
 import type { EntryTextCut, EntryTextFinisher } from '../utils/entry-text-finisher.util'
 import { isStackKey, MAX_STACK_ALIASES } from '../utils/error-text-exemption.util'
 import { toBoundedMessage } from '../utils/escape-log-text.util'
+import { withoutParserText } from '../utils/exposed-client-error.util'
 import { foldKey } from '../utils/fold-key.util'
 import { hideMessagesInStack } from '../utils/hide-message-in-stack.util'
 import { isPlainRecord } from '../utils/is-plain-record.util'
@@ -319,6 +320,12 @@ function findErrorParam(optionalParams: unknown[]): Error | undefined {
   return optionalParams.find((param): param is Error => isErrorLike(param))
 }
 
+/** What `findErrorParam` finds, with a parser error replaced by its fixed text. */
+function loggableErrorParam(optionalParams: unknown[]): Error | undefined {
+  const error = findErrorParam(optionalParams)
+  return error === undefined ? undefined : withoutParserText(error)
+}
+
 /**
  * Write a reserved field onto a log payload ONLY when it has a value.
  *
@@ -457,15 +464,17 @@ export class PinoLoggerService implements NestLoggerService, OnApplicationShutdo
    * error path (serializing `err`). Otherwise follows the NestJS variadic
    * contract `error(message, stack?, context?)`, reading the stack and context
    * positionally so a trailing stack is never mistaken for the context.
+   * A body parser error is written as its fixed text.
    *
    * @param message - The message or `Error` to log.
    * @param optionalParams - NestJS trailing params (`stack` at index 0, `context` at index 1).
    */
   error(message: unknown, ...optionalParams: unknown[]): void {
     if (isErrorLike(message)) {
-      const payload: Record<string, unknown> = { err: message }
+      const error = withoutParserText(message)
+      const payload: Record<string, unknown> = { err: error }
       assignIfDefined(payload, 'context', this.resolveContext(optionalParams))
-      emitRecord(this.pino, 'error', payload, this.errorText(message))
+      emitRecord(this.pino, 'error', payload, this.errorText(error))
       return
     }
     // NestJS variadic contract is `error(message, stack?, context?)`: the stack
@@ -493,7 +502,7 @@ export class PinoLoggerService implements NestLoggerService, OnApplicationShutdo
     // `logger.error(err)` produce the same queryable shape. `stack` stays the
     // string case: the `err` serializer derives the stack from the Error itself,
     // so writing both would emit the same trace under two names.
-    assignIfDefined(payload, 'err', findErrorParam(optionalParams))
+    assignIfDefined(payload, 'err', loggableErrorParam(optionalParams))
     emitRecord(
       this.pino,
       'error',
@@ -770,8 +779,8 @@ export class PinoLoggerService implements NestLoggerService, OnApplicationShutdo
     // cause handed to `warn` or `fatal` is exactly as much a cause as one handed
     // to `error`, and `fatal` is the worst place to drop it: it is the level a
     // caller reaches for when the process is about to die.
-    const leading = isErrorLike(message) ? message : undefined
-    assignIfDefined(payload, 'err', leading ?? findErrorParam(optionalParams))
+    const leading = isErrorLike(message) ? withoutParserText(message) : undefined
+    assignIfDefined(payload, 'err', leading ?? loggableErrorParam(optionalParams))
     // A leading `Error` becomes the message, matching what `error(err)` emits —
     // `String(error)` would have produced the `"Error: …"` prefix instead.
     const msg = this.nestStyleMessage(level, leading, fields, text, message)

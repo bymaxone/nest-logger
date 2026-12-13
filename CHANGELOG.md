@@ -12,7 +12,7 @@ heading here.
 
 ## [Unreleased]
 
-## [1.6.0] - 2026-12-11
+## [1.6.0] - 2026-12-12
 
 ### Breaking
 
@@ -22,7 +22,7 @@ heading here.
 - The `@opentelemetry/api` peer is `^1.10.0`.
 - `BymaxLoggerModule` no longer mounts an Express error layer, and the class has no constructor parameter and no `configure` method. NestJS 12 keeps the parser error as the `cause` of the exception, which `HttpExceptionFilter` reads.
 - The `@bymax-one/nest-core` peer, used by the `./observability` subpath, is `^1.8.0`: the 1.6 and 1.7 releases ask for NestJS 11.
-- The optional peer of the `./observability` subpath is `@prometheus-io/client` `^0.16.1`, which replaces the deprecated `prom-client`. The counters, their names, labels and help texts are unchanged.
+- The optional peers of the `./observability` subpath are `@bymax-one/nest-core` and `@prometheus-io/client` `^0.16.1`, the latter in place of the deprecated `prom-client`. The counters, their names, labels and help texts are unchanged.
 - `HttpExceptionFilter` answers 500 for an application's own plain `HttpException`, not a subclass, whose response is the status text and whose `cause` is a 4xx `http-errors` error of the same status with `expose: false`: it has the shape NestJS 12 gives a hidden error, and the access log may record the original status in that case.
 
 The other exported names and types are unchanged.
@@ -33,7 +33,7 @@ The other exported names and types are unchanged.
 
 ### Security
 
-- Parser errors no longer copy request content into the log, wherever the parser is mounted.
+- An error of the body parser with a fixed log text (`entity.parse.failed`, `entity.verify.failed`, `encoding.unsupported`, `charset.unsupported`) no longer copies request content into the log, wherever the parser is mounted. `HttpExceptionFilter`, the access log, the logging interceptor, `PinoUnexpectedErrorSink` and the Nest-style methods of `PinoLoggerService` (`log`, `error`, `warn`, `debug`, `verbose`, `fatal`) write the fixed text in its place, without the parser's `body` field or stack. `error()` is what Nest's own exception handler calls when the filter is off and the logger is the application's. Where an error of your own keeps a parser error as its `cause`, or among the errors of an `AggregateError`, the nested one is written the same way. What you hand over yourself is written as it is: a parser error you pass to `errorStructured` or as a field, and what your own `toJSON` returns. So is one you keep in a field of your own error other than `cause` or `errors` (`original`, for one), which can be written with its `body`, and the message of a parser error whose status is 500 or more, including what your `verify` wrote in it. The redaction walk does not reach every value: with every redaction off (`shouldDisableDefaultRedact: true`, no `redactPaths`, `errorOwnFields` not `'safe'`), and in the message, placeholders and child bindings of the raw Pino logger under `redactStrategy: 'paths'`, a parser error that an error of yours keeps as `cause` or in `errors` can be written with its `body`.
 
 **Apply to a derived backend:** run Node 26, move the NestJS packages to 12 and `@opentelemetry/api` to 1.10 or later (with an `@opentelemetry/sdk-node` that accepts it, 0.300.0 or later), and drop any reference to a `.cjs` or `.d.cts` file of this package. With the `./observability` subpath, also move `@bymax-one/nest-core` to 1.8 or later, replace `prom-client` with `@prometheus-io/client`, and import `Registry` and the metric classes from the new package. A Jest suite that loads NestJS 12 needs `node --experimental-vm-modules`.
 

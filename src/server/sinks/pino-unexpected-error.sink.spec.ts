@@ -355,3 +355,21 @@ describe('PinoUnexpectedErrorSink — failure containment', () => {
     expect(stderrSpy).not.toHaveBeenCalled()
   })
 })
+
+describe('PinoUnexpectedErrorSink — an error of the body parser', () => {
+  it('writes the fixed text of its type, with none of its fields', () => {
+    const { sink, emittedPayload } = createHarness()
+    const error = Object.assign(new SyntaxError('Unexpected token in "SECRET"'), {
+      status: 400,
+      expose: true,
+      type: 'entity.parse.failed',
+      body: 'SECRET'
+    })
+
+    sink.record({ error, method: 'POST', route: '/echo' })
+
+    const written = emittedPayload()['err'] as Error
+    expect(written.message).toBe('request body could not be parsed')
+    expect(written).not.toHaveProperty('body')
+  })
+})

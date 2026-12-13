@@ -32,6 +32,7 @@ import type {
   UnexpectedErrorReport
 } from '../interfaces/unexpected-error-sink.interface'
 import { PinoLoggerService } from '../services/pino-logger.service'
+import { withoutParserText } from '../utils/exposed-client-error.util'
 import { reportDestinationFailure } from '../utils/report-destination-failure.util'
 import { isErrorLike, sanitizeError } from '../utils/sanitize-error.util'
 
@@ -81,7 +82,7 @@ export class PinoUnexpectedErrorSink implements IUnexpectedErrorSink {
       Object.assign(metadata, exceptionFields(report.error))
       this.logger.errorStructured(
         RESERVED_LOG_KEYS.HTTP_UNEXPECTED_ERROR,
-        toLoggableError(report.error),
+        withoutParserText(toLoggableError(report.error)),
         undefined,
         metadata
       )

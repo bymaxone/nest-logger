@@ -16,6 +16,7 @@ import {
   weakSetAdd,
   weakSetHas
 } from './captured-builtins.util'
+import { linkWithoutParserText } from './exposed-client-error.util'
 import {
   createDepthMarker,
   createWidthMarker,
@@ -137,6 +138,11 @@ function walkChainPart(
   }
 }
 
+/** Write an added `cause` or `errors`: a parser error it links to is written with its fixed text. */
+function walkLink(value: unknown, level: number, host: ErrorPartsHost, depth: number): unknown {
+  return walkChainPart(linkWithoutParserText(value), level, host, depth)
+}
+
 /** Write an added `type` or `message`: a string is cut at the text limit, anything else is walked as a chain part. */
 function cutOrWalk(value: unknown, level: number, host: ErrorPartsHost, depth: number): unknown {
   return typeof value === 'string' ? cutText(value) : walkChainPart(value, level, host, depth)
@@ -170,7 +176,7 @@ export function addErrorParts(
     key: string,
     covers: readonly string[],
     read: () => unknown,
-    write = (value: unknown): unknown => walkChainPart(value, level, host, depth)
+    write = (value: unknown): unknown => walkLink(value, level, host, depth)
   ): void => {
     if (taken.has(key)) return
     try {
