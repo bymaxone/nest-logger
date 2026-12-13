@@ -124,6 +124,11 @@ describe('toLogEntry', () => {
     expect(entryOf({}, {})).not.toHaveProperty('deployment')
   })
 
+  // Protects the read of a line whose request or error member is null: it must not throw.
+  it('reads a line whose request and error are null', () => {
+    expect(entryOf({ msg: 'm', req: null, err: null }).msg).toBe('m')
+  })
+
   it.each(['not json', '["a"]', 'null', '7'])('returns the line %s whole, as unparsed', (line) => {
     expect(entryOf(line, {})).toMatchObject({ msg: line, level: 'unparsed' })
   })

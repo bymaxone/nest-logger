@@ -8,10 +8,15 @@ const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/
 /** Hex groups, colons and an optional dotted tail: a shape check, since masking only needs to refuse text. */
 const IPV6 = /^(?=(?:[^:]*:){2})[0-9a-f:.]+$/i
 
+/** The text up to its zone id, when it has one. */
+function withoutZone(text: string): string {
+  const zone = text.indexOf('%')
+  return zone === -1 ? text : text.slice(0, zone)
+}
+
 /** Whether the text has the shape of an IPv4 or IPv6 address, apart from a zone id. */
 function looksLikeAddress(text: string): boolean {
-  const zone = text.indexOf('%')
-  const bare = zone === -1 ? text : text.slice(0, zone)
+  const bare = withoutZone(text)
   return IPV4.test(bare) || IPV6.test(bare)
 }
 
@@ -22,7 +27,7 @@ const BRACKETED = /^\[([^\]]*)\](:\d{1,5})?$/
 
 /** The address without its zone id, its last group replaced; the caller has checked the shape. */
 function maskLastGroup(zoned: string): string {
-  const address = zoned.replace(/%.*$/s, '')
+  const address = withoutZone(zoned)
   const dot = address.lastIndexOf('.')
   if (dot !== -1) return `${address.slice(0, dot + 1)}x`
   return `${address.slice(0, address.lastIndexOf(':') + 1)}x`
@@ -37,7 +42,9 @@ function maskOne(candidate: string): string {
     const [, inner, port = ''] = bracketed as RegExpExecArray & [string, string]
     return inner.includes(':') && looksLikeAddress(inner) ? `[${maskLastGroup(inner)}]${port}` : 'x'
   }
-  const [, address = entry, port = ''] = IPV4_PORT.exec(entry) ?? []
+  const ported = IPV4_PORT.exec(entry)
+  const address = ported?.[1] ?? entry
+  const port = ported?.[2] ?? ''
   return looksLikeAddress(address) ? `${maskLastGroup(address)}${port}` : 'x'
 }
 

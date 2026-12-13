@@ -95,3 +95,10 @@ describe('user info and a fragment in a message', () => {
     expect(withoutRequestSecrets('item # 4', [], '/x#')).toBe('item # 4')
   })
 })
+
+describe('a url with a bare query or fragment mark', () => {
+  it.each(['/search?', '/docs#'])('leaves the message of %s as it was', (url) => {
+    // Protects the message of a request without user info: there is nothing to remove from it.
+    expect(withoutRequestSecrets(`Cannot GET ${url}`, [], url)).toBe(`Cannot GET ${url}`)
+  })
+})

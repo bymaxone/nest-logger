@@ -34,7 +34,8 @@ function tieKey(row: LogRow): string {
 /** Newest first; rows of one timestamp in the order of their labels and text. */
 export function sortRows(rows: LogRow[]): LogRow[] {
   return rows.sort((a, b) => {
-    if (a.ts !== b.ts) return a.ts < b.ts ? 1 : -1
+    if (a.ts < b.ts) return 1
+    if (a.ts > b.ts) return -1
     return tieKey(a) < tieKey(b) ? -1 : 1
   })
 }

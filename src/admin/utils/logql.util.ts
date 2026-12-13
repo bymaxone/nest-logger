@@ -27,8 +27,8 @@ export const ERROR_TYPE_FIELDS = 'q_error="[\\"error.type\\"]", q_err="err.type"
 
 /** True when the text holds a control character, found by code and not by pattern. */
 export function hasControlCharacter(text: string): boolean {
-  for (let i = 0; i < text.length; i += 1) {
-    const code = text.charCodeAt(i)
+  for (const char of text) {
+    const code = char.charCodeAt(0)
     if (code < 0x20 || code === 0x7f) return true
   }
   return false
@@ -68,7 +68,7 @@ function anyOf(label: string, values: unknown, parameter: string): string {
 /** Epoch milliseconds of a `Date` or a number; refuses anything else. */
 export function toMillis(value: LogQueryTime, parameter: string): number {
   const ms = value instanceof Date ? value.getTime() : value
-  if (typeof ms !== 'number' || !Number.isSafeInteger(ms) || ms < 0) {
+  if (!Number.isSafeInteger(ms) || ms < 0) {
     throw new InvalidLogQueryException(parameter)
   }
   return ms

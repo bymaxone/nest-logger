@@ -219,7 +219,7 @@ export class DestinationHealth implements ILoggerObservability {
     for (const destination of [...this.healthy.keys(), ...this.failed]) {
       try {
         const count = destination.droppedTotal?.()
-        if (typeof count === 'number' && Number.isFinite(count) && count > 0) total += count
+        if (typeof count === 'number' && Number.isFinite(count)) total += Math.max(0, count)
       } catch {
         // a destination that cannot say how many it dropped counts as none
       }

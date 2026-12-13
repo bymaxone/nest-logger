@@ -98,6 +98,53 @@ describe('resolveAdminOptions', () => {
     expect(act).toThrow(`"${option}"`)
   })
 
+  // Protects the name a host matches on to tell a configuration error apart at boot.
+  it('names its error class', () => {
+    expect(() => resolveAdminOptions({ maxLimit: 0 })).toThrow(
+      expect.objectContaining({ name: 'InvalidLoggerAdminOptionError' })
+    )
+  })
+
+  // Protects the lower edge of every numeric bound: one is the smallest value accepted.
+  it('accepts a bound of one', () => {
+    expect(resolveAdminOptions({ maxLimit: 1 }).maxLimit).toBe(1)
+  })
+
+  // Protects the upper edge of every numeric bound: the maximum itself is accepted.
+  it('accepts a bound at its maximum', () => {
+    expect(resolveAdminOptions({ timeoutMs: 120_000 }).timeoutMs).toBe(120_000)
+  })
+
+  // Protects the selector length limit: the limit itself is still a valid value.
+  it('accepts a selector value of exactly the longest length', () => {
+    const value = 'x'.repeat(256)
+
+    expect(resolveAdminOptions({ selector: { a: value } }).selector).toEqual({ a: value })
+  })
+
+  // Protects the refusal of the DEL character, and the acceptance of a space, its neighbour rule.
+  it('refuses a DEL in the authorization and accepts a space', () => {
+    expect(() => resolveAdminOptions({ authorization: 'a\u007f' })).toThrow('"authorization"')
+    expect(resolveAdminOptions({ authorization: 'a b' }).authorization).toBe('a b')
+  })
+
+  // Protects against credentials in the URL: a user name alone is refused too.
+  it('refuses a store URL that carries only a user name', () => {
+    expect(() => resolveAdminOptions({ storeUrl: `http://user${AT}loki.local` })).toThrow(
+      '"storeUrl"'
+    )
+  })
+
+  // Protects the selector type check against values that have no keys and would pass as empty.
+  it.each([[''], [5]])('refuses the selector %p instead of reading it as empty', (selector) => {
+    expect(() => resolveAdminOptions({ selector: selector as never })).toThrow('"selector"')
+  })
+
+  // Protects the options type check against a primitive that has no members to refuse.
+  it('refuses options that are a text', () => {
+    expect(() => resolveAdminOptions('x' as never)).toThrow('"options"')
+  })
+
   it('never puts a value in the message', () => {
     expect(() =>
       resolveAdminOptions({ storeUrl: `http://user:hunter2${AT}loki.local` })

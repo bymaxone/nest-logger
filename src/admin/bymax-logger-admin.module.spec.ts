@@ -4,7 +4,8 @@
  *
  * Layer: server, tests. The admin subpath.
  */
-import { Module } from '@nestjs/common'
+import { Inject, Injectable, Module } from '@nestjs/common'
+import type { DynamicModule } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 
 import { BYMAX_LOGGER_ADMIN_OPTIONS } from './admin.constants'
@@ -16,6 +17,15 @@ const TOKEN = Symbol('url')
 
 @Module({ providers: [{ provide: TOKEN, useValue: 'http://loki.local:3100' }], exports: [TOKEN] })
 class UrlModule {}
+
+/** A provider of the host, which sees only what the admin module exports. */
+@Injectable()
+class Consumer {
+  constructor(
+    @Inject(LogQueryService) readonly service: LogQueryService,
+    @Inject(BYMAX_LOGGER_ADMIN_OPTIONS) readonly options: unknown
+  ) {}
+}
 
 describe('BymaxLoggerAdminModule', () => {
   it('uses a registered symbol as the token, so two copies of the package agree', () => {
@@ -70,5 +80,19 @@ describe('BymaxLoggerAdminModule', () => {
     }).compile()
 
     expect(ref.get(LogQueryService)).toBeInstanceOf(LogQueryService)
+  })
+
+  // Protects the public surface of both registrations: an importing module can inject them.
+  it.each<[string, () => DynamicModule]>([
+    ['forRoot', () => BymaxLoggerAdminModule.forRoot()],
+    ['forRootAsync', () => BymaxLoggerAdminModule.forRootAsync({ useFactory: () => ({}) })]
+  ])('exports the service and the options from %s', async (_name, register) => {
+    @Module({ imports: [register()], providers: [Consumer] })
+    class HostModule {}
+
+    const ref = await Test.createTestingModule({ imports: [HostModule] }).compile()
+
+    expect(ref.get(Consumer).service).toBeInstanceOf(LogQueryService)
+    expect(ref.get(Consumer).options).toBeDefined()
   })
 })

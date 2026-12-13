@@ -96,7 +96,8 @@ function toNanos(time: unknown): string {
 function classify(line: string): { level: string; ts: string } {
   try {
     const parsed: unknown = JSON.parse(line)
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    // `Object()` hands back the value itself only for an object: `null` and primitives do not pass.
+    if (Object(parsed) !== parsed || Array.isArray(parsed)) {
       return { level: LOKI_LEVEL_UNPARSED, ts: toNanos(undefined) }
     }
     const { level, time } = parsed as { level?: unknown; time?: unknown }
@@ -195,13 +196,16 @@ export class LokiDestination implements ILogDestination {
   }
 
   async onShutdown(): Promise<void> {
-    if (this.timer !== undefined) clearInterval(this.timer)
+    clearInterval(this.timer)
     this.timer = undefined
     const deadline = AbortSignal.timeout(this.opts.shutdownTimeoutMs)
+    // The signal needs a turn of the event loop to fire; a `fetch` that never gives one up is
+    // bounded by the clock instead.
+    const until = performance.now() + this.opts.shutdownTimeoutMs
     const expired = new Promise<void>((resolve) => {
-      deadline.addEventListener('abort', () => resolve(), { once: true })
+      deadline.addEventListener('abort', () => resolve())
     })
-    while (!deadline.aborted) {
+    while (!deadline.aborted && performance.now() < until) {
       // A push already under way holds the lane; wait for it instead of mistaking its result for ours.
       if (this.inFlight !== undefined) {
         await Promise.race([this.inFlight, expired])
@@ -275,6 +279,8 @@ export class LokiDestination implements ILogDestination {
     const verdict: { value: Verdict } = { value: 'retry' }
     await tag(
       new IntrinsicPromise<void>((resolve) => {
+        // An injected `fetch` may ignore the signal: the wait ends on it all the same.
+        signal.addEventListener('abort', () => resolve())
         awaitOutcome(
           async () => {
             const response = await this.send(this.endpoint, {

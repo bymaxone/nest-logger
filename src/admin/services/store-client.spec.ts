@@ -96,4 +96,89 @@ describe('StoreClient', () => {
     )
     await expect(split.get('/loki/api/v1/query', [])).resolves.toBe('é')
   })
+
+  // Protects the headers of every read: the store is asked for JSON.
+  it('asks the store for JSON', async () => {
+    const sent: Record<string, string>[] = []
+    const client = new StoreClient(
+      resolveAdminOptions({
+        storeUrl: 'http://loki.local:3100',
+        fetch: async (_url, init) => {
+          sent.push(init.headers)
+          return { ok: true, status: 200, body: streamOf('{}') }
+        }
+      })
+    )
+
+    await client.get('/loki/api/v1/query', [])
+
+    expect(sent).toEqual([{ accept: 'application/json' }])
+  })
+
+  // Protects the diagnosis a host reads on `cause` when the store refuses.
+  it('names the status of a refusal on the cause', async () => {
+    const client = new StoreClient(
+      resolveAdminOptions({
+        storeUrl: 'http://loki.local:3100',
+        fetch: async () => ({ ok: false, status: 503, body: null })
+      })
+    )
+
+    await expect(client.get('/loki/api/v1/query', [])).rejects.toMatchObject({
+      cause: { name: 'StoreStatusError', message: 'store answered 503' }
+    })
+  })
+
+  // Protects the diagnosis of an answer that has nothing to read.
+  it('says on the cause that the body was empty', async () => {
+    const client = new StoreClient(
+      resolveAdminOptions({
+        storeUrl: 'http://loki.local:3100',
+        fetch: async () => ({ ok: true, status: 200, body: null })
+      })
+    )
+
+    await expect(client.get('/loki/api/v1/query', [])).rejects.toMatchObject({
+      cause: { message: 'empty body' }
+    })
+  })
+
+  // Protects the edge of the cap: a body of exactly that many bytes is read whole.
+  it('reads a body of exactly the cap', async () => {
+    const client = new StoreClient(
+      resolveAdminOptions({
+        storeUrl: 'http://loki.local:3100',
+        maxResponseBytes: 5,
+        fetch: async () => ({ ok: true, status: 200, body: streamOf('"abc"') })
+      })
+    )
+
+    await expect(client.get('/loki/api/v1/query', [])).resolves.toBe('abc')
+  })
+
+  // Protects the socket: a body past the cap is let go of, not left to stream, and the cause says why.
+  it('cancels a body that passes the cap', async () => {
+    const cancel = jest.fn()
+    const client = new StoreClient(
+      resolveAdminOptions({
+        storeUrl: 'http://loki.local:3100',
+        maxResponseBytes: 2,
+        fetch: async () => ({
+          ok: true,
+          status: 200,
+          body: new ReadableStream<Uint8Array>({
+            start(controller): void {
+              controller.enqueue(new TextEncoder().encode('"abc'))
+            },
+            cancel
+          })
+        })
+      })
+    )
+
+    await expect(client.get('/loki/api/v1/query', [])).rejects.toMatchObject({
+      cause: { message: 'response over the cap' }
+    })
+    expect(cancel).toHaveBeenCalledTimes(1)
+  })
 })

@@ -35,11 +35,7 @@ export class LogQueryException extends HttpException {
     details?: LogQueryErrorDetails,
     cause?: unknown
   ) {
-    super(
-      details === undefined ? { code, message } : { code, message, details },
-      status,
-      cause === undefined ? undefined : { cause }
-    )
+    super(details === undefined ? { code, message } : { code, message, details }, status, { cause })
     this.code = code
   }
 }

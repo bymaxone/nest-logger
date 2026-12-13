@@ -21,6 +21,22 @@ function okFetch(): { fetch: jest.Mock<Promise<Response>, Call>; bodies: () => P
 const line = (level: string, time = '2026-12-11T10:00:00.123Z', extra = ''): string =>
   `{"level":"${level}","time":"${time}","msg":"m${extra}"}\n`
 
+// A shutdown that loops without yielding starves every timer, the test timeout included. Each turn
+// of that loop races a promise, so a cap on the races turns a spin into a failure.
+const race = Promise.race.bind(Promise)
+let watchdog: jest.SpyInstance
+beforeEach(() => {
+  let races = 0
+  watchdog = jest.spyOn(Promise, 'race').mockImplementation((values) => {
+    races += 1
+    if (races > 1000) throw new Error('the shutdown loop is spinning')
+    return race(values)
+  })
+})
+afterEach(() => {
+  watchdog.mockRestore()
+})
+
 describe('LokiDestination', () => {
   let stdout: jest.SpyInstance
   beforeEach(() => {
@@ -587,5 +603,106 @@ describe('LokiDestination with inputs of any size', () => {
     await expect(d.onShutdown()).resolves.toBeUndefined()
     expect(d.queuedBytes()).toBe(200_000 * entry.length)
     expect(d.droppedTotal()).toBe(0)
+  })
+})
+
+describe('LokiDestination bounds and identity', () => {
+  let stdout: jest.SpyInstance
+  beforeEach(() => {
+    jest.useFakeTimers()
+    stdout = jest.spyOn(process.stdout, 'write').mockImplementation(() => true)
+  })
+  afterEach(() => {
+    jest.useRealTimers()
+    stdout.mockRestore()
+  })
+
+  const options = { url: 'http://loki:3100', labels: { service: 'api' } }
+
+  it('is named loki', () => {
+    // Protects the name the registry reports and meta-logs carry for this sink.
+    expect(new LokiDestination(options).name).toBe('loki')
+  })
+
+  it('accepts an https url and pushes to it', async () => {
+    // Protects the TLS endpoint, the usual one outside a cluster, from being refused.
+    const { fetch } = okFetch()
+    const d = new LokiDestination({ ...options, url: 'https://logs.example.com', fetch })
+    d.write(line('info'))
+    await d.onShutdown()
+    expect(fetch.mock.calls[0]![0]).toBe('https://logs.example.com/loki/api/v1/push')
+  })
+
+  it.each(['flushIntervalMs', 'batchSize', 'bufferLimit', 'timeoutMs', 'shutdownTimeoutMs'])(
+    'accepts the longest delay a timer keeps as %s',
+    (option) => {
+      // Protects the inclusive upper bound: the largest value itself is still a valid one.
+      expect(() => new LokiDestination({ ...options, [option]: 2 ** 31 - 1 })).not.toThrow()
+    }
+  )
+
+  it('words the drop report as one JSON warning with its log key', () => {
+    // Protects the line an operator alerts on: its level, key and text.
+    const d = new LokiDestination({ ...options, bufferLimit: 1, batchSize: 1000 })
+    d.write(line('info'))
+    d.write(line('info'))
+    expect(stdout.mock.calls.map((c) => String(c[0]))).toEqual([
+      '{"level":"warn","logKey":"LOGGER_LOKI_DROPPED","msg":"Loki destination is dropping entries"}\n'
+    ])
+  })
+
+  it('reports no drop when a failed batch fits back in the buffer', async () => {
+    // Protects against a false data-loss warning on every outage that loses nothing.
+    const fetch = jest.fn<Promise<Response>, Call>(async () => new Response(null, { status: 503 }))
+    const d = new LokiDestination({ ...options, fetch })
+    d.write(line('info'))
+    await d.onShutdown()
+    expect(stdout).not.toHaveBeenCalled()
+  })
+
+  it('leaves on the deadline signal even when the clock has not moved', async () => {
+    // Protects the exit through the deadline timer while a push under way never settles.
+    const fetch = jest.fn<Promise<Response>, Call>(() => new Promise<Response>(() => undefined))
+    const d = new LokiDestination({ ...options, batchSize: 1, shutdownTimeoutMs: 20, fetch })
+    d.write(line('info'))
+    await expect(d.onShutdown()).resolves.toBeUndefined()
+  })
+
+  it('ends the shutdown flush on time when the injected fetch ignores the abort', async () => {
+    // Protects application shutdown from a fetch that neither settles nor honors its signal.
+    const fetch = jest.fn<Promise<Response>, Call>(() => new Promise<Response>(() => undefined))
+    const d = new LokiDestination({ ...options, shutdownTimeoutMs: 20, fetch })
+    d.write(line('info'))
+    await expect(d.onShutdown()).resolves.toBeUndefined()
+    expect(d.queuedBytes()).toBe(Buffer.byteLength(line('info')))
+  }, 2000)
+
+  it('frees the lane after timeoutMs when the injected fetch ignores the abort', async () => {
+    // Protects later pushes: one hung request must not stop shipping for good.
+    const fetch = jest.fn<Promise<Response>, Call>(() => new Promise<Response>(() => undefined))
+    const d = new LokiDestination({ ...options, batchSize: 1, timeoutMs: 20, fetch })
+    jest.useRealTimers()
+    d.write(line('info'))
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    expect(d.queuedBytes()).toBe(Buffer.byteLength(line('info')))
+    d.write(line('info'))
+    await d.onShutdown()
+    expect(fetch.mock.calls.length).toBeGreaterThan(1)
+  }, 2000)
+
+  it('stops at its deadline while each push succeeds and logs another entry', async () => {
+    // Protects shutdown from a fetch that answers without I/O and logs through this destination:
+    // the loop then never yields to the deadline timer, so the clock has to bound it.
+    let calls = 0
+    const fetch = jest.fn<Promise<Response>, Call>(async () => {
+      jest.advanceTimersByTime(10)
+      if (++calls < 50) d.write(line('info'))
+      return new Response(null, { status: 204 })
+    })
+    const d = new LokiDestination({ ...options, shutdownTimeoutMs: 100, fetch })
+    d.write(line('info'))
+    await d.onShutdown()
+    expect(fetch).toHaveBeenCalledTimes(10)
+    expect(d.queuedBytes()).toBe(Buffer.byteLength(line('info')))
   })
 })

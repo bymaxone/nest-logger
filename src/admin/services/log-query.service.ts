@@ -31,7 +31,8 @@ import {
   buildSelector,
   checkWindow,
   ERROR_TYPE_FIELDS,
-  nanos
+  nanos,
+  type LogQueryFilters
 } from '../utils/logql.util'
 import { StoreClient, StoreStatusError } from './store-client'
 
@@ -96,13 +97,10 @@ export class LogQueryService {
   async countByLevel(params: LogCountParams): Promise<LogLevelCounts> {
     const { fromMs, toMs } = checkWindow(params.from, params.to, this.options.maxWindowMs)
     const { services, contains, traceId, requestId, errorType } = params
-    const query = buildQuery(this.options, {
-      ...(services === undefined ? {} : { services }),
-      ...(contains === undefined ? {} : { contains }),
-      ...(traceId === undefined ? {} : { traceId }),
-      ...(requestId === undefined ? {} : { requestId }),
-      ...(errorType === undefined ? {} : { errorType })
-    })
+    // Named one by one so that `levels` is never a filter of a count by level. The builder reads an
+    // `undefined` filter as an absent one, which is what the assertion states.
+    const filters = { services, contains, traceId, requestId, errorType } as LogQueryFilters
+    const query = buildQuery(this.options, filters)
     const body = await this.metric(
       `sum by (${LOKI_LEVEL_LABEL}) (count_over_time(${query} [${toMs - fromMs}ms]))`,
       toMs,
@@ -175,7 +173,7 @@ export class LogQueryService {
 
   private checkLimit(limit: number | undefined): number {
     if (limit === undefined) return Math.min(ADMIN_LIMITS.defaultLimit, this.options.maxLimit)
-    if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1) {
+    if (!Number.isInteger(limit) || limit < 1) {
       throw new InvalidLogQueryException('limit')
     }
     if (limit > this.options.maxLimit) throw new LogQueryLimitExceededException('limit')

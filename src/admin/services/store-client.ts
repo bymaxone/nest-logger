@@ -59,7 +59,7 @@ async function discard(body: ReadableStream<Uint8Array> | null): Promise<void> {
   try {
     await body?.cancel()
   } catch {
-    return
+    // The status of the refusal is the failure to report, not this one.
   }
 }
 

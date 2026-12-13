@@ -23,7 +23,7 @@ export class InvalidLoggerAdminOptionError extends Error {
 
 function bounded(value: number | undefined, fallback: number, max: number, option: string): number {
   if (value === undefined) return fallback
-  if (typeof value !== 'number' || !Number.isFinite(value) || !Number.isInteger(value)) {
+  if (!Number.isInteger(value)) {
     throw new InvalidLoggerAdminOptionError(option)
   }
   if (value < 1 || value > max) throw new InvalidLoggerAdminOptionError(option)
@@ -31,8 +31,8 @@ function bounded(value: number | undefined, fallback: number, max: number, optio
 }
 
 function hasControlCharacter(text: string): boolean {
-  for (let i = 0; i < text.length; i += 1) {
-    const code = text.charCodeAt(i)
+  for (const char of text) {
+    const code = char.charCodeAt(0)
     if (code < 0x20 || code === 0x7f) return true
   }
   return false
