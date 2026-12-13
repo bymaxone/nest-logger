@@ -4,6 +4,7 @@
  * Layer: admin, config. A refusal names the option and never its value, so a mistyped secret does
  * not reach a log line through the boot error.
  */
+import { trimTrailingSlashes } from '../../server/utils/trim-trailing-slashes.util'
 import { ADMIN_LIMITS } from '../admin.constants'
 import type {
   BymaxLoggerAdminModuleOptions,
@@ -55,7 +56,7 @@ function checkStoreUrl(value: string | undefined): string | undefined {
   ) {
     throw new InvalidLoggerAdminOptionError('storeUrl')
   }
-  return value.replace(/\/+$/, '')
+  return trimTrailingSlashes(value)
 }
 
 function checkSelector(

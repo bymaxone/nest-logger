@@ -13,8 +13,8 @@
  *      identifier fails in another file, and so does a `fetch` member (the injected function) outside
  *      `config/` and `interfaces/`, where it is only declared and validated.
  *   2. Every call of `fetch`, `.fetch` or `.send` passes an object literal as its second argument, with
- *      no spread, no computed key, keys among `method`, `headers` and `signal` only, and `method`
- *      exactly the literal `'GET'`. The one exception is the client's own forwarding wrapper, which
+ *      no spread, no computed key, keys among `method`, `redirect`, `headers` and `signal` only,
+ *      `method` exactly the literal `'GET'` and `redirect`, where written, exactly `'error'`. The one exception is the client's own forwarding wrapper, which
  *      passes the `init` it was given to the global `fetch` as a plain identifier; that `init` is the
  *      object literal checked at the `.send` call. A `method` key written anywhere else must be `'GET'`
  *      too (but for the logged request's method, read through a `text(...)` call in
@@ -58,7 +58,9 @@ export const ALLOWED_PATHS = new Set([
 const CLIENT_FILE = 'services/store-client.ts'
 /** The one file that names the HTTP method of a LOGGED request, as a member of a returned entry. */
 const ENTRY_FILE = 'utils/log-entry.util.ts'
-const INIT_KEYS = new Set(['method', 'headers', 'signal'])
+const INIT_KEYS = new Set(['method', 'redirect', 'headers', 'signal'])
+/** The keys whose value the gate reads, so a shorthand hides it. */
+const LITERAL_KEYS = new Set(['method', 'redirect'])
 const WRITE_VERBS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 const TRANSPORTS = new Set([
   'http',
@@ -110,6 +112,13 @@ function unwrap(node) {
 
 const isStringy = (node) => ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)
 
+/** True for `redirect: 'error'`, the one redirect mode a read may ask for. */
+function isErrorRedirect(prop) {
+  if (!ts.isPropertyAssignment(prop)) return false
+  const value = unwrap(prop.initializer)
+  return isStringy(value) && value.text === 'error'
+}
+
 /** The name a property key spells, or `undefined` when it is computed from something unreadable. */
 function keyName(name) {
   if (
@@ -151,13 +160,15 @@ export function checkSource(text, rel) {
       if (ts.isSpreadAssignment(prop)) {
         fail(prop, 'a spread in the request init hides what it carries')
       } else if (ts.isShorthandPropertyAssignment(prop)) {
-        if (!INIT_KEYS.has(prop.name.text) || prop.name.text === 'method') {
+        if (!INIT_KEYS.has(prop.name.text) || LITERAL_KEYS.has(prop.name.text)) {
           fail(prop, `the request init key "${prop.name.text}" is not allowed`)
         }
       } else if (ts.isPropertyAssignment(prop) || ts.isMethodDeclaration(prop)) {
         const name = keyName(prop.name)
         if (name === undefined || !INIT_KEYS.has(name)) {
-          fail(prop, 'the request init holds a key that is not method, headers or signal')
+          fail(prop, 'the request init holds a key that is not method, redirect, headers or signal')
+        } else if (name === 'redirect' && !isErrorRedirect(prop)) {
+          fail(prop, "a redirect that is not the literal 'error'")
         }
       } else {
         fail(prop, 'the request init holds a member the gate cannot read')

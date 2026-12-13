@@ -51,7 +51,7 @@ function readLabels(stream: object): Record<string, string> {
 /**
  * The rows of a `query_range` answer, sorted.
  *
- * @throws {Error} When the answer does not have that shape.
+ * @throws {Error} When the answer does not have that shape, or holds a timestamp no date can hold.
  */
 export function readRows(body: unknown): LogRow[] {
   const result = (body as { data?: { result?: unknown } } | null)?.data?.result
@@ -65,7 +65,11 @@ export function readRows(body: unknown): LogRow[] {
     const labels = readLabels(stream)
     for (const [timestampNs, line] of values as [unknown, unknown][]) {
       if (typeof timestampNs !== 'string' || typeof line !== 'string') continue
-      rows.push({ ts: BigInt(timestampNs), timestampNs, line, labels })
+      const ts = BigInt(timestampNs)
+      if (Number.isNaN(new Date(Number(ts / 1_000_000n)).getTime())) {
+        throw new Error('unexpected timestamp')
+      }
+      rows.push({ ts, timestampNs, line, labels })
     }
   }
   return sortRows(rows)

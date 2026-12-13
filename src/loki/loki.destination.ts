@@ -5,9 +5,11 @@
  * Labels are low cardinality by construction: service, deployment and level. Everything else stays in
  * the line. A failing send never throws and never logs through the logger that feeds it.
  */
+import { LOG_LEVEL_PRIORITY } from '../server/constants/log-levels.constants'
 import type { ILogDestination } from '../server/interfaces/log-destination.interface'
 import { awaitOutcome, IntrinsicPromise, tag } from '../server/utils/native-promise.util'
 import { writeStdoutSafely } from '../server/utils/safe-stdio.util'
+import { trimTrailingSlashes } from '../server/utils/trim-trailing-slashes.util'
 import {
   LOKI_DEPLOYMENT_LABEL,
   LOKI_LEVEL_LABEL,
@@ -27,7 +29,7 @@ export type LokiFetch = (
     redirect: 'manual'
     signal: AbortSignal
   }
-) => Promise<{ ok: boolean; status: number }>
+) => Promise<{ ok: boolean; status: number; body?: { cancel: () => Promise<void> } | null }>
 
 /** Options of {@link LokiDestination}. */
 export interface LokiDestinationOptions {
@@ -74,12 +76,13 @@ function positive(value: number | undefined, fallback: number, option: string): 
   return value
 }
 
-/** What a push that was answered means for its batch: only a 4xx other than 429 refuses it. */
+/** What a push that was answered means for its batch: only a 4xx other than 408 and 429 refuses it. */
 type Verdict = 'sent' | 'refused' | 'retry'
 
 function verdictOf(response: { ok: boolean; status: number }): Verdict {
   if (response.ok) return 'sent'
-  const refused = response.status >= 400 && response.status < 500 && response.status !== 429
+  const { status } = response
+  const refused = status >= 400 && status < 500 && status !== 408 && status !== 429
   return refused ? 'refused' : 'retry'
 }
 
@@ -97,8 +100,9 @@ function classify(line: string): { level: string; ts: string } {
       return { level: LOKI_LEVEL_UNPARSED, ts: toNanos(undefined) }
     }
     const { level, time } = parsed as { level?: unknown; time?: unknown }
+    // A label value Loki refuses would take the whole batch with it: only a known level becomes one.
     return {
-      level: typeof level === 'string' && level !== '' ? level : LOKI_LEVEL_UNKNOWN,
+      level: LOG_LEVEL_PRIORITY.find((known) => known === level) ?? LOKI_LEVEL_UNKNOWN,
       ts: toNanos(time)
     }
   } catch {
@@ -145,7 +149,7 @@ export class LokiDestination implements ILogDestination {
         'LokiDestination option "url" must not carry user info, a query or a fragment'
       )
     }
-    this.endpoint = `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}${PUSH_PATH}`
+    this.endpoint = `${parsed.origin}${trimTrailingSlashes(parsed.pathname)}${PUSH_PATH}`
     this.opts = {
       flushIntervalMs: positive(options.flushIntervalMs, 5000, 'flushIntervalMs'),
       batchSize: positive(options.batchSize, 100, 'batchSize'),
@@ -250,6 +254,22 @@ export class LokiDestination implements ILogDestination {
     }))
     const timeout = AbortSignal.timeout(this.opts.timeoutMs)
     const signal = extra === undefined ? timeout : AbortSignal.any([timeout, extra])
+    const answer = await this.post(JSON.stringify({ streams }), signal)
+    // A throw, a rejection, a timeout and a promise baseline that does not hold leave the verdict at retry.
+    this.retryAt = answer === 'retry' ? performance.now() + this.opts.flushIntervalMs : 0
+    if (answer === 'sent') {
+      this.reported = false
+      return
+    }
+    if (answer === 'refused') {
+      this.drop(batch.length)
+      return
+    }
+    this.requeue(batch)
+  }
+
+  /** One push, and what its answer means for the batch. */
+  private async post(body: string, signal: AbortSignal): Promise<Verdict> {
     // What came back is decided inside the wait and read here from a box of ours: the promise of an
     // injected `fetch` is never awaited outside `awaitOutcome`.
     const verdict: { value: Verdict } = { value: 'retry' }
@@ -260,11 +280,16 @@ export class LokiDestination implements ILogDestination {
             const response = await this.send(this.endpoint, {
               method: 'POST',
               headers: this.headers,
-              body: JSON.stringify({ streams }),
+              body,
               redirect: 'manual',
               signal
             })
             verdict.value = verdictOf(response)
+            // Nothing reads the body, and an unread one holds its socket.
+            awaitOutcome(
+              () => response.body?.cancel(),
+              () => undefined
+            )
           },
           () => {
             resolve()
@@ -272,17 +297,7 @@ export class LokiDestination implements ILogDestination {
         )
       })
     )
-    // A throw, a rejection, a timeout and a promise baseline that does not hold leave the verdict at retry.
-    this.retryAt = verdict.value === 'retry' ? performance.now() + this.opts.flushIntervalMs : 0
-    if (verdict.value === 'sent') {
-      this.reported = false
-      return
-    }
-    if (verdict.value === 'refused') {
-      this.drop(batch.length)
-      return
-    }
-    this.requeue(batch)
+    return verdict.value
   }
 
   /** Puts a batch that could not be sent back in front, within the buffer limit. */
@@ -290,7 +305,8 @@ export class LokiDestination implements ILogDestination {
     const room = Math.max(0, this.opts.bufferLimit - this.held.length)
     const kept = batch.slice(batch.length - Math.min(room, batch.length))
     if (kept.length < batch.length) this.drop(batch.length - kept.length)
-    this.held.unshift(...kept)
+    // Not `unshift(...kept)`: every entry would be an argument, and a large batch has too many.
+    this.held = kept.concat(this.held)
     this.heldBytes += kept.reduce((n, h) => n + h.bytes, 0)
   }
 }

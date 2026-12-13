@@ -205,7 +205,8 @@ export class LogQueryService {
       ],
       signal
     )
-    return reading(() => readRows(body))
+    // Only what was asked for: an entry outside [start, end) is not part of the answer.
+    return reading(() => readRows(body).filter((row) => row.ts >= startNs && row.ts < endNs))
   }
 
   /**

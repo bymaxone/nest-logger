@@ -511,3 +511,81 @@ describe('LokiDestination', () => {
     expect(d.queuedBytes()).toBe(0)
   })
 })
+
+describe('LokiDestination answers and labels', () => {
+  const create = (
+    fetch: jest.Mock<Promise<Response>, Call>
+  ): InstanceType<typeof LokiDestination> =>
+    new LokiDestination({ url: 'http://loki:3100', labels: { service: 'api' }, fetch })
+
+  it('keeps a batch answered 408, to be sent again', async () => {
+    const fetch = jest.fn<Promise<Response>, Call>(async () => new Response(null, { status: 408 }))
+    const d = create(fetch)
+    d.write(line('info'))
+    await d.onShutdown()
+    expect(d.queuedBytes()).toBe(Buffer.byteLength(line('info')))
+    expect(d.droppedTotal()).toBe(0)
+  })
+
+  it('labels only the known levels; any other value becomes unknown', async () => {
+    const { fetch, bodies } = okFetch()
+    const d = create(fetch)
+    const known = ['fatal', 'error', 'warn', 'info', 'debug', 'trace']
+    for (const level of known) d.write(line(level))
+    d.write(line('x'.repeat(5000)))
+    d.write(line('INFO'))
+    d.write('{"level":30,"msg":"n"}\n')
+    await d.onShutdown()
+    const streams = bodies()[0]!.streams
+    expect(streams.map((s) => s.stream.level).sort()).toEqual([...known, 'unknown'].sort())
+    expect(streams.find((s) => s.stream.level === 'unknown')!.values).toHaveLength(3)
+  })
+
+  it.each([200, 302, 400, 408, 503])('cancels the body of an answer %i', async (status) => {
+    const cancel = jest.fn()
+    const fetch = jest.fn<Promise<Response>, Call>(
+      async () => new Response(new ReadableStream({ cancel }), { status })
+    )
+    const d = create(fetch)
+    d.write(line('info'))
+    await d.onShutdown()
+    expect(cancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('counts the batch as sent when cancelling the body fails', async () => {
+    const fetch = jest.fn<Promise<Response>, Call>(
+      async () =>
+        new Response(
+          new ReadableStream({
+            cancel(): never {
+              throw new Error('cancel failed')
+            }
+          }),
+          { status: 200 }
+        )
+    )
+    const d = create(fetch)
+    d.write(line('info'))
+    await d.onShutdown()
+    expect(d.queuedBytes()).toBe(0)
+    expect(d.droppedTotal()).toBe(0)
+  })
+})
+
+describe('LokiDestination with inputs of any size', () => {
+  it('keeps a batch larger than a call can take arguments', async () => {
+    const fetch = jest.fn<Promise<Response>, Call>(async () => new Response(null, { status: 503 }))
+    const d = new LokiDestination({
+      url: 'http://loki:3100',
+      labels: { service: 'api' },
+      batchSize: 200_000,
+      bufferLimit: 200_000,
+      fetch
+    })
+    const entry = '{"level":"info"}\n'
+    for (let i = 0; i < 200_000; i += 1) d.write(entry)
+    await expect(d.onShutdown()).resolves.toBeUndefined()
+    expect(d.queuedBytes()).toBe(200_000 * entry.length)
+    expect(d.droppedTotal()).toBe(0)
+  })
+})

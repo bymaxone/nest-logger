@@ -54,6 +54,15 @@ async function readCapped(body: ReadableStream<Uint8Array> | null, max: number):
   return text + decoder.decode()
 }
 
+/** Lets go of a body nobody reads, which would hold its socket; failing to changes nothing. */
+async function discard(body: ReadableStream<Uint8Array> | null): Promise<void> {
+  try {
+    await body?.cancel()
+  } catch {
+    return
+  }
+}
+
 /** Sends the reads of the log query surface. */
 export class StoreClient {
   private readonly send: LogQueryFetch
@@ -93,10 +102,15 @@ export class StoreClient {
     try {
       const response = await this.send(`${base}${path}?${query.toString()}`, {
         method: 'GET',
+        // The store is the configured address and no other: a redirect is a failure.
+        redirect: 'error',
         headers,
         signal: joined
       })
-      if (!response.ok) throw new StoreStatusError(response.status)
+      if (!response.ok) {
+        await discard(response.body)
+        throw new StoreStatusError(response.status)
+      }
       const text = await readCapped(response.body, this.options.maxResponseBytes)
       return JSON.parse(text) as unknown
     } catch (error) {

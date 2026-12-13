@@ -25,6 +25,43 @@ describe('StoreClient', () => {
     const [url, init] = spy.mock.calls[0] as [string, RequestInit]
     expect(url).toBe('http://loki.local:3100/loki/api/v1/query?query=%7Ba%3D%22b+c%22%7D')
     expect(init.method).toBe('GET')
+    expect(init.redirect).toBe('error')
+  })
+
+  it('cancels the body of an answer that is not a success', async () => {
+    const cancel = jest.fn()
+    const client = new StoreClient(
+      resolveAdminOptions({
+        storeUrl: 'http://loki.local:3100',
+        fetch: async () => ({ ok: false, status: 503, body: new ReadableStream({ cancel }) })
+      })
+    )
+
+    await expect(client.get('/loki/api/v1/query', [])).rejects.toMatchObject({
+      cause: { status: 503 }
+    })
+    expect(cancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the status of a refusal whose body cannot be cancelled', async () => {
+    const client = new StoreClient(
+      resolveAdminOptions({
+        storeUrl: 'http://loki.local:3100',
+        fetch: async () => ({
+          ok: false,
+          status: 400,
+          body: new ReadableStream({
+            cancel(): never {
+              throw new Error('cancel failed')
+            }
+          })
+        })
+      })
+    )
+
+    await expect(client.get('/loki/api/v1/query', [])).rejects.toMatchObject({
+      cause: { status: 400 }
+    })
   })
 
   it('refuses a body that grows past the cap across chunks, and a multibyte one split between them', async () => {

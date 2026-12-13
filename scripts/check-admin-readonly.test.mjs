@@ -15,7 +15,7 @@ const OTHER = 'services/other.ts'
 const CLEAN = `
 import type { LogQueryFetch } from '../interfaces/admin-options.interface'
 export async function read(send: LogQueryFetch, base: string, path: string, signal: AbortSignal) {
-  return send(\`\${base}\${path}?x=1\`, { method: 'GET', headers: {}, signal })
+  return send(\`\${base}\${path}?x=1\`, { method: 'GET', redirect: 'error', headers: {}, signal })
 }
 const PATHS = [
   '/loki/api/v1/query_range',
@@ -43,6 +43,9 @@ const REFUSED = [
   ['a shorthand method', `send(url, { method, headers: {}, signal })`],
   ['a lowercase get is not the literal GET', `send(url, { method: 'get', headers: {}, signal })`],
   ['a body in the init', `send(url, { method: 'GET', body: 'x', headers: {}, signal })`],
+  ['a followed redirect', `send(url, { method: 'GET', redirect: 'follow', headers: {} })`],
+  ['a redirect read from a variable', `send(url, { method: 'GET', redirect: how })`],
+  ['a shorthand redirect', `send(url, { method: 'GET', redirect })`],
   ['a spread in the init', `send(url, { ...extra, method: 'GET' })`],
   ['an init that is not a literal', `send(url, init)`],
   ['no init', `send(url)`],

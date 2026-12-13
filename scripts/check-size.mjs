@@ -33,6 +33,15 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
+//   - 2026-12-13 — loki: 3,588 B real -> 3,618 B budget, admin: 9,033 B real -> 9,063 B budget,
+//     both measured + 30 by the same rule, as approved by the project manager. What the bytes
+//     bought over 3,262 and 8,855: in Loki, the allow list of the `level` label (it inlines the
+//     level tables of the server constants), a 408 that is retried, push response bodies that are
+//     cancelled, and a prepend and a slash trim that hold for input of any size; in admin, a
+//     redirect that is refused, a body cancelled on a refusal, entries held to the window asked
+//     for and the same slash trim.
+//   - 2026-12-13 — server: 53,670 B real under a budget of 53,683 B, which moved with the `./loki`
+//     and `./admin` work: `droppedTotal` and the shared label constants.
 //   - 2026-12-12 — server: 53,163 B real -> 53,193 B budget (51.95 KiB), measured + 30 by the same
 //     rule, within the 53,194 B the project manager approved. A security fix: a body parser error
 //     is written as its fixed text by the access log, the logging interceptor, the
@@ -516,8 +525,8 @@ const BUDGETS = [
     path: 'dist/observability/index.mjs',
     brotli: 1_390
   },
-  { name: 'loki (destination)', path: 'dist/loki/index.mjs', brotli: 3_262 },
-  { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 8_855 }
+  { name: 'loki (destination)', path: 'dist/loki/index.mjs', brotli: 3_618 },
+  { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 9_063 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

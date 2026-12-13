@@ -197,15 +197,15 @@ describe('LogQueryService.queryEntries', () => {
     const { service } = create(
       {},
       rangeAnswer(
-        { labels: { ...LABELS }, values: [['1700000000000000001', 'older']] },
-        { labels: { ...LABELS, level: 'error' }, values: [['1700000000000000002', 'newer']] }
+        { labels: { ...LABELS }, values: [[`${FROM}000001`, 'older']] },
+        { labels: { ...LABELS, level: 'error' }, values: [[`${FROM}000002`, 'newer']] }
       )
     )
 
     const page = await service.queryEntries({ from: FROM, to: TO })
 
     expect(page.entries.map((e) => e.msg)).toEqual(['newer', 'older'])
-    expect(page.entries[0]?.timestampNs).toBe('1700000000000000002')
+    expect(page.entries[0]?.timestampNs).toBe(`${FROM}000002`)
     expect(page.entries[0]?.level).toBe('error')
     expect(page.nextCursor).toBeNull()
   })
@@ -218,8 +218,8 @@ describe('LogQueryService.queryEntries', () => {
             stream: { ...LABELS, n: 3 },
             values: [
               [1, 'x'],
-              ['2', 3],
-              ['5', 'ok']
+              [`${FROM}000002`, 3],
+              [`${FROM}000005`, 'ok']
             ]
           }
         ]
@@ -229,7 +229,7 @@ describe('LogQueryService.queryEntries', () => {
 
     const page = await service.queryEntries({ from: FROM, to: TO })
 
-    expect(page.entries.map((e) => [e.timestampNs, e.msg])).toEqual([['5', 'ok']])
+    expect(page.entries.map((e) => [e.timestampNs, e.msg])).toEqual([[`${FROM}000005`, 'ok']])
   })
 
   describe('paging', () => {
@@ -637,5 +637,31 @@ describe('LogQueryService.describeConfig', () => {
       isStoreConfigured: false,
       isStoreReachable: false
     })
+  })
+})
+
+describe('LogQueryService against a store that answers out of its contract', () => {
+  it('reports an unavailable store for a timestamp no date can hold', async () => {
+    const { service } = create({}, rangeAnswer({ labels: LABELS, values: [['9'.repeat(25), 'a']] }))
+
+    await expect(codeOf(service.queryEntries({ from: FROM, to: TO }))).resolves.toMatchObject({
+      code: 'logger.store_unavailable'
+    })
+  })
+
+  it('drops the entries outside [from, to)', async () => {
+    const values: [string, string][] = [
+      [`${TO}000000`, 'at to'],
+      [`${TO - 1}999999`, 'last'],
+      [`${FROM}000000`, 'first'],
+      [`${FROM - 1}999999`, 'before'],
+      ['-1', 'negative']
+    ]
+    const { service } = create({}, rangeAnswer({ labels: LABELS, values }))
+
+    const page = await service.queryEntries({ from: FROM, to: TO })
+
+    expect(page.entries.map((entry) => entry.msg)).toEqual(['last', 'first'])
+    expect(page.nextCursor).toBeNull()
   })
 })

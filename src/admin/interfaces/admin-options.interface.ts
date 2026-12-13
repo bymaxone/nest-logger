@@ -8,7 +8,7 @@
 /** The `fetch` the surface sends with; a replacement lets a test or a proxy stand in. */
 export type LogQueryFetch = (
   url: string,
-  init: { method: 'GET'; headers: Record<string, string>; signal: AbortSignal }
+  init: { method: 'GET'; redirect: 'error'; headers: Record<string, string>; signal: AbortSignal }
 ) => Promise<{
   ok: boolean
   status: number
