@@ -32,8 +32,8 @@ function maskOne(candidate: string): string {
   const entry = candidate.trim()
   const bracketed = BRACKETED.exec(entry)
   if (bracketed !== null) {
-    const inner = String(bracketed[1])
-    const port = bracketed[2] ?? ''
+    // The first group is not optional, so a match always holds it.
+    const [, inner, port = ''] = bracketed as RegExpExecArray & [string, string]
     return inner.includes(':') && looksLikeAddress(inner) ? `[${maskLastGroup(inner)}]${port}` : 'x'
   }
   const [, address = entry, port = ''] = IPV4_PORT.exec(entry) ?? []
