@@ -18,7 +18,10 @@ describe('maskAddress', () => {
     ['203.0.113.5,2001:db8::9', '203.0.113.x, 2001:db8::x'],
     ['2001:db8::5', '2001:db8::x'],
     ['2001:DB8:85A3::8A2E:370:7334', '2001:DB8:85A3::8A2E:370:x'],
-    ['FE80::1%ETH0', 'FE80::x']
+    ['FE80::1%ETH0', 'FE80::x'],
+    ['fe80::a1b2:c3d4%eth0.100', 'fe80::a1b2:x'],
+    ['[fe80::a1b2:c3d4%eth0.100]:443', '[fe80::a1b2:x]:443'],
+    ['203.0.113.5%eth0.100', '203.0.113.x']
   ])('masks %s', (address, masked) => {
     expect(maskAddress(address)).toBe(masked)
   })

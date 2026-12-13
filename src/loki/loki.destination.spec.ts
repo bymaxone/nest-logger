@@ -417,4 +417,97 @@ describe('LokiDestination', () => {
       }
     }
   )
+
+  const options = { url: 'http://loki:3100', labels: { service: 'api' } }
+  const answering = (status: () => number): jest.Mock<Promise<Response>, Call> =>
+    jest.fn<Promise<Response>, Call>(async () => new Response(null, { status: status() }))
+
+  it('leaves the retry of a failed push to the flush interval', async () => {
+    // Scenario: a Loki that is rate limiting or down must not be asked again for every new line.
+    let status = 429
+    const fetch = answering(() => status)
+    const d = new LokiDestination({ ...options, batchSize: 2, flushIntervalMs: 1000, fetch })
+    for (let i = 0; i < 20; i++) {
+      d.write(line('info'))
+      await jest.advanceTimersByTimeAsync(0)
+    }
+    expect(fetch).toHaveBeenCalledTimes(1)
+    await jest.advanceTimersByTimeAsync(1000)
+    d.write(line('info'))
+    await jest.advanceTimersByTimeAsync(0)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    status = 204
+    await jest.advanceTimersByTimeAsync(1000)
+    d.write(line('info'))
+    await jest.advanceTimersByTimeAsync(0)
+    d.write(line('info'))
+    await jest.advanceTimersByTimeAsync(0)
+    expect(fetch.mock.calls.length).toBeGreaterThanOrEqual(4)
+    await d.onShutdown()
+  })
+
+  it('does not follow a redirect and keeps the batch it answered', async () => {
+    // Scenario: a followed redirect becomes a GET, and its 200 would count the entries as sent.
+    const fetch = answering(() => 302)
+    const d = new LokiDestination({ ...options, fetch })
+    d.write(line('info'))
+    await d.onShutdown()
+    expect(fetch.mock.calls[0]![1]).toMatchObject({ redirect: 'manual' })
+    expect(d.queuedBytes()).toBe(Buffer.byteLength(line('info')))
+    expect(d.droppedTotal()).toBe(0)
+  })
+
+  it.each([
+    'http://user@loki:3100',
+    'http://:pw@loki:3100',
+    'http://loki:3100?tenant=x',
+    'http://loki:3100/#part'
+  ])('refuses %s, which no push could be sent to', (url) => {
+    // Scenario: fetch refuses user info, and a query or fragment would swallow the push path.
+    expect(() => new LokiDestination({ ...options, url })).toThrow(
+      'LokiDestination option "url" must not carry user info, a query or a fragment'
+    )
+  })
+
+  it('keeps the path prefix of the url', async () => {
+    const { fetch } = okFetch()
+    const d = new LokiDestination({ ...options, url: 'http://gateway/tenant/loki//', fetch })
+    d.write(line('info'))
+    await d.onShutdown()
+    expect(fetch.mock.calls[0]![0]).toBe('http://gateway/tenant/loki/loki/api/v1/push')
+  })
+
+  it('waits at shutdown for the push under way, and retries it when it fails', async () => {
+    // Scenario: the only batch is already being sent when the application stops.
+    let release: (r: Response) => void = () => undefined
+    let calls = 0
+    const fetch = jest.fn<Promise<Response>, Call>(() =>
+      ++calls === 1
+        ? new Promise<Response>((resolve) => (release = resolve))
+        : Promise.resolve(new Response(null, { status: 204 }))
+    )
+    const d = new LokiDestination({ ...options, batchSize: 1, fetch })
+    d.write(line('info'))
+    let done = false
+    const stopping = d.onShutdown().then(() => (done = true))
+    await jest.advanceTimersByTimeAsync(0)
+    expect(done).toBe(false)
+    release(new Response(null, { status: 503 }))
+    await stopping
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(d.queuedBytes()).toBe(0)
+  })
+
+  it('goes on flushing at shutdown while pushes succeed and entries keep arriving', async () => {
+    let calls = 0
+    const fetch = jest.fn<Promise<Response>, Call>(async () => {
+      if (++calls === 1) d.write(line('info'))
+      return new Response(null, { status: 204 })
+    })
+    const d = new LokiDestination({ ...options, fetch })
+    d.write(line('info'))
+    await d.onShutdown()
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(d.queuedBytes()).toBe(0)
+  })
 })

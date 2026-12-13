@@ -24,13 +24,14 @@ export type LokiFetch = (
     method: 'POST'
     headers: Record<string, string>
     body: string
+    redirect: 'manual'
     signal: AbortSignal
   }
 ) => Promise<{ ok: boolean; status: number }>
 
 /** Options of {@link LokiDestination}. */
 export interface LokiDestinationOptions {
-  /** Base URL of Loki, absolute http(s). `/loki/api/v1/push` is appended. */
+  /** Base URL of Loki, absolute http(s) with no user info, query or fragment. `/loki/api/v1/push` is appended. */
   url: string
   /** Value of the `Authorization` header, sent as is and never logged. */
   authorization?: string | undefined
@@ -71,6 +72,15 @@ function positive(value: number | undefined, fallback: number, option: string): 
     throw new Error(`LokiDestination option "${option}" must be a positive integer`)
   }
   return value
+}
+
+/** What a push that was answered means for its batch: only a 4xx other than 429 refuses it. */
+type Verdict = 'sent' | 'refused' | 'retry'
+
+function verdictOf(response: { ok: boolean; status: number }): Verdict {
+  if (response.ok) return 'sent'
+  const refused = response.status >= 400 && response.status < 500 && response.status !== 429
+  return refused ? 'refused' : 'retry'
 }
 
 /** Nanosecond timestamp, as a string, of an entry's ISO `time`; the clock when it has none. */
@@ -117,6 +127,8 @@ export class LokiDestination implements ILogDestination {
   private reported = false
   private timer: NodeJS.Timeout | undefined
   private inFlight: Promise<void> | undefined
+  /** When a full batch may trigger a push again; zero unless the last push is to be retried. */
+  private retryAt = 0
 
   constructor(options: LokiDestinationOptions) {
     let parsed: URL
@@ -128,7 +140,12 @@ export class LokiDestination implements ILogDestination {
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       throw new Error('LokiDestination option "url" must be an absolute http or https URL')
     }
-    this.endpoint = `${options.url.replace(/\/+$/, '')}${PUSH_PATH}`
+    if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+      throw new Error(
+        'LokiDestination option "url" must not carry user info, a query or a fragment'
+      )
+    }
+    this.endpoint = `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}${PUSH_PATH}`
     this.opts = {
       flushIntervalMs: positive(options.flushIntervalMs, 5000, 'flushIntervalMs'),
       batchSize: positive(options.batchSize, 100, 'batchSize'),
@@ -168,7 +185,9 @@ export class LokiDestination implements ILogDestination {
     this.held.push({ level, ts, line, bytes })
     this.heldBytes += bytes
     if (this.held.length > this.opts.bufferLimit) this.dropOldest()
-    if (this.held.length >= this.opts.batchSize) void this.flush()
+    if (this.held.length >= this.opts.batchSize && performance.now() >= this.retryAt) {
+      void this.flush()
+    }
   }
 
   async onShutdown(): Promise<void> {
@@ -178,15 +197,15 @@ export class LokiDestination implements ILogDestination {
     const expired = new Promise<void>((resolve) => {
       deadline.addEventListener('abort', () => resolve(), { once: true })
     })
-    while (this.held.length > 0 && !deadline.aborted) {
+    while (!deadline.aborted) {
       // A push already under way holds the lane; wait for it instead of mistaking its result for ours.
       if (this.inFlight !== undefined) {
         await Promise.race([this.inFlight, expired])
         continue
       }
-      const before = this.held.length
+      if (this.held.length === 0) break
       await this.flush(deadline)
-      if (this.held.length >= before) break
+      if (this.retryAt !== 0) break
     }
   }
 
@@ -233,7 +252,7 @@ export class LokiDestination implements ILogDestination {
     const signal = extra === undefined ? timeout : AbortSignal.any([timeout, extra])
     // What came back is decided inside the wait and read here from a box of ours: the promise of an
     // injected `fetch` is never awaited outside `awaitOutcome`.
-    const verdict: { value: 'sent' | 'refused' | 'retry' } = { value: 'retry' }
+    const verdict: { value: Verdict } = { value: 'retry' }
     await tag(
       new IntrinsicPromise<void>((resolve) => {
         awaitOutcome(
@@ -242,10 +261,10 @@ export class LokiDestination implements ILogDestination {
               method: 'POST',
               headers: this.headers,
               body: JSON.stringify({ streams }),
+              redirect: 'manual',
               signal
             })
-            if (response.ok) verdict.value = 'sent'
-            else if (response.status < 500 && response.status !== 429) verdict.value = 'refused'
+            verdict.value = verdictOf(response)
           },
           () => {
             resolve()
@@ -254,6 +273,7 @@ export class LokiDestination implements ILogDestination {
       })
     )
     // A throw, a rejection, a timeout and a promise baseline that does not hold leave the verdict at retry.
+    this.retryAt = verdict.value === 'retry' ? performance.now() + this.opts.flushIntervalMs : 0
     if (verdict.value === 'sent') {
       this.reported = false
       return

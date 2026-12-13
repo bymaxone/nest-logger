@@ -73,8 +73,9 @@ export class LogQueryService {
     const query = buildQuery(this.options, params)
     const fromNs = nanos(fromMs)
     const position = readCursor(params.cursor, fromNs, nanos(toMs))
+    // A cursor this service issued never passes over more than the entries of one readable instant.
+    if (position.skip >= this.tieCeiling()) throw new LogQueryLimitExceededException('cursor')
     const asked = limit + position.skip + 1
-    if (asked > this.tieCeiling()) throw new LogQueryLimitExceededException('cursor')
     let rows = await this.range(query, fromNs, position.endNs, asked, params.signal)
     if (rows.length >= asked) {
       rows = await this.completeTimestamp(query, rows, asked - 2, params.signal)
@@ -181,7 +182,7 @@ export class LogQueryService {
     return limit
   }
 
-  /** The most entries one request asks for: a full page, one already given and the lookahead. */
+  /** One more than the entries one instant may hold: twice the largest page. */
   private tieCeiling(): number {
     return this.options.maxLimit * 2 + 1
   }

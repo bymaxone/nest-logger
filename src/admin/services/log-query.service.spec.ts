@@ -6,6 +6,7 @@
  */
 import { resolveAdminOptions } from '../config/resolve-admin-options'
 import type { BymaxLoggerAdminModuleOptions } from '../interfaces/admin-options.interface'
+import type { LogQueryPage } from '../types/log-query.types'
 import { fakeStore, rangeAnswer, streamOf } from '../test-support'
 import { LogQueryService } from './log-query.service'
 
@@ -331,6 +332,30 @@ describe('LogQueryService.queryEntries', () => {
         code: 'logger.limit_exceeded',
         details: { parameter: 'cursor' }
       })
+    })
+
+    it('pages past a timestamp that holds twice the bound', async () => {
+      // Scenario: the largest group the reader accepts must not hide the entries older than it.
+      const all: [string, string][] = [...values(4, at(50)), [at(10), 'older']]
+      const answer = (limit: number): unknown =>
+        rangeAnswer({ labels: LABELS, values: all.slice(0, limit) })
+      const group = rangeAnswer({ labels: LABELS, values: all.slice(0, 4) })
+      const { service } = create({ maxLimit: 2 }, answer(3), group, answer(5))
+
+      const messages: unknown[] = []
+      let cursor: string | null = null
+      do {
+        const page: LogQueryPage = await service.queryEntries({
+          from: FROM,
+          to: TO,
+          limit: 2,
+          ...(cursor === null ? {} : { cursor })
+        })
+        messages.push(...page.entries.map((e) => e.msg))
+        cursor = page.nextCursor
+      } while (cursor !== null)
+
+      expect(messages).toEqual(all.map(([, line]) => line))
     })
 
     it('refuses a cursor that would make the store read past twice the bound', async () => {

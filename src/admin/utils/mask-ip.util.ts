@@ -20,8 +20,9 @@ const IPV4_PORT = /^(\d{1,3}(?:\.\d{1,3}){3})(:\d{1,5})$/
 /** An IPv6 address in brackets, with or without a port. */
 const BRACKETED = /^\[([^\]]*)\](:\d{1,5})?$/
 
-/** The address with its last group replaced; the caller has checked the shape. */
-function maskLastGroup(address: string): string {
+/** The address without its zone id, its last group replaced; the caller has checked the shape. */
+function maskLastGroup(zoned: string): string {
+  const address = zoned.replace(/%.*$/s, '')
   const dot = address.lastIndexOf('.')
   if (dot !== -1) return `${address.slice(0, dot + 1)}x`
   return `${address.slice(0, address.lastIndexOf(':') + 1)}x`
