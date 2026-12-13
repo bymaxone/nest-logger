@@ -63,7 +63,11 @@ const EXPECTED_DIST_FILES = [
   'dist/shared/index.mjs',
   'dist/shared/index.d.ts',
   'dist/observability/index.mjs',
-  'dist/observability/index.d.ts'
+  'dist/observability/index.d.ts',
+  'dist/loki/index.mjs',
+  'dist/loki/index.d.ts',
+  'dist/admin/index.mjs',
+  'dist/admin/index.d.ts'
 ]
 
 const EXPECTED_SERVER_EXPORTS = [
@@ -210,7 +214,9 @@ section('4. import and require of every subpath by package name')
 for (const specifier of [
   '@bymax-one/nest-logger',
   '@bymax-one/nest-logger/shared',
-  '@bymax-one/nest-logger/observability'
+  '@bymax-one/nest-logger/observability',
+  '@bymax-one/nest-logger/loki',
+  '@bymax-one/nest-logger/admin'
 ]) {
   const quoted = JSON.stringify(specifier)
   for (const [how, type, code] of [

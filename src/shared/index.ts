@@ -15,3 +15,11 @@ export {
   RESERVED_LOG_KEYS_NOT_EMITTED
 } from './constants/reserved-log-keys.constants'
 export type { ReservedLogKey } from './constants/reserved-log-keys.constants'
+export {
+  LOKI_DEPLOYMENT_LABEL,
+  LOKI_LEVEL_LABEL,
+  LOKI_LEVEL_UNKNOWN,
+  LOKI_LEVEL_UNPARSED,
+  LOKI_SERVICE_LABEL,
+  LOKI_STREAM_LABELS
+} from './constants/loki-labels.constants'

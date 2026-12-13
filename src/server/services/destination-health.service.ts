@@ -214,6 +214,20 @@ export class DestinationHealth implements ILoggerObservability {
   }
 
   /** @inheritDoc */
+  destinationDroppedTotal(): number {
+    let total = 0
+    for (const destination of [...this.healthy.keys(), ...this.failed]) {
+      try {
+        const count = destination.droppedTotal?.()
+        if (typeof count === 'number' && Number.isFinite(count) && count > 0) total += count
+      } catch {
+        // a destination that cannot say how many it dropped counts as none
+      }
+    }
+    return total
+  }
+
+  /** @inheritDoc */
   deliveryState(): DeliveryState {
     return {
       destinations: this.healthy.size + this.failed.size,

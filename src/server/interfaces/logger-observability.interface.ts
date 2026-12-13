@@ -39,6 +39,14 @@ export interface ILoggerObservability {
   destinationErrorTotal(): number
 
   /**
+   * How many entries the destinations dropped on their own (a buffer of their own that overflowed,
+   * a medium that refused them for good), over all destinations that report it.
+   *
+   * @returns The count since startup.
+   */
+  destinationDroppedTotal(): number
+
+  /**
    * The state of the fan-out.
    *
    * @returns A snapshot; nothing is sent to a destination to produce it.

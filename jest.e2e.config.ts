@@ -21,7 +21,9 @@ const config: Config = {
   moduleNameMapper: {
     '^@bymax-one/nest-logger$': '<rootDir>/../../src/server/index.ts',
     '^@bymax-one/nest-logger/shared$': '<rootDir>/../../src/shared/index.ts',
-    '^@bymax-one/nest-logger/observability$': '<rootDir>/../../src/observability/index.ts'
+    '^@bymax-one/nest-logger/observability$': '<rootDir>/../../src/observability/index.ts',
+    '^@bymax-one/nest-logger/loki$': '<rootDir>/../../src/loki/index.ts',
+    '^@bymax-one/nest-logger/admin$': '<rootDir>/../../src/admin/index.ts'
   },
   transform: {
     '^.+\\.ts$': [

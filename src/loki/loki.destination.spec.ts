@@ -1,0 +1,420 @@
+/**
+ * Pins LokiDestination: stream labels, batching, bounded buffer, failure handling and shutdown flush.
+ * Layer: server, tests. The loki subpath.
+ */
+import { LokiDestination } from './loki.destination'
+
+interface Pushed {
+  streams: { stream: Record<string, string>; values: [string, string][] }[]
+}
+
+type Call = [string, { body: string; headers: Record<string, string> }]
+
+function okFetch(): { fetch: jest.Mock<Promise<Response>, Call>; bodies: () => Pushed[] } {
+  const fetch = jest.fn<Promise<Response>, Call>(async () => new Response(null, { status: 204 }))
+  return {
+    fetch,
+    bodies: () => fetch.mock.calls.map((c) => JSON.parse(c[1].body) as Pushed)
+  }
+}
+
+const line = (level: string, time = '2026-12-11T10:00:00.123Z', extra = ''): string =>
+  `{"level":"${level}","time":"${time}","msg":"m${extra}"}\n`
+
+describe('LokiDestination', () => {
+  let stdout: jest.SpyInstance
+  beforeEach(() => {
+    jest.useFakeTimers()
+    stdout = jest.spyOn(process.stdout, 'write').mockImplementation(() => true)
+  })
+  afterEach(() => {
+    jest.useRealTimers()
+    stdout.mockRestore()
+  })
+
+  it('pushes to /loki/api/v1/push with one stream per level and string nanosecond timestamps', async () => {
+    const { fetch, bodies } = okFetch()
+    const d = new LokiDestination({
+      url: 'http://loki:3100',
+      labels: { service: 'api', deployment: 'prod' },
+      fetch
+    })
+    d.write(line('info'))
+    d.write(line('error'))
+    await d.onShutdown()
+    expect(fetch.mock.calls[0]?.[0]).toBe('http://loki:3100/loki/api/v1/push')
+    const streams = bodies()[0]!.streams
+    expect(streams.map((s) => s.stream).sort((a, b) => a.level!.localeCompare(b.level!))).toEqual([
+      { service_name: 'api', deployment_environment: 'prod', level: 'error' },
+      { service_name: 'api', deployment_environment: 'prod', level: 'info' }
+    ])
+    expect(streams[0]!.values[0]![0]).toBe('1796983200123000000')
+    expect(streams[0]!.values[0]![1]).toBe(line('info').trimEnd())
+  })
+
+  it('omits the deployment label when none is given and uses unknown/unparsed levels', async () => {
+    const { fetch, bodies } = okFetch()
+    const d = new LokiDestination({ url: 'http://loki:3100', labels: { service: 'api' }, fetch })
+    d.write('{"time":"2026-12-11T10:00:00.000Z","msg":"x"}\n')
+    d.write('not json\n')
+    await d.onShutdown()
+    const levels = bodies()[0]!
+      .streams.map((s) => s.stream.level)
+      .sort()
+    expect(levels).toEqual(['unknown', 'unparsed'])
+    expect(bodies()[0]!.streams[0]!.stream).not.toHaveProperty('deployment_environment')
+  })
+
+  it('sends the authorization header and nothing else secret', async () => {
+    const { fetch } = okFetch()
+    const d = new LokiDestination({
+      url: 'http://loki:3100',
+      authorization: 'Bearer s3cret',
+      labels: { service: 'api' },
+      fetch
+    })
+    d.write(line('info'))
+    await d.onShutdown()
+    const init = fetch.mock.calls[0]![1]
+    expect(init.headers.authorization).toBe('Bearer s3cret')
+    expect(init.headers['content-type']).toBe('application/json')
+  })
+
+  it('flushes when the batch size is reached and on the interval', async () => {
+    const { fetch } = okFetch()
+    const d = new LokiDestination({
+      url: 'http://loki:3100',
+      labels: { service: 'api' },
+      batchSize: 2,
+      flushIntervalMs: 5000,
+      fetch
+    })
+    d.onInit()
+    d.write(line('info'))
+    expect(fetch).not.toHaveBeenCalled()
+    d.write(line('info'))
+    await Promise.resolve()
+    expect(fetch).toHaveBeenCalledTimes(1)
+    d.write(line('info'))
+    await jest.advanceTimersByTimeAsync(5000)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    await d.onShutdown()
+  })
+
+  it('does not hold the process open: the timer is unref’d', () => {
+    const { fetch } = okFetch()
+    const unref = jest.spyOn(global, 'setInterval')
+    const d = new LokiDestination({ url: 'http://loki:3100', labels: { service: 'api' }, fetch })
+    d.onInit()
+    const timer = unref.mock.results[0]!.value as NodeJS.Timeout
+    expect(timer.hasRef()).toBe(false)
+    unref.mockRestore()
+    return d.onShutdown()
+  })
+
+  it('drops over the buffer limit, counts it and reports once per outage on stdout', async () => {
+    const fetch = jest.fn<Promise<Response>, Call>(async () => new Response(null, { status: 503 }))
+    const d = new LokiDestination({
+      url: 'http://loki:3100',
+      labels: { service: 'api' },
+      bufferLimit: 2,
+      batchSize: 1000,
+      fetch
+    })
+    d.write(line('info'))
+    d.write(line('info'))
+    d.write(line('info'))
+    d.write(line('info'))
+    expect(d.droppedTotal()).toBe(2)
+    const reports = stdout.mock.calls.filter((c) => String(c[0]).includes('LOGGER_LOKI_DROPPED'))
+    expect(reports).toHaveLength(1)
+    await d.onShutdown()
+  })
+
+  it('keeps a batch Loki could not take (5xx) and tries it once at shutdown, never throwing', async () => {
+    const fetch = jest.fn<Promise<Response>, Call>(async () => new Response(null, { status: 503 }))
+    const d = new LokiDestination({ url: 'http://loki:3100', labels: { service: 'api' }, fetch })
+    d.write(line('info'))
+    await expect(d.onShutdown()).resolves.toBeUndefined()
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(d.queuedBytes()).toBe(Buffer.byteLength(line('info')))
+    expect(d.droppedTotal()).toBe(0)
+  })
+
+  it('drops a batch Loki refused as invalid (4xx) instead of retrying it forever', async () => {
+    const fetch = jest.fn<Promise<Response>, Call>(async () => new Response(null, { status: 400 }))
+    const d = new LokiDestination({ url: 'http://loki:3100', labels: { service: 'api' }, fetch })
+    d.write(line('info'))
+    await d.onShutdown()
+    expect(d.queuedBytes()).toBe(0)
+    expect(d.droppedTotal()).toBe(1)
+  })
+
+  it('never throws when fetch rejects', async () => {
+    const fetch = jest.fn<Promise<Response>, Call>(async () => {
+      throw new Error('ECONNREFUSED')
+    })
+    const d = new LokiDestination({ url: 'http://loki:3100', labels: { service: 'api' }, fetch })
+    d.write(line('info'))
+    await expect(d.onShutdown()).resolves.toBeUndefined()
+  })
+
+  it('reports queued bytes', () => {
+    const { fetch } = okFetch()
+    const d = new LokiDestination({ url: 'http://loki:3100', labels: { service: 'api' }, fetch })
+    d.write(line('info'))
+    expect(d.queuedBytes()).toBe(Buffer.byteLength(line('info')))
+  })
+
+  it('keeps entries in arrival order within a stream', async () => {
+    const { fetch, bodies } = okFetch()
+    const d = new LokiDestination({ url: 'http://loki:3100', labels: { service: 'api' }, fetch })
+    d.write(line('info', '2026-12-11T10:00:00.000Z', 'a'))
+    d.write(line('info', '2026-12-11T10:00:00.000Z', 'b'))
+    await d.onShutdown()
+    expect(bodies()[0]!.streams[0]!.values.map((v) => v[1])).toEqual([
+      line('info', '2026-12-11T10:00:00.000Z', 'a').trimEnd(),
+      line('info', '2026-12-11T10:00:00.000Z', 'b').trimEnd()
+    ])
+  })
+
+  it('rejects an invalid url at construction without echoing it', () => {
+    expect(() => new LokiDestination({ url: 'nope', labels: { service: 'api' } })).toThrow(/url/)
+    expect(() => new LokiDestination({ url: 'nope', labels: { service: 'api' } })).not.toThrow(
+      /nope/
+    )
+  })
+
+  it('rejects a url that is not http or https', () => {
+    expect(() => new LokiDestination({ url: 'ftp://loki', labels: { service: 'api' } })).toThrow(
+      /url/
+    )
+  })
+
+  it('labels a JSON line that is not an object as unparsed and keeps it', async () => {
+    const { fetch, bodies } = okFetch()
+    const d = new LokiDestination({ url: 'http://loki:3100', labels: { service: 'api' }, fetch })
+    d.write('[1,2]\n')
+    d.write('null\n')
+    d.write('"text"\n')
+    await d.onShutdown()
+    expect(bodies()[0]!.streams.map((s) => s.stream.level)).toEqual(['unparsed'])
+    expect(bodies()[0]!.streams[0]!.values).toHaveLength(3)
+  })
+
+  it('uses unknown for an empty or non-text level and the clock for a missing or bad time', async () => {
+    jest.setSystemTime(new Date('2026-12-12T00:00:00.000Z'))
+    const { fetch, bodies } = okFetch()
+    const d = new LokiDestination({ url: 'http://loki:3100', labels: { service: 'api' }, fetch })
+    d.write('{"level":"","time":"nope"}\n')
+    d.write('{"level":5}')
+    await d.onShutdown()
+    const [stream] = bodies()[0]!.streams
+    expect(stream!.stream.level).toBe('unknown')
+    expect(stream!.values.map((v) => v[0])).toEqual(['1797033600000000000', '1797033600000000000'])
+    expect(stream!.values[1]![1]).toBe('{"level":5}')
+  })
+
+  it('retries a 429 and a 500 like an outage, and counts nothing as dropped', async () => {
+    for (const status of [429, 500]) {
+      const fetch = jest.fn<Promise<Response>, Call>(async () => new Response(null, { status }))
+      const d = new LokiDestination({ url: 'http://loki:3100', labels: { service: 'api' }, fetch })
+      d.write(line('info'))
+      await d.onShutdown()
+      expect(d.queuedBytes()).toBe(Buffer.byteLength(line('info')))
+      expect(d.droppedTotal()).toBe(0)
+    }
+  })
+
+  it('drops what no longer fits when a failed batch goes back over the buffer limit', async () => {
+    let release: (r: Response) => void = () => undefined
+    const fetch = jest.fn<Promise<Response>, Call>(
+      () => new Promise<Response>((resolve) => (release = resolve))
+    )
+    const d = new LokiDestination({
+      url: 'http://loki:3100',
+      labels: { service: 'api' },
+      batchSize: 2,
+      bufferLimit: 3,
+      fetch
+    })
+    d.write(line('info', undefined, 'a'))
+    d.write(line('info', undefined, 'b'))
+    d.write(line('info', undefined, 'c'))
+    d.write(line('info', undefined, 'd'))
+    release(new Response(null, { status: 503 }))
+    await Promise.resolve()
+    await jest.advanceTimersByTimeAsync(0)
+    expect(d.droppedTotal()).toBe(1)
+    expect(d.queuedBytes()).toBe(Buffer.byteLength(line('info', undefined, 'a')) * 3)
+  })
+
+  it('re-arms the outage report after a successful push', async () => {
+    let status = 503
+    const fetch = jest.fn<Promise<Response>, Call>(async () => new Response(null, { status }))
+    const d = new LokiDestination({
+      url: 'http://loki:3100',
+      labels: { service: 'api' },
+      bufferLimit: 1,
+      fetch
+    })
+    const reports = () =>
+      stdout.mock.calls.filter((c) => String(c[0]).includes('LOGGER_LOKI_DROPPED')).length
+    d.write(line('info'))
+    d.write(line('info'))
+    expect(reports()).toBe(1)
+    status = 204
+    await d.onShutdown()
+    d.write(line('info'))
+    d.write(line('info'))
+    d.write(line('info'))
+    expect(reports()).toBe(2)
+  })
+
+  it('starts one timer however often onInit is called, and stops it at shutdown', async () => {
+    const { fetch } = okFetch()
+    const spy = jest.spyOn(global, 'setInterval')
+    const d = new LokiDestination({ url: 'http://loki:3100', labels: { service: 'api' }, fetch })
+    d.onInit()
+    d.onInit()
+    expect(spy).toHaveBeenCalledTimes(1)
+    spy.mockRestore()
+    await d.onShutdown()
+    await d.onShutdown()
+    expect(jest.getTimerCount()).toBe(0)
+  })
+
+  it('shares one push between concurrent flushes', async () => {
+    const { fetch } = okFetch()
+    const d = new LokiDestination({
+      url: 'http://loki:3100',
+      labels: { service: 'api' },
+      batchSize: 1,
+      fetch
+    })
+    d.write(line('info'))
+    d.write(line('info'))
+    await d.onShutdown()
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(d.queuedBytes()).toBe(0)
+  })
+
+  it('does not wait past its deadline for a push already under way', async () => {
+    const fetch = jest.fn<Promise<Response>, Call>(() => new Promise<Response>(() => undefined))
+    const d = new LokiDestination({
+      url: 'http://loki:3100',
+      labels: { service: 'api' },
+      batchSize: 1,
+      shutdownTimeoutMs: 100,
+      fetch
+    })
+    d.write(line('info'))
+    d.write(line('info'))
+    const done = d.onShutdown()
+    await jest.advanceTimersByTimeAsync(150)
+    await expect(done).resolves.toBeUndefined()
+  })
+
+  it('does nothing on a timer tick with nothing held', async () => {
+    const { fetch } = okFetch()
+    const d = new LokiDestination({ url: 'http://loki:3100', labels: { service: 'api' }, fetch })
+    d.onInit()
+    await jest.advanceTimersByTimeAsync(5000)
+    expect(fetch).not.toHaveBeenCalled()
+    await d.onShutdown()
+  })
+
+  it('stops the shutdown flush at its deadline', async () => {
+    const fetch = jest.fn<Promise<Response>, Call>(
+      (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          const signal = (init as unknown as { signal: AbortSignal }).signal
+          signal.addEventListener('abort', () => reject(new Error('aborted')))
+        })
+    )
+    const d = new LokiDestination({
+      url: 'http://loki:3100',
+      labels: { service: 'api' },
+      shutdownTimeoutMs: 100,
+      fetch
+    })
+    d.write(line('info'))
+    const done = d.onShutdown()
+    await jest.advanceTimersByTimeAsync(150)
+    await expect(done).resolves.toBeUndefined()
+    expect(d.queuedBytes()).toBe(Buffer.byteLength(line('info')))
+  })
+
+  it('carries the minimum level and sends with the global fetch when none is injected', async () => {
+    const spy = jest.spyOn(global, 'fetch').mockResolvedValue(new Response(null, { status: 204 }))
+    const d = new LokiDestination({
+      url: 'http://loki:3100/',
+      labels: { service: 'api' },
+      minLevel: 'warn'
+    })
+    expect(d.minLevel).toBe('warn')
+    d.write(line('warn'))
+    await d.onShutdown()
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(spy.mock.calls[0]![0]).toBe('http://loki:3100/loki/api/v1/push')
+    spy.mockRestore()
+  })
+
+  const sent = (bodies: Pushed[]): string[] =>
+    bodies.flatMap((b) => b.streams.flatMap((st) => st.values.map((v) => JSON.parse(v[1]).msg)))
+
+  it('drops the oldest entry when the buffer is full and keeps the newest', async () => {
+    // Scenario: during an outage what just happened is worth more than what happened first.
+    const { fetch, bodies } = okFetch()
+    const d = new LokiDestination({
+      url: 'http://loki:3100',
+      labels: { service: 'api' },
+      bufferLimit: 2,
+      batchSize: 1000,
+      fetch
+    })
+    for (const extra of ['a', 'b', 'c', 'd']) d.write(line('info', undefined, extra))
+    expect(d.queuedBytes()).toBe(Buffer.byteLength(line('info', undefined, 'a')) * 2)
+    await d.onShutdown()
+    expect(sent(bodies())).toEqual(['mc', 'md'])
+    expect(d.droppedTotal()).toBe(2)
+  })
+
+  it('drops the oldest of a failed batch when it goes back over the limit', async () => {
+    let fail = true
+    const fetch = jest.fn<Promise<Response>, Call>(
+      async () => new Response(null, { status: fail ? 503 : 204 })
+    )
+    const d = new LokiDestination({
+      url: 'http://loki:3100',
+      labels: { service: 'api' },
+      batchSize: 2,
+      bufferLimit: 3,
+      fetch
+    })
+    for (const extra of ['a', 'b', 'c', 'd']) d.write(line('info', undefined, extra))
+    await jest.advanceTimersByTimeAsync(0)
+    fail = false
+    fetch.mockClear()
+    await d.onShutdown()
+    const bodies = fetch.mock.calls.map((c) => JSON.parse(c[1].body) as Pushed)
+    expect(sent(bodies)).toEqual(['mb', 'mc', 'md'])
+  })
+
+  it.each(['flushIntervalMs', 'batchSize', 'bufferLimit', 'timeoutMs', 'shutdownTimeoutMs'])(
+    'refuses a %s that is not a positive integer',
+    (option) => {
+      // Scenario: a bound of NaN or zero would leave the buffer unbounded or always empty.
+      for (const value of [0, -1, 1.5, Number.NaN, Infinity, 2 ** 31]) {
+        expect(
+          () =>
+            new LokiDestination({
+              url: 'http://loki:3100',
+              labels: { service: 'api' },
+              [option]: value
+            })
+        ).toThrow(`LokiDestination option "${option}" must be a positive integer`)
+      }
+    }
+  )
+})

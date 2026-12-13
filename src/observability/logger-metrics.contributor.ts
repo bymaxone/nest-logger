@@ -80,5 +80,14 @@ export class LoggerMetricsContributor implements IMetricsContributor {
         this.inc(errors())
       }
     })
+    const dropped = growthOf(() => observability.destinationDroppedTotal())
+    new Counter({
+      name: 'bymax_logger_destination_dropped_total',
+      help: 'Entries a log destination dropped on its own: its buffer overflowed or its medium refused them.',
+      registers: [registry],
+      collect(): void {
+        this.inc(dropped())
+      }
+    })
   }
 }

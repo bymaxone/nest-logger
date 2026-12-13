@@ -71,6 +71,14 @@ export interface ILogDestination {
   queuedBytes?(): number
 
   /**
+   * Optional: how many entries this destination has dropped on its own, since it started, for
+   * lack of room or because its medium refused them for good. The logger adds it up for the
+   * `bymax_logger_destination_dropped_total` metric. A destination that does not define it counts
+   * as `0`; a value that is not a non-negative finite number, or a throw, counts as `0`.
+   */
+  droppedTotal?(): number
+
+  /**
    * Optional lifecycle hook — called once during NestJS module init.
    * Use for opening connections, allocating buffers, scheduling flushers.
    */
