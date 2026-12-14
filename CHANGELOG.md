@@ -12,7 +12,7 @@ heading here.
 
 ## [Unreleased]
 
-## [1.6.1] - 2026-12-13
+## [1.6.1] - 2026-12-14
 
 ### Breaking
 
