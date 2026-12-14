@@ -1,7 +1,7 @@
 /**
  * What the text scrubbing removes, what it leaves, and that it stays linear.
  *
- * Layer: ingest, tests.
+ * Layer: server, tests. The ingest subpath.
  */
 import { cleanLine, cleanStack, scrubSecrets } from './clean-text'
 

@@ -1,7 +1,7 @@
 /**
  * The status and headers of each outcome.
  *
- * Layer: ingest, tests.
+ * Layer: server, tests. The ingest subpath.
  */
 import { BROWSER_INGEST_OUTCOMES } from '@bymax-one/nest-logger/shared'
 

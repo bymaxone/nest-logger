@@ -1,7 +1,7 @@
 /**
  * What makes two errors the same, and for how long they are counted.
  *
- * Layer: ingest, tests.
+ * Layer: server, tests. The ingest subpath.
  */
 import type { ClientErrorReport } from '@bymax-one/nest-logger'
 

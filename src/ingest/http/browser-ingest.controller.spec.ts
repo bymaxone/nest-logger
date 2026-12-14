@@ -1,7 +1,7 @@
 /**
  * The mounted route over doubles of the request and the response.
  *
- * Layer: ingest, tests.
+ * Layer: server, tests. The ingest subpath.
  */
 import type { ServerResponse } from 'node:http'
 import { PassThrough } from 'node:stream'

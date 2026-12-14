@@ -1,7 +1,7 @@
 /**
  * The schema of a batch: each field's rule at its edge.
  *
- * Layer: ingest, tests.
+ * Layer: server, tests. The ingest subpath.
  */
 import { batch, errorReport, violationReport, vitalReport } from '../__tests__/ingest.fixtures'
 import { readBatch } from './validate-batch'

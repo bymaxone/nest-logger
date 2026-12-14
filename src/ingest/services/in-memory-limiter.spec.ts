@@ -1,7 +1,7 @@
 /**
  * The limiter of one process.
  *
- * Layer: ingest, tests.
+ * Layer: server, tests. The ingest subpath.
  */
 import { INGEST_LIMITS } from '../ingest.constants'
 import { InMemoryIngestLimiter } from './in-memory-limiter'

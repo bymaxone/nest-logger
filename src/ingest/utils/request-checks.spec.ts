@@ -1,7 +1,7 @@
 /**
  * The header checks of a request.
  *
- * Layer: ingest, tests.
+ * Layer: server, tests. The ingest subpath.
  */
 import { isAllowedOrigin, isReadableMediaType } from './request-checks'
 

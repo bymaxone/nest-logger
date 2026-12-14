@@ -1,7 +1,7 @@
 /**
  * Which addresses share a client key.
  *
- * Layer: ingest, tests.
+ * Layer: server, tests. The ingest subpath.
  */
 import { clientKey } from './client-key'
 

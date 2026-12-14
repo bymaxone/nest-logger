@@ -1,7 +1,7 @@
 /**
  * Which requests the access log leaves out for the mounted route.
  *
- * Layer: ingest, tests.
+ * Layer: server, tests. The ingest subpath.
  */
 import { RequestMethod } from '@nestjs/common'
 import { ApplicationConfig } from '@nestjs/core'

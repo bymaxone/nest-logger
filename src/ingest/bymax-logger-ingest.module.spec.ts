@@ -2,7 +2,7 @@
  * The module wiring: both registrations validate, neither is global or mounted unless asked, and
  * the read side shows no secret.
  *
- * Layer: ingest, tests.
+ * Layer: server, tests. The ingest subpath.
  */
 import { VERSION_NEUTRAL } from '@nestjs/common'
 import { PATH_METADATA, VERSION_METADATA } from '@nestjs/common/constants'

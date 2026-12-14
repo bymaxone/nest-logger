@@ -1,7 +1,7 @@
 /**
  * The counts of the browser report ingest.
  *
- * Layer: ingest, tests.
+ * Layer: server, tests. The ingest subpath.
  */
 import { BrowserIngestTally } from './browser-ingest-tally.service'
 

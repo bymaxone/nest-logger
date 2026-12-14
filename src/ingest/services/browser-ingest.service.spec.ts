@@ -2,7 +2,7 @@
  * The behaviours of the browser report ingest, through the real logger into a destination that
  * keeps the bytes. The numbers in the test names are those of the feature's list of behaviours.
  *
- * Layer: ingest, tests.
+ * Layer: server, tests. The ingest subpath.
  */
 import { prettyFactory } from 'pino-pretty'
 

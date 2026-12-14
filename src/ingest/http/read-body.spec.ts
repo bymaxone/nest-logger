@@ -1,7 +1,7 @@
 /**
  * How much of a request's body is read, over a stream that stands for the request.
  *
- * Layer: ingest, tests.
+ * Layer: server, tests. The ingest subpath.
  */
 import { PassThrough } from 'node:stream'
 

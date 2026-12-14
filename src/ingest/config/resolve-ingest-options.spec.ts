@@ -1,7 +1,7 @@
 /**
  * The bounds of the ingest options: each default, each limit and each refusal.
  *
- * Layer: ingest, tests.
+ * Layer: server, tests. The ingest subpath.
  */
 import { InvalidLoggerIngestOptionError, resolveIngestOptions } from './resolve-ingest-options'
 import type { BymaxLoggerIngestModuleOptions } from '../interfaces/ingest-options.interface'

@@ -1,7 +1,7 @@
 /**
  * The bound of the client state.
  *
- * Layer: ingest, tests.
+ * Layer: server, tests. The ingest subpath.
  */
 import { LruMap } from './lru-map'
 
