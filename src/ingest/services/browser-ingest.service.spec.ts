@@ -46,26 +46,28 @@ afterEach(async () => {
   jest.useRealTimers()
 })
 
-describe('what an accepted batch becomes', () => {
-  it('1: answers accepted and logs one entry per report under its key and level', async () => {
-    const { service, capture } = await start()
+/** Sends one report of each kind, and two errors, from the application `shop`. */
+async function sendOneOfEach() {
+  const started = await start()
+  const violation = violationReport({
+    status: 200,
+    pointer: '/items/0',
+    expected: 'string',
+    received: 'null'
+  })
+  const reports = batch(
+    errorReport(),
+    errorReport({ handled: true, message: 'recovered' }),
+    violation,
+    vitalReport({ navigationType: 'reload' })
+  )
+  const result = await started.service.ingest(request({ ...reports, app: 'shop' }))
+  return { ...started, result }
+}
 
-    const result = await service.ingest(
-      request({
-        ...batch(
-          errorReport(),
-          errorReport({ handled: true, message: 'recovered' }),
-          violationReport({
-            status: 200,
-            pointer: '/items/0',
-            expected: 'string',
-            received: 'null'
-          }),
-          vitalReport({ navigationType: 'reload' })
-        ),
-        app: 'shop'
-      })
-    )
+describe('what an accepted batch becomes', () => {
+  it('1: answers accepted and logs each error under its key and level', async () => {
+    const { result, capture } = await sendOneOfEach()
 
     expect(result).toEqual({ outcome: 'accepted', accepted: 4, dropped: 0 })
     const [unhandled, handled] = capture.entries(ERROR)
@@ -85,6 +87,11 @@ describe('what an accepted batch becomes', () => {
       }
     })
     expect(handled).toMatchObject({ level: 'warn', browser: { handled: true } })
+  })
+
+  it('1: logs a contract violation and a vital under their keys and levels', async () => {
+    const { capture } = await sendOneOfEach()
+
     expect(capture.entries(VIOLATION)).toEqual([
       expect.objectContaining({
         level: 'warn',
@@ -134,7 +141,7 @@ describe('what an accepted batch becomes', () => {
       'release',
       'route'
     ])
-    expect(error).not.toHaveProperty('err.stack')
+    expect(error).not.toHaveProperty(['err', 'stack'])
     expect(capture.bytes).not.toContain('report-writer')
     expect(capture.entries(VIOLATION)[0]?.['browser']).not.toHaveProperty('status')
     expect(capture.entries(VITAL)[0]?.['browser']).not.toHaveProperty('navigationType')

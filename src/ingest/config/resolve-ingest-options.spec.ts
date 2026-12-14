@@ -36,7 +36,7 @@ describe('resolveIngestOptions', () => {
     ['maxDuplicatesPerWindow', 1, 1000]
   ])('takes %s from %d to %d and nothing outside', (option, min, max) => {
     for (const value of [min, max]) {
-      expect(resolveIngestOptions({ [option]: value })).toHaveProperty(option, value)
+      expect(resolveIngestOptions({ [option]: value })).toHaveProperty([option], value)
     }
     for (const value of [min - 1, max + 1, min + 0.5]) {
       expect(() => resolveIngestOptions({ [option]: value })).toThrow(
@@ -50,7 +50,10 @@ describe('resolveIngestOptions', () => {
     ['reportsPerMinute', 6000]
   ])('takes rateLimit.%s from 1 to %d', (option, max) => {
     for (const value of [1, max]) {
-      expect(resolveIngestOptions({ rateLimit: { [option]: value } })).toHaveProperty(option, value)
+      expect(resolveIngestOptions({ rateLimit: { [option]: value } })).toHaveProperty(
+        [option],
+        value
+      )
     }
     for (const value of [0, max + 1]) {
       expect(() => resolveIngestOptions({ rateLimit: { [option]: value } })).toThrow(
