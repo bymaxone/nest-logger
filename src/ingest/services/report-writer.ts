@@ -126,11 +126,11 @@ export class ReportWriter {
     const tenantId = caller?.tenantId
     return {
       browser: {
-        release: batch.release,
-        ...(batch.app !== undefined && { app: batch.app }),
+        release: this.line(batch.release),
+        ...(batch.app !== undefined && { app: this.line(batch.app) }),
         route: this.line(report.route),
         ...(userAgent !== undefined && {
-          userAgent: this.line(userAgent.slice(0, INGEST_LIMITS.userAgentLength))
+          userAgent: this.line(userAgent).slice(0, INGEST_LIMITS.userAgentLength)
         }),
         occurredAt: report.occurredAt,
         authenticated: caller?.userId !== undefined,
