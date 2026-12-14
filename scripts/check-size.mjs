@@ -33,6 +33,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
+//   - 2026-12-14 — server: 54,005 B real -> 54,035 B budget, loki: 3,610 B real -> 3,640 B,
+//     admin: 8,980 B real -> 9,010 B, all measured + 30, as approved by the project manager. The
+//     server bytes are the guard that keeps one destination's `droppedTotal()` from failing the
+//     metrics scrape, and the reserved log key it reports under.
 //   - 2026-12-13 — loki: 3,588 B real -> 3,618 B budget, admin: 9,033 B real -> 9,063 B budget,
 //     both measured + 30 by the same rule, as approved by the project manager. What the bytes
 //     bought over 3,262 and 8,855: in Loki, the allow list of the `level` label (it inlines the
@@ -518,15 +522,15 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //     headroom defeats bloat detection; 1.0 KiB still absorbs years of
 //     constant/type growth while catching a real regression).
 const BUDGETS = [
-  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 53_683 },
+  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 54_035 },
   { name: 'shared (types + constants)', path: 'dist/shared/index.mjs', brotli: 1.0 * 1024 },
   {
     name: 'observability (metrics + health)',
     path: 'dist/observability/index.mjs',
     brotli: 1_390
   },
-  { name: 'loki (destination)', path: 'dist/loki/index.mjs', brotli: 3_618 },
-  { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 9_063 }
+  { name: 'loki (destination)', path: 'dist/loki/index.mjs', brotli: 3_640 },
+  { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 9_010 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

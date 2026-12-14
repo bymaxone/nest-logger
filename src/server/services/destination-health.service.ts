@@ -19,6 +19,7 @@
  */
 import { Injectable } from '@nestjs/common'
 
+import { RESERVED_LOG_KEYS } from '../../shared/constants/reserved-log-keys.constants'
 import type { LogLevel } from '../../shared/types/log-level.type'
 import { LOG_LEVEL_PRIORITY } from '../constants/log-levels.constants'
 import type { ILogDestination } from '../interfaces/log-destination.interface'
@@ -28,6 +29,10 @@ import type {
   TruncationReason
 } from '../interfaces/logger-observability.interface'
 import { capturedSet } from '../utils/captured-builtins.util'
+import {
+  reportDestinationFailure,
+  safeDestinationName
+} from '../utils/report-destination-failure.util'
 
 /**
  * Tracks which destinations initialized, and which one speaks when none did.
@@ -133,6 +138,12 @@ export class DestinationHealth implements ILoggerObservability {
   /** Writes a destination refused, per destination, and when the last one was reported. */
   private readonly writeFailures = new Map<ILogDestination, WindowedCount>()
 
+  /** The last usable drop count each destination reported of itself. */
+  private readonly ownDrops = new Map<ILogDestination, number>()
+
+  /** The destinations whose drop count was already reported as unusable. */
+  private readonly unusableDropCounts = capturedSet<ILogDestination>()
+
   /** The failed destination designated to rescue entries, if any. */
   private rescuer: ILogDestination | undefined
 
@@ -217,14 +228,45 @@ export class DestinationHealth implements ILoggerObservability {
   destinationDroppedTotal(): number {
     let total = 0
     for (const destination of [...this.healthy.keys(), ...this.failed]) {
-      try {
-        const count = destination.droppedTotal?.()
-        if (typeof count === 'number' && Number.isFinite(count)) total += Math.max(0, count)
-      } catch {
-        // a destination that cannot say how many it dropped counts as none
-      }
+      total += this.ownDropCount(destination)
     }
     return total
+  }
+
+  /**
+   * The entries a destination says it dropped. A report that cannot be used (a throw, something
+   * that is not a number from zero to `Number.MAX_SAFE_INTEGER`, or one below the last) keeps the
+   * last usable value, so the total never goes down, and is reported on `process.stderr` once per
+   * destination.
+   *
+   * @param destination - The destination to ask.
+   * @returns The last usable count, `0` when there was none.
+   */
+  private ownDropCount(destination: ILogDestination): number {
+    const last = this.ownDrops.get(destination) ?? 0
+    let problem = 'droppedTotal() returned a value that is not a safe count or went down'
+    try {
+      const read = destination.droppedTotal
+      if (read === undefined) return last
+      const count: unknown = read.call(destination)
+      if (typeof count === 'number' && count >= last && count <= Number.MAX_SAFE_INTEGER) {
+        this.ownDrops.set(destination, count)
+        return count
+      }
+    } catch {
+      // The thrown value is the destination's text and is not written.
+      problem = 'droppedTotal() threw'
+    }
+    if (!this.unusableDropCounts.has(destination)) {
+      this.unusableDropCounts.add(destination)
+      reportDestinationFailure(
+        RESERVED_LOG_KEYS.LOGGER_DESTINATION_DROP_COUNT_INVALID,
+        safeDestinationName(destination),
+        new Error(problem),
+        "A log destination's drop count could not be used; its last usable value is kept"
+      )
+    }
+    return last
   }
 
   /** @inheritDoc */
