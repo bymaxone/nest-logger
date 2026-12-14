@@ -80,6 +80,10 @@ Stacks and binary values:
 
 Convert such values to text before you log them.
 
+Request targets:
+
+- A password in the user info of a URL that holds an unencoded `/` or `\` is not recognised, so the target is not masked. Percent-encode those characters.
+
 ## Out of scope
 
 These are not vulnerabilities in `@bymax-one/nest-logger` itself:

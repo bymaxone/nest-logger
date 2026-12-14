@@ -36,7 +36,11 @@ function contextOf(type: string): ArgumentsHost & ExecutionContext {
   } as unknown as ArgumentsHost & ExecutionContext
 }
 
-const options = resolveOptions({ service: { name: 'unit', version: '0.0.0' } })
+// Resolved in a hook, so a resolver that refuses fails the tests and not the loading of the file.
+let options: ReturnType<typeof resolveOptions>
+beforeAll(() => {
+  options = resolveOptions({ service: { name: 'unit', version: '0.0.0' } })
+})
 
 describe('HttpLoggingInterceptor outside HTTP', () => {
   it.each(['graphql', 'rpc', 'ws'])('forwards a %s call untouched', (type) => {
