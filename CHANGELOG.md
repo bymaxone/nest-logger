@@ -14,6 +14,10 @@ heading here.
 
 ## [1.6.1] - 2026-12-13
 
+### Breaking
+
+- `ILoggerObservability` has a new required method, `destinationDroppedTotal()`: the entries the destinations dropped on their own. Code that implements the interface, such as a provider of your own under `LOGGER_OBSERVABILITY_TOKEN` or a test double, must add it; return `0` if nothing is dropped.
+
 ### Added
 
 - **`@bymax-one/nest-logger/loki`**: `LokiDestination` ships entries to Grafana Loki in batches, with the stream labels `service_name`, `deployment_environment` and `level` (a line with no level, or with one the library does not have, is `unknown`, one that is not a JSON object `unparsed`). A failing Loki never reaches the application: a 5xx, a 408, a 429, a redirect (which is not followed) or a network failure re-queues the batch and a full batch does not trigger another push until `flushIntervalMs` has passed, any other 4xx drops it, and past `bufferLimit` the oldest entry held is dropped and counted.
@@ -25,7 +29,7 @@ heading here.
 
 - The user info and the `#fragment` of a request target no longer reach the log. Only the query string was removed, so an absolute-form target (one carrying a user name and a password before the host) or a target sent with a fragment was written as received in `url`, `fullUrl`, `req.url` and the not-found message. User info is now written as `REDACTED:REDACTED@` and the fragment is removed. A password that holds an unencoded `/` or `\` is not recognised.
 
-**Apply to a derived backend:** nothing is required to upgrade. `./loki` and `./admin` are opt-in and add no peer dependency. A request target that carried user info or a `#fragment` is no longer written as received, so update a log query or a test that matches the old text.
+**Apply to a derived backend:** unless you implement `ILoggerObservability` yourself (see Breaking), nothing is required to upgrade. `./loki` and `./admin` are opt-in and add no peer dependency. A request target that carried user info or a `#fragment` is no longer written as received, so update a log query or a test that matches the old text.
 
 ## [1.6.0] - 2026-12-12
 
