@@ -40,7 +40,8 @@ export interface ILoggerObservability {
 
   /**
    * How many entries the destinations dropped on their own (a buffer of their own that overflowed,
-   * a medium that refused them for good), over all destinations that report it.
+   * a medium that refused them for good), over all destinations that report it. A destination whose
+   * report cannot be used keeps its last usable count.
    *
    * @returns The count since startup.
    */

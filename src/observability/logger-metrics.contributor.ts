@@ -35,8 +35,9 @@ function growthOf(read: () => number): () => number {
 }
 
 /**
- * Registers `bymax_logger_entries_truncated_total{reason}` and
- * `bymax_logger_destination_errors_total` on the registry it is given.
+ * Registers `bymax_logger_entries_truncated_total{reason}`,
+ * `bymax_logger_destination_errors_total` and `bymax_logger_destination_dropped_total` on the
+ * registry it is given.
  */
 @BymaxMetricsContributor()
 @Injectable()
@@ -49,7 +50,7 @@ export class LoggerMetricsContributor implements IMetricsContributor {
   ) {}
 
   /**
-   * Create the two counters on `registry`. Each `reason` series exists from the first scrape, at
+   * Create the three counters on `registry`. Each `reason` series exists from the first scrape, at
    * zero, so a rate over it never starts from a missing series.
    *
    * @param registry - The registry the scrape endpoint serves.
