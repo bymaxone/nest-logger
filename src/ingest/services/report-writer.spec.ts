@@ -7,6 +7,7 @@
 import type {
   ClientContractViolationReport,
   ClientErrorReport,
+  ClientReportBatch,
   ClientWebVitalReport
 } from '@bymax-one/nest-logger'
 
@@ -70,7 +71,9 @@ const VITAL_FIELDS: Record<keyof ClientWebVitalReport, Field> = {
   navigationType: never
 }
 
-const BATCH_FIELDS: Record<'release' | 'app' | 'userAgent', Field> = {
+type BatchText = Exclude<keyof ClientReportBatch, 'v' | 'reports'> | 'userAgent'
+
+const BATCH_FIELDS: Record<BatchText, Field> = {
   release: written(INGEST_LIMITS.releaseLength),
   app: written(INGEST_LIMITS.releaseLength),
   userAgent: written(INGEST_LIMITS.userAgentLength)
