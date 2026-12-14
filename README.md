@@ -1023,10 +1023,10 @@ export class AppModule {}
 | :----: | ------------------------ | --------------------------------------------------------- |
 |  204   | `accepted`               | The batch is valid; single reports may still be dropped   |
 |  400   | `invalid`                | Not the schema: an unknown key, a wrong type, a bad value |
-|  403   | `origin_refused`         | The origin is not allowed; the body is not read           |
+|  403   | `origin_refused`         | `Origin` or `Sec-Fetch-Site` refused; body is not read    |
 |  413   | `too_large`              | Over `maxBodyBytes`, or parsed by your app with no length |
 |  415   | `unsupported_media_type` | Another content type                                      |
-|  429   | `rate_limited`           | A per-client budget is spent; `Retry-After` says how long |
+|  429   | `rate_limited`           | The limiter refused; `Retry-After` says how long          |
 
 The route writes no access entry. When your application parses bodies before the route (the default of NestJS for `application/json`), that parser's limit and errors apply first, and a parsed body that came with no `Content-Length` is answered 413, since its size cannot be checked.
 
@@ -1038,7 +1038,7 @@ A batch is `{ v: 1, release, app?, reports: ClientReport[] }`; the types are `Cl
 | ---------------------------- | -------------------------------- | -------------------------------------------------------------- |
 | `controller`                 | `false`                          | mounts the route                                               |
 | `path`                       | `client-reports`                 | literal segments                                               |
-| `allowedOrigins`             | the origin of the request        | exact origins, such as `https://app.example.com`               |
+| `allowedOrigins`             | the origin naming its `Host`     | exact origins, such as `https://app.example.com`               |
 | `maxBodyBytes`               | 65536                            | 1024 to 262144                                                 |
 | `maxReportsPerBatch`         | 20                               | 1 to 50                                                        |
 | `sampleRates`                | errors 1, contract 1, vitals 0.1 | 0 to 1 per kind                                                |
@@ -1052,9 +1052,9 @@ A batch is `{ v: 1, release, app?, reports: ClientReport[] }`; the types are `Cl
 | `random`                     | `Math.random`                    | the source of the sampling                                     |
 | `isGlobal`                   | `false`                          | registers the module as global                                 |
 
-`forRootAsync` (`BymaxLoggerIngestModuleAsyncOptions`) takes a factory; `controller`, `path` and `isGlobal` are decided before it runs. An option out of range throws `InvalidLoggerIngestOptionError` (`BymaxLoggerIngestModuleOptions`).
+`forRootAsync` (`BymaxLoggerIngestModuleAsyncOptions`) takes a factory; `controller`, `path` and `isGlobal` are decided before it runs. An option of `BymaxLoggerIngestModuleOptions` that is not acceptable throws `InvalidLoggerIngestOptionError`.
 
-A client is the address your framework reports, hashed with `clientKeySecret`; the address is never logged. **Behind a proxy, set `trust proxy`**, or every browser shares one budget. If the proxy rewrites `Host`, set `allowedOrigins`.
+A client is the address your framework reports (for IPv6, its /64), hashed with `clientKeySecret`; the address is never logged. **Behind a proxy, set `trust proxy`**, or every browser shares one budget. If the proxy rewrites `Host`, set `allowedOrigins`.
 
 ### What is logged
 
@@ -1065,13 +1065,15 @@ A client is the address your framework reports, hashed with `clientKeySecret`; t
 | `BROWSER_VITAL_MEASURED`    | info          | `Browser web vital measured`                         |
 | `BROWSER_INGEST_REFUSED`    | warn          | `Browser report batch refused`, at most one a second |
 
-Messages and keys are constants. Text from the browser appears only as values under `browser`, on one line (a stack keeps its lines, at most 50), with bearer tokens, JSON Web Tokens and URL queries and fragments replaced by the censor. **This is not a guarantee that no secret or personal data arrives**: an error message is free text. An identifier that does not pass its rule is left out.
+Messages and keys are constants. Text from the browser appears only as values under `browser`, on one line (a stack keeps its lines), with bearer tokens, JSON Web Tokens and URL queries and fragments replaced by the censor. **This is not a guarantee that no secret or personal data arrives**: an error message is free text. An identifier that does not pass its rule is left out.
 
-A report older than 24 hours or more than 5 minutes in the future is dropped (`stale`). Under load the order is: sampling, repeats, then the ceiling of the process (`overloaded`).
+A report older than 24 hours or more than 5 minutes in the future is dropped (`stale`). A report then passes sampling, the repeat check and the ceiling of the process (`overloaded`), in that order.
 
 ### Using the service directly
 
-`BrowserIngestService.ingest(input)` takes a `BrowserIngestInput` (`body`, `bodyBytes`, `contentType`, `client: BrowserIngestClient`, and `caller?: BrowserIngestCaller` with the `userId` and `tenantId` from **your** session) and returns a `BrowserIngestResult`; `toHttpAnswer` turns it into the status and headers. It refuses and drops rather than throw. `admit` and `receive` are its two halves, for a route that reads the body only after the headers pass (`BrowserIngestAdmission` passes between them). `BrowserIngestController` is the mounted route. `BrowserIngestConfigReader.describeConfig()` returns a `BrowserIngestConfigView`, the limits in force with no secret.
+`BrowserIngestService.ingest(input)` takes a `BrowserIngestInput` (with `client: BrowserIngestClient`, and `caller?: BrowserIngestCaller` with the `userId` and `tenantId` from **your** session) and returns a `BrowserIngestResult`; `toHttpAnswer` turns it into the status and headers. It refuses and drops rather than throw. `admit` and `receive` are its two halves, for a route that reads the body only after the headers pass (`BrowserIngestAdmission` passes between them). `BrowserIngestController` is the mounted route. `BrowserIngestConfigReader.describeConfig()` returns a `BrowserIngestConfigView`, the limits in force with no secret.
+
+`body` is what your application read. NestJS parses no `text/plain` body, the one `navigator.sendBeacon` sends, so without a text parser (`app.useBodyParser('text')`) such a batch is `invalid`.
 
 ```typescript
 import { Controller, Post, Req, Res } from '@nestjs/common'
@@ -1129,14 +1131,14 @@ export class AppModule {}
 
 ### Metrics
 
-| Name                                     | Type    | Labels                                                                           | Meaning                                                                                                                              |
-| ---------------------------------------- | ------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `bymax_logger_entries_truncated_total`   | counter | `reason`: `max_entry_size`, `max_string_length`                                  | Fields of a log entry cut or replaced for a size bound; one field counts once (see `truncatedTotal`)                                 |
-| `bymax_logger_destination_errors_total`  | counter | none                                                                             | Writes to a log destination that threw or rejected; an entry dropped for want of queue room is not one                               |
-| `bymax_logger_destination_dropped_total` | counter | none                                                                             | Entries a destination dropped, over its buffer or refused by its store; only a destination that defines `droppedTotal()` contributes |
-| `bymax_logger_browser_batches_total`     | counter | `outcome`: the six of `BROWSER_INGEST_OUTCOMES`                                  | Batches of the [browser ingest](#-reports-from-the-browser)                                                                          |
-| `bymax_logger_browser_reports_total`     | counter | `kind`; `outcome`: `accepted`, `sampled_out`, `duplicate`, `overloaded`, `stale` | Reports of accepted batches                                                                                                          |
-| `bymax_logger_browser_web_vitals_total`  | counter | `name`; `rating`: `good`, `needs_improvement`, `poor`                            | Web vitals received, before sampling                                                                                                 |
+| Name                                     | Type    | Labels                                                     | Meaning                                                                                                                              |
+| ---------------------------------------- | ------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `bymax_logger_entries_truncated_total`   | counter | `reason`: `max_entry_size`, `max_string_length`            | Fields of a log entry cut or replaced for a size bound; one field counts once (see `truncatedTotal`)                                 |
+| `bymax_logger_destination_errors_total`  | counter | none                                                       | Writes to a log destination that threw or rejected; an entry dropped for want of queue room is not one                               |
+| `bymax_logger_destination_dropped_total` | counter | none                                                       | Entries a destination dropped, over its buffer or refused by its store; only a destination that defines `droppedTotal()` contributes |
+| `bymax_logger_browser_batches_total`     | counter | `outcome`: the values of `BROWSER_INGEST_OUTCOMES`         | Batches of the [browser ingest](#-reports-from-the-browser)                                                                          |
+| `bymax_logger_browser_reports_total`     | counter | `kind`; `outcome`: the values of `BROWSER_REPORT_OUTCOMES` | Reports of accepted batches                                                                                                          |
+| `bymax_logger_browser_web_vitals_total`  | counter | `name`; `rating`: the values of `WEB_VITAL_RATINGS`        | Web vitals received, before sampling                                                                                                 |
 
 The counters read the logger's own counts at scrape time, so a log call costs no more than before and each scrape adds the growth since the previous one. Both `reason` series exist from the first scrape, at zero. The label values are a closed set; no destination name, field name or message is ever a label.
 
@@ -1429,7 +1431,7 @@ Every token is a `Symbol`, never a string, so it cannot collide with one of your
 | `applyAccessLog(app)`                         | before `app.init()` (or before `app.listen()` when `init()` is not called by you); it mounts the correlation scope and the access log together, ahead of the body parser | throws when the module was not imported. With `http.isEnabled` off it still opens the scope and writes no access entries. A mount after `init()` is not rejected: it mounts behind the parser and the router, and a request the parser refuses or no route matches gets no access entry, with no error |
 | `applyRequestIdMiddleware(consumer, routes?)` | in `configure(consumer)` of a module                                                                                                                                     | mounts the request-id scope and the access log through the Nest middleware consumer, on `routes` (default `/`, every route)                                                                                                                                                                            |
 
-`LOGGER_ACCESS_LOG_EXCLUSIONS_TOKEN` (`IAccessLogExclusions`, made of `IAccessLogExclusion`) the routes a module keeps out of the access log. `isAcceptableCorrelationId` is the rule an inbound `x-request-id` passes.
+`LOGGER_ACCESS_LOG_EXCLUSIONS_TOKEN` (`IAccessLogExclusions`, made of `IAccessLogExclusion`) holds the routes a module keeps out of the access log. `isAcceptableCorrelationId` is the rule an inbound `x-request-id` passes.
 
 ### Option and context types (from `@bymax-one/nest-logger`)
 
