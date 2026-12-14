@@ -46,7 +46,8 @@ export class IngestRouteExclusion implements OnModuleInit {
   private served(): string {
     const own = `/${this.options.path}`
     const prefix = this.application.getGlobalPrefix().replace(/^\/+|\/+$/g, '')
-    if (prefix === '' || this.isOutsidePrefix(own)) return comparable(own)
+    // NestJS tests the exclusions before it strips the slash of the handler's `/`.
+    if (prefix === '' || this.isOutsidePrefix(`${own}/`)) return comparable(own)
     return comparable(`/${prefix}${own}`)
   }
 

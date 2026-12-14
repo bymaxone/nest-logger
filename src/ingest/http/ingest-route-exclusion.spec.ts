@@ -50,25 +50,38 @@ describe('IngestRouteExclusion', () => {
     [
       'the route',
       RequestMethod.POST,
-      /^\/client-reports$/i,
+      /^\/client-reports\/?$/i,
       '/client-reports',
       '/api/client-reports'
     ],
     [
       'every method of it',
       RequestMethod.ALL,
-      /^\/client-reports$/i,
+      /^\/client-reports\/?$/i,
       '/client-reports',
       '/api/client-reports'
     ],
     [
       'another method of it',
       RequestMethod.GET,
-      /^\/client-reports$/i,
+      /^\/client-reports\/?$/i,
       '/api/client-reports',
       '/client-reports'
     ],
-    ['another route', RequestMethod.POST, /^\/health$/i, '/api/client-reports', '/client-reports']
+    [
+      'another route',
+      RequestMethod.POST,
+      /^\/health\/?$/i,
+      '/api/client-reports',
+      '/client-reports'
+    ],
+    [
+      'what is under it',
+      RequestMethod.POST,
+      /^\/client-reports\/.*$/i,
+      '/client-reports',
+      '/api/client-reports'
+    ]
   ])(
     '17: excludes only the served path when the prefix leaves out %s',
     (_case, requestMethod, pathRegex, served, other) => {
