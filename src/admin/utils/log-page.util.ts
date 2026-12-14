@@ -16,6 +16,8 @@ export interface LogRow {
 }
 
 const CURSOR = /^(\d{1,25}):(\d{1,6})$/
+/** A row timestamp: no longer than the one a cursor takes, checked before it is converted. */
+const TIMESTAMP_NS = /^\d{1,25}$/
 
 /** Where a page starts: the exclusive end of the request and the entries to pass over there. */
 export interface CursorPosition {
@@ -52,7 +54,8 @@ function readLabels(stream: object): Record<string, string> {
 /**
  * The rows of a `query_range` answer, sorted.
  *
- * @throws {Error} When the answer does not have that shape, or holds a timestamp no date can hold.
+ * @throws {Error} When the answer does not have that shape, or holds a timestamp that is not up to 25
+ * digits or that no date can hold.
  */
 export function readRows(body: unknown): LogRow[] {
   const result = (body as { data?: { result?: unknown } } | null)?.data?.result
@@ -66,6 +69,7 @@ export function readRows(body: unknown): LogRow[] {
     const labels = readLabels(stream)
     for (const [timestampNs, line] of values as [unknown, unknown][]) {
       if (typeof timestampNs !== 'string' || typeof line !== 'string') continue
+      if (!TIMESTAMP_NS.test(timestampNs)) throw new Error('unexpected timestamp')
       const ts = BigInt(timestampNs)
       if (Number.isNaN(new Date(Number(ts / 1_000_000n)).getTime())) {
         throw new Error('unexpected timestamp')

@@ -39,6 +39,9 @@ import { StoreClient, StoreStatusError } from './store-client'
 /** How far back the readiness probe looks. */
 const PROBE_WINDOW_MS = 60_000
 
+/** The least time between two warnings about dropped rows, so a store cannot raise one a request. */
+const DROP_WARNING_INTERVAL_MS = 60_000
+
 /** The rows of one range request that can be given. */
 interface RangeRows {
   readonly rows: LogRow[]
@@ -66,6 +69,9 @@ function reading<T>(read: () => T): T {
 export class LogQueryService {
   private readonly client: StoreClient
   private readonly logger = new Logger(LogQueryService.name)
+  /** Rows dropped and not yet reported. */
+  private droppedRows = 0
+  private warnedAt = Number.NEGATIVE_INFINITY
 
   constructor(
     @Inject(BYMAX_LOGGER_ADMIN_OPTIONS) private readonly options: ResolvedLoggerAdminOptions
@@ -226,7 +232,7 @@ export class LogQueryService {
       const rows = readRows(body)
       const received = countRows(body)
       const dropped = received - rows.length
-      if (dropped > 0) this.logger.warn(`LOG_QUERY_ROWS_DROPPED count=${dropped}`)
+      if (dropped > 0) this.reportDropped(dropped)
       const isFull = received >= limit
       const kept = rows.filter((row) => row.ts >= startNs && row.ts < endNs)
       // With a row dropped from a full answer, what is left says nothing about what else there is.
@@ -235,6 +241,15 @@ export class LogQueryService {
       }
       return { rows: kept, isFull }
     })
+  }
+
+  private reportDropped(dropped: number): void {
+    this.droppedRows += dropped
+    const now = performance.now()
+    if (now - this.warnedAt < DROP_WARNING_INTERVAL_MS) return
+    this.logger.warn(`LOG_QUERY_ROWS_DROPPED count=${this.droppedRows}`)
+    this.droppedRows = 0
+    this.warnedAt = now
   }
 
   /**

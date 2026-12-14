@@ -16,7 +16,8 @@ heading here.
 
 - A `storeUrl` of the admin module with a bare `?` or `#`, or with a trailing space, was accepted and every read then failed. The URL is now stored from its parsed origin and path.
 - A full answer of the log store holding rows outside the range asked for could give `nextCursor: null` with more entries left. Such an answer now fails as `logger.store_unavailable`. A store that keeps the `query_range` contract never sends one.
-- A row of a store answer that is not a pair of strings is dropped, and it now counts towards a full page: the page leads to the next one, or fails as `logger.store_unavailable` when it has no entry to continue from. Each such answer logs `LOG_QUERY_ROWS_DROPPED count=<n>` as a warning.
+- A row of a store answer that is not a pair of strings is dropped, and it now counts towards a full page: the page leads to the next one, or fails as `logger.store_unavailable` when it has no entry to continue from. `LOG_QUERY_ROWS_DROPPED count=<n>` is logged as a warning at most once a minute, with the rows dropped since the last one.
+- A row timestamp of a store answer that is not 1 to 25 digits now fails as `logger.store_unavailable` before it is converted.
 
 ## [1.6.2] - 2026-12-14
 
