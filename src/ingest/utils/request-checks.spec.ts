@@ -59,9 +59,19 @@ describe('isAllowedOrigin', () => {
     expect(isAllowedOrigin({ origin: undefined, secFetchSite, host: 'a' }, undefined)).toBe(allowed)
   })
 
-  it('refuses a cross-site fetch even from a listed origin', () => {
-    const origin = 'https://shop.example'
+  it.each([
+    ['https://shop.example', true],
+    ['https://other.example', false],
+    [undefined, false]
+  ])('answers a cross-site fetch from %j against the listed origins', (origin, allowed) => {
+    const request = { origin, secFetchSite: 'cross-site', host: 'a' }
 
-    expect(isAllowedOrigin({ origin, secFetchSite: 'cross-site', host: 'a' }, [origin])).toBe(false)
+    expect(isAllowedOrigin(request, ['https://shop.example'])).toBe(allowed)
+  })
+
+  it('refuses a cross-site fetch of the own origin when no origin is listed', () => {
+    const request = { origin: 'https://a', secFetchSite: 'cross-site', host: 'a' }
+
+    expect(isAllowedOrigin(request, undefined)).toBe(false)
   })
 })

@@ -20,7 +20,9 @@ describe('scrubSecrets', () => {
     [`Token=${JWT}`, 'Token=[X]'],
     [`app.${JWT}`, 'app.[X]'],
     ['Bearer abc.def', 'Bearer [X]'],
-    ['authorization: BEARER\tabc123 x', 'authorization: BEARER\t[X] x']
+    ['authorization: BEARER\tabc123 x', 'authorization: BEARER\t[X] x'],
+    ['Bearer\u00a0abc123 x', 'Bearer\u00a0[X] x'],
+    ['Bearer\u2003\u3000abc123', 'Bearer\u2003\u3000[X]']
   ])('turns %s into %s', (input, output) => {
     expect(scrubSecrets(input, C)).toBe(output)
   })

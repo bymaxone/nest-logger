@@ -9,10 +9,12 @@ import { ApplicationConfig } from '@nestjs/core'
 import type { IAccessLogExclusion } from '@bymax-one/nest-logger'
 
 import { resolveIngestOptions } from '../config/resolve-ingest-options'
+import { BrowserIngestController } from './browser-ingest.controller'
 import { IngestRouteExclusion } from './ingest-route-exclusion'
 
 function registered(application: ApplicationConfig, path = 'client-reports'): IAccessLogExclusion {
   const added: IAccessLogExclusion[] = []
+  BrowserIngestController.mountAt(path)
   new IngestRouteExclusion(
     resolveIngestOptions({ controller: true, path }),
     { add: (exclusion) => added.push(exclusion), excludes: () => false },
@@ -44,15 +46,52 @@ describe('IngestRouteExclusion', () => {
     expect(exclusion.excludes('POST', '/telemetry/browser')).toBe(false)
   })
 
-  it('17: also excludes the bare path when some route is outside the prefix', () => {
-    const application = new ApplicationConfig()
-    application.setGlobalPrefix('api')
-    application.setGlobalPrefixOptions({
-      exclude: [{ path: 'client-reports', requestMethod: RequestMethod.POST } as never]
-    })
-    const exclusion = registered(application)
+  it.each<[string, RequestMethod, RegExp, string, string]>([
+    [
+      'the route',
+      RequestMethod.POST,
+      /^\/client-reports$/i,
+      '/client-reports',
+      '/api/client-reports'
+    ],
+    [
+      'every method of it',
+      RequestMethod.ALL,
+      /^\/client-reports$/i,
+      '/client-reports',
+      '/api/client-reports'
+    ],
+    [
+      'another method of it',
+      RequestMethod.GET,
+      /^\/client-reports$/i,
+      '/api/client-reports',
+      '/client-reports'
+    ],
+    ['another route', RequestMethod.POST, /^\/health$/i, '/api/client-reports', '/client-reports']
+  ])(
+    '17: excludes only the served path when the prefix leaves out %s',
+    (_case, requestMethod, pathRegex, served, other) => {
+      const application = new ApplicationConfig()
+      application.setGlobalPrefix('api')
+      application.setGlobalPrefixOptions({
+        exclude: [{ path: '', pathRegex, requestMethod } as never]
+      })
+      const exclusion = registered(application)
 
-    expect(exclusion.excludes('POST', '/client-reports')).toBe(true)
-    expect(exclusion.excludes('POST', '/api/client-reports')).toBe(true)
+      expect(exclusion.excludes('POST', served)).toBe(true)
+      expect(exclusion.excludes('POST', other)).toBe(false)
+    }
+  )
+
+  it('refuses to start when the route was mounted at another path', () => {
+    const exclusion = new IngestRouteExclusion(
+      resolveIngestOptions({ controller: true, path: 'first' }),
+      { add: () => undefined, excludes: () => false },
+      new ApplicationConfig()
+    )
+    BrowserIngestController.mountAt('second')
+
+    expect(() => exclusion.onModuleInit()).toThrow('registered twice with different paths')
   })
 })

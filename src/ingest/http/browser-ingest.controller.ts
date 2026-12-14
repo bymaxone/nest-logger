@@ -6,7 +6,7 @@
  */
 import type { ServerResponse } from 'node:http'
 
-import { Inject, Post, Req, Res } from '@nestjs/common'
+import { Controller, Inject, Post, Req, Res, VERSION_NEUTRAL } from '@nestjs/common'
 
 import { BYMAX_LOGGER_INGEST_OPTIONS } from '../ingest.constants'
 import type { ResolvedLoggerIngestOptions } from '../interfaces/ingest-options.interface'
@@ -18,6 +18,19 @@ import { toHttpAnswer } from './to-http-answer'
 
 /** `POST <path>`, anonymous and rate limited. */
 export class BrowserIngestController {
+  /** The path of the last registration, which is the one NestJS mounts. */
+  static mountedAt: string | undefined
+
+  /**
+   * Mounts the route at `path`, for every version of the application.
+   *
+   * @param path - The path, without the global prefix.
+   */
+  static mountAt(path: string): void {
+    Controller({ path, version: VERSION_NEUTRAL })(BrowserIngestController)
+    BrowserIngestController.mountedAt = path
+  }
+
   constructor(
     @Inject(BrowserIngestService) private readonly service: BrowserIngestService,
     @Inject(BYMAX_LOGGER_INGEST_OPTIONS) private readonly options: ResolvedLoggerIngestOptions
@@ -28,6 +41,8 @@ export class BrowserIngestController {
     try {
       const { status, headers } = toHttpAnswer(await this.handle(req))
       res.statusCode = status
+      // What is left of a refused body is not waited for.
+      if (status === 413) res.setHeader('Connection', 'close')
       for (const [name, value] of Object.entries(headers)) res.setHeader(name, value)
     } catch {
       res.statusCode = 500

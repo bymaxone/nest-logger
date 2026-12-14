@@ -4,7 +4,7 @@
  *
  * Layer: ingest, http. The path is read at request time, after the application set its prefix.
  */
-import { Inject, Injectable } from '@nestjs/common'
+import { Inject, Injectable, RequestMethod } from '@nestjs/common'
 import type { OnModuleInit } from '@nestjs/common'
 import { ApplicationConfig } from '@nestjs/core'
 
@@ -13,6 +13,7 @@ import type { IAccessLogExclusions } from '@bymax-one/nest-logger'
 
 import { BYMAX_LOGGER_INGEST_OPTIONS } from '../ingest.constants'
 import type { ResolvedLoggerIngestOptions } from '../interfaces/ingest-options.interface'
+import { BrowserIngestController } from './browser-ingest.controller'
 
 /** A path as Express matches it by default: without regard to case or to a trailing slash. */
 function comparable(path: string): string {
@@ -31,18 +32,30 @@ export class IngestRouteExclusion implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
+    if (BrowserIngestController.mountedAt !== this.options.path) {
+      throw new Error(
+        '[BymaxLoggerIngestModule] registered twice with different paths; mount the route once'
+      )
+    }
     this.exclusions.add({
-      excludes: (method, path) => method === 'POST' && this.routes().includes(comparable(path))
+      excludes: (method, path) => method === 'POST' && comparable(path) === this.served()
     })
   }
 
-  /** The paths the route can be served at: under the global prefix, or out of it if excluded. */
-  private routes(): string[] {
-    const own = comparable(`/${this.options.path}`)
+  /** The path the route is served at: under the global prefix, unless the prefix leaves it out. */
+  private served(): string {
+    const own = `/${this.options.path}`
     const prefix = this.application.getGlobalPrefix().replace(/^\/+|\/+$/g, '')
-    if (prefix === '') return [own]
-    const under = comparable(`/${prefix}${own}`)
+    if (prefix === '' || this.isOutsidePrefix(own)) return comparable(own)
+    return comparable(`/${prefix}${own}`)
+  }
+
+  /** As NestJS decides it for the `POST` handler of the route. */
+  private isOutsidePrefix(path: string): boolean {
     const excluded = this.application.getGlobalPrefixOptions().exclude ?? []
-    return excluded.length > 0 ? [under, own] : [under]
+    return excluded.some(
+      ({ requestMethod, pathRegex }) =>
+        [RequestMethod.POST, RequestMethod.ALL].includes(requestMethod) && pathRegex.test(path)
+    )
   }
 }

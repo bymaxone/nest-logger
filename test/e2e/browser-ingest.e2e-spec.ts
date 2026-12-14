@@ -137,6 +137,28 @@ function postChunked(server: Server, path: string, type: string, body: string): 
   })
 }
 
+/** The status and `Connection` of the answer to a request that asks to keep the connection. */
+function answered(server: Server, path: string, body: string): Promise<[number, string]> {
+  const { port } = server.address() as AddressInfo
+  const headers = {
+    'content-type': 'text/plain',
+    'content-length': Buffer.byteLength(body),
+    connection: 'keep-alive'
+  }
+  return new Promise((resolve, reject) => {
+    const sent = httpRequest(
+      { host: '127.0.0.1', port, path, method: 'POST', headers },
+      (response) => {
+        response.resume()
+        resolve([response.statusCode ?? 0, String(response.headers.connection)])
+        sent.destroy()
+      }
+    )
+    sent.on('error', reject)
+    sent.end(body)
+  })
+}
+
 describe.each<[string, Wiring, string, string]>([
   ['the interceptor', { accessLogMiddleware: false }, '/client-reports', '/ping'],
   ['applyAccessLog', { accessLogMiddleware: true }, '/client-reports', '/ping'],
@@ -284,6 +306,14 @@ describe('what the route answers', () => {
     await request(running.server).post(route).set('Content-Type', type).send(body).expect(400)
 
     expect(reported()).toBe(0)
+  })
+
+  it('2: closes the connection after refusing an oversized declared length', async () => {
+    expect(await answered(running.server, route, JSON.stringify(batch(report())))).toEqual([
+      204,
+      'keep-alive'
+    ])
+    expect(await answered(running.server, route, 'x'.repeat(4096))).toEqual([413, 'close'])
   })
 
   it('4: answers 415 to a form', async () => {

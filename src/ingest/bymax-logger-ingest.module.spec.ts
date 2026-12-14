@@ -45,6 +45,27 @@ describe('BymaxLoggerIngestModule', () => {
     expect(Reflect.getMetadata(VERSION_METADATA, BrowserIngestController)).toBe(VERSION_NEUTRAL)
   })
 
+  it.each<[string, string, boolean]>([
+    ['different paths', 'second', false],
+    ['the same path', 'first', true]
+  ])('answers two registrations with %s at boot', async (_case, path, starts) => {
+    const ref = await Test.createTestingModule({
+      imports: [
+        logger(),
+        BymaxLoggerIngestModule.forRoot({ controller: true, path: 'first' }),
+        BymaxLoggerIngestModule.forRoot({ controller: true, path })
+      ]
+    }).compile()
+
+    const outcome = await ref.init().then(
+      () => 'started',
+      (error: Error) => error.message
+    )
+
+    expect(outcome).toContain(starts ? 'started' : 'registered twice with different paths')
+    await ref.close()
+  })
+
   it('validates at forRoot', () => {
     expect(() => BymaxLoggerIngestModule.forRoot({ maxBodyBytes: 1 })).toThrow(
       InvalidLoggerIngestOptionError

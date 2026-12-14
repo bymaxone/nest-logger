@@ -4,7 +4,7 @@
  * Layer: ingest. It needs `BymaxLoggerModule` registered globally, whose logger it writes through.
  * The route is mounted only when asked for.
  */
-import { Controller, Module, VERSION_NEUTRAL } from '@nestjs/common'
+import { Module } from '@nestjs/common'
 import type {
   DynamicModule,
   InjectionToken,
@@ -57,10 +57,7 @@ function registration(
   isGlobal: boolean,
   options: Provider
 ): DynamicModule {
-  if (route.controller) {
-    // A versioned application serves the route at the same path as an unversioned one.
-    Controller({ path: route.path, version: VERSION_NEUTRAL })(BrowserIngestController)
-  }
+  if (route.controller) BrowserIngestController.mountAt(route.path)
   return {
     module: BymaxLoggerIngestModule,
     global: isGlobal,

@@ -17,7 +17,7 @@ const RUN = /[^\s"'`<>]+/g
 /** A run of the characters a JSON Web Token is written with. */
 const TOKEN_RUN = /[A-Za-z0-9_.-]+/g
 
-const BEARER = /(bearer[\t ]+)[^\s"'`<>]+/gi
+const BEARER = /(bearer\s+)[^\s"'`<>]+/gi
 
 /** A trailing line and column, and the parenthesis of a stack frame. */
 const FRAME_END = /(:\d{1,9}){0,2}\)?$/

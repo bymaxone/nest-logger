@@ -40,8 +40,9 @@ export interface RequestOrigin {
 }
 
 /**
- * Whether a request may post. One with neither header is accepted: older browsers and beacons send
- * neither.
+ * Whether a request may post. A listed origin is accepted whatever `Sec-Fetch-Site` says, since a
+ * frontend on another site sends `cross-site`. A request with neither header is accepted: older
+ * browsers and beacons send neither.
  *
  * @param request - The `Origin`, `Sec-Fetch-Site` and `Host` of the request.
  * @param allowed - The configured origins, or `undefined` for the request's own host.
@@ -52,9 +53,10 @@ export function isAllowedOrigin(
   allowed: readonly string[] | undefined
 ): boolean {
   const { origin, secFetchSite, host } = request
+  if (origin !== undefined && allowed?.includes(origin) === true) return true
   if (secFetchSite !== undefined && !['same-origin', 'same-site'].includes(secFetchSite)) {
     return false
   }
   if (origin === undefined) return true
-  return allowed === undefined ? isOwnOrigin(origin, host) : allowed.includes(origin)
+  return allowed === undefined && isOwnOrigin(origin, host)
 }
