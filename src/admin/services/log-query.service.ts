@@ -96,7 +96,7 @@ export class LogQueryService {
       ? await this.completeTimestamp(query, answer.rows, asked - 2, params.signal)
       : answer.rows
     const { page, nextCursor } = cutPage(rows, limit, position, answer.isFull)
-    // Only unreadable rows can leave a full answer with no entry to continue from.
+    // Unreadable rows can leave a full answer with no entry to continue from.
     if (answer.isFull && nextCursor === null) {
       throw new LogStoreUnavailableException(new Error('no entry to continue from'))
     }
