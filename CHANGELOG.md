@@ -12,6 +12,8 @@ heading here.
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-12-14
+
 ### Added
 
 - `RESERVED_LOG_KEYS.LOGGER_DESTINATION_DROP_COUNT_INVALID`: written once per destination on `stderr` when its `droppedTotal()` cannot be used. The name is now reserved, so an application event should not use it.
@@ -19,6 +21,8 @@ heading here.
 ### Fixed
 
 - A destination whose `droppedTotal()` went down or threw could make a `/metrics` scrape fail, because the total went down and a counter cannot. Such a report now keeps the destination's last usable count.
+
+**Apply to a derived backend:** nothing is required to upgrade. If an event of yours is named `LOGGER_DESTINATION_DROP_COUNT_INVALID`, rename it.
 
 ## [1.6.1] - 2026-12-14
 
@@ -3788,7 +3792,8 @@ published `dist/` is identical — no runtime behaviour changes for consumers.
 - Professional CI suite: `ci.yml`, `bench.yml`, `codeql.yml`, `scorecard.yml`,
   `release.yml`, Dependabot, and issue templates
 
-[Unreleased]: https://github.com/bymaxone/nest-logger/compare/v1.6.1...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-logger/compare/v1.6.2...HEAD
+[1.6.2]: https://github.com/bymaxone/nest-logger/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/bymaxone/nest-logger/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/bymaxone/nest-logger/compare/v1.5.3...v1.6.0
 [1.5.3]: https://github.com/bymaxone/nest-logger/compare/v1.5.2...v1.5.3
