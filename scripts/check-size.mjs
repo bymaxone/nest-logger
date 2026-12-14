@@ -33,6 +33,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
+//   - 2026-12-14 — ingest: 9,201 B real -> 9,231 B budget, measured + 30. Every browser text,
+//     `release` and `app` included, is scrubbed before it is cut or written.
 //   - 2026-12-14 — ingest: 9,198 B real -> 9,228 B budget, measured + 30. A listed origin passes a
 //     cross-site fetch, an oversized body closes the connection, the access log leaves out only
 //     the served path, and two mounts at different paths stop the boot.
@@ -543,7 +545,7 @@ const BUDGETS = [
   },
   { name: 'loki (destination)', path: 'dist/loki/index.mjs', brotli: 3_640 },
   { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 9_384 },
-  { name: 'ingest (browser reports)', path: 'dist/ingest/index.mjs', brotli: 9_228 }
+  { name: 'ingest (browser reports)', path: 'dist/ingest/index.mjs', brotli: 9_231 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`
