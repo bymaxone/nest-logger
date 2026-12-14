@@ -82,6 +82,112 @@ describe('DestinationHealth as the observability view of the logger', () => {
     })
   })
 
+  describe('a drop count that cannot be used', () => {
+    let stderr: jest.SpiedFunction<typeof process.stderr.write>
+
+    beforeEach(() => {
+      stderr = jest.spyOn(process.stderr, 'write').mockReturnValue(true)
+    })
+
+    afterEach(() => {
+      stderr.mockRestore()
+    })
+
+    const reports = (): Record<string, unknown>[] =>
+      stderr.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>)
+
+    /** A health record with one destination whose count is whatever `next` holds. */
+    const reporting = (): { health: DestinationHealth; next: { count: () => unknown } } => {
+      const next: { count: () => unknown } = { count: () => 5 }
+      const health = new DestinationHealth()
+      health.markHealthy(
+        { name: 'flaky', write: () => undefined, droppedTotal: () => next.count() as number },
+        'info'
+      )
+      return { health, next }
+    }
+
+    it.each<[string, () => unknown]>([
+      ['goes down', () => 3],
+      [
+        'throws',
+        () => {
+          throw new Error('postgres://user:secret@host')
+        }
+      ],
+      ['is not a number', () => '9'],
+      ['is NaN', () => Number.NaN],
+      ['is infinite', () => Number.POSITIVE_INFINITY],
+      ['is negative', () => -1]
+    ])('keeps the last usable value when the report %s', (_name, count) => {
+      const { health, next } = reporting()
+      expect(health.destinationDroppedTotal()).toBe(5)
+
+      next.count = count
+
+      expect(health.destinationDroppedTotal()).toBe(5)
+    })
+
+    it('goes on from a later usable value, counting nothing twice', () => {
+      const { health, next } = reporting()
+      health.destinationDroppedTotal()
+      next.count = () => 2
+      health.destinationDroppedTotal()
+
+      next.count = () => 8
+
+      expect(health.destinationDroppedTotal()).toBe(8)
+    })
+
+    it('reports it once, under a stable key, without the thrown text', () => {
+      const { health, next } = reporting()
+      health.destinationDroppedTotal()
+      next.count = () => {
+        throw new Error('postgres://user:secret@host')
+      }
+
+      health.destinationDroppedTotal()
+      health.destinationDroppedTotal()
+      next.count = () => 1
+      health.destinationDroppedTotal()
+
+      expect(reports()).toEqual([
+        {
+          level: 'error',
+          logKey: 'LOGGER_DESTINATION_DROP_COUNT_INVALID',
+          destination: 'flaky',
+          err: { type: 'Error', message: 'droppedTotal() threw' },
+          msg: "A log destination's drop count could not be used; its last usable value is kept"
+        }
+      ])
+    })
+
+    it('says so when the value is what cannot be used', () => {
+      const { health, next } = reporting()
+      next.count = () => Number.NaN
+
+      health.destinationDroppedTotal()
+
+      expect(reports()).toMatchObject([
+        {
+          err: {
+            message: 'droppedTotal() returned a value that is not a finite number or went down'
+          }
+        }
+      ])
+    })
+
+    it('writes nothing for a destination with no count of its own, or an unchanged one', () => {
+      const { health } = reporting()
+      health.markHealthy(sink('plain'), 'info')
+
+      health.destinationDroppedTotal()
+      health.destinationDroppedTotal()
+
+      expect(reports()).toEqual([])
+    })
+  })
+
   describe('the writes the destinations refused', () => {
     it('starts at zero', () => {
       expect(new DestinationHealth().destinationErrorTotal()).toBe(0)

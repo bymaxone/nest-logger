@@ -63,4 +63,46 @@ describe('Logger E2E — the observability subpath', () => {
     expect(metrics).toMatch(/bymax_logger_destination_errors_total [1-9]/)
     expect(up).toBe('up')
   })
+
+  it('answers every scrape when a destination drop count goes down or throws', async () => {
+    let count = (): number => 5
+    const flaky: ILogDestination = {
+      name: 'flaky',
+      write: () => undefined,
+      droppedTotal: () => count()
+    }
+
+    @Module({
+      imports: [
+        BymaxLoggerModule.forRoot({
+          service: { name: 'e2e-observability-drops', version: '0.0.0' },
+          destinations: [flaky]
+        }),
+        BymaxLoggerObservabilityModule
+      ]
+    })
+    class AppModule {}
+
+    const stderr = jest.spyOn(process.stderr, 'write').mockReturnValue(true)
+    const app = await NestFactory.createApplicationContext(AppModule, { logger: false })
+    const registry = new Registry()
+    app.get(LoggerMetricsContributor).registerMetrics(registry)
+    const dropped = /bymax_logger_destination_dropped_total 5/
+
+    await expect(registry.metrics()).resolves.toMatch(dropped)
+    count = () => 2
+    await expect(registry.metrics()).resolves.toMatch(dropped)
+    count = () => {
+      throw new Error('gone')
+    }
+    await expect(registry.metrics()).resolves.toMatch(dropped)
+    expect(
+      stderr.mock.calls.filter(([line]) =>
+        String(line).includes('LOGGER_DESTINATION_DROP_COUNT_INVALID')
+      )
+    ).toHaveLength(1)
+
+    await app.close()
+    stderr.mockRestore()
+  })
 })
