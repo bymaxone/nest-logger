@@ -28,7 +28,7 @@ describe('resolveAdminOptions', () => {
     expect(Object.isFrozen(resolved)).toBe(true)
   })
 
-  // The read paths are appended to this text, so a bare delimiter or an outer space would take them
+  // The read paths are appended to this text, so a bare delimiter or a trailing space would take them
   // out of the path.
   it.each([
     ['a bare query delimiter', 'http://loki.local:3100?', 'http://loki.local:3100'],

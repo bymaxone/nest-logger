@@ -14,7 +14,7 @@ heading here.
 
 ### Fixed
 
-- A `storeUrl` of the admin module with a bare `?` or `#`, or with an outer space, was accepted and every read then failed. The URL is now stored from its parsed origin and path.
+- A `storeUrl` of the admin module with a bare `?` or `#`, or with a trailing space, was accepted and every read then failed. The URL is now stored from its parsed origin and path.
 - A full answer of the log store holding rows outside the range asked for could give `nextCursor: null` with more entries left. Such an answer now fails as `logger.store_unavailable`. A store that keeps the `query_range` contract never sends one.
 
 ## [1.6.2] - 2026-12-14
