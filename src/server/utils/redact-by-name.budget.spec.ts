@@ -18,6 +18,13 @@ import {
 
 const redact = createNameRedactor(['password'], '[REDACTED]', ['err'])
 
+/*
+ * 17 levels (2 ** 18 - 1 containers once expanded) are the fewest that pass the default budget of
+ * 200,000, and far past the small one. No deeper, so that a lost walk or budget ends in a failed
+ * assertion, not in memory.
+ */
+const LEVELS = 17
+
 /** A graph in which every level holds the next one twice: `2 ** levels` paths, `levels` objects. */
 function sharedGraph(levels: number): object {
   let node: object = { leaf: 1 }
@@ -91,8 +98,8 @@ describe('the visit budget of one redaction call', () => {
   })
 
   it('stops a graph that shares references long before its paths are walked', () => {
-    // 2 ** 40 paths: unbounded, this never finishes and its output cannot be held.
-    const walked = small({ meta: { graph: sharedGraph(40) } }, true)
+    // 2 ** 17 paths against a budget of 40 containers.
+    const walked = small({ meta: { graph: sharedGraph(LEVELS) } }, true)
 
     expect(markers(walked)).toBeGreaterThan(0)
     expect(JSON.stringify(walked).length).toBeLessThan(SMALL * 64)
@@ -100,7 +107,7 @@ describe('the visit budget of one redaction call', () => {
 
   it('keeps the primitives beside a container that is cut, and censors what it still walks', () => {
     const walked = small(
-      { meta: { graph: sharedGraph(40), keep: 'beside', password: 'secret' } },
+      { meta: { graph: sharedGraph(LEVELS), keep: 'beside', password: 'secret' } },
       true
     ) as { meta: Record<string, unknown> }
 
@@ -109,7 +116,7 @@ describe('the visit budget of one redaction call', () => {
   })
 
   it('starts every call with a full budget', () => {
-    const first = small({ meta: { graph: sharedGraph(40) } }, true)
+    const first = small({ meta: { graph: sharedGraph(LEVELS) } }, true)
     const second = small({ meta: { small: { a: [1, 2, 3] } } }, true)
 
     expect(markers(first)).toBeGreaterThan(0)
@@ -176,7 +183,7 @@ describe('the visit budget through the real pipeline', () => {
       'KEY',
       new Error('root'),
       'u1',
-      { graph: sharedGraph(40), keep: 'beside' }
+      { graph: sharedGraph(LEVELS), keep: 'beside' }
     )
 
     const entry = JSON.parse(lines[0] ?? '{}')
