@@ -12,6 +12,8 @@ heading here.
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-13
+
 ### Added
 
 - **`@bymax-one/nest-logger/loki`**: `LokiDestination` ships entries to Grafana Loki in batches, with the stream labels `service_name`, `deployment_environment` and `level` (a line with no level, or with one the library does not have, is `unknown`, one that is not a JSON object `unparsed`). A failing Loki never reaches the application: a 5xx, a 408, a 429, a redirect (which is not followed) or a network failure re-queues the batch and a full batch does not trigger another push until `flushIntervalMs` has passed, any other 4xx drops it, and past `bufferLimit` the oldest entry held is dropped and counted.
@@ -22,6 +24,8 @@ heading here.
 ### Security
 
 - The user info and the `#fragment` of a request target no longer reach the log. Only the query string was removed, so an absolute-form target (one carrying a user name and a password before the host) or a target sent with a fragment was written as received in `url`, `fullUrl`, `req.url` and the not-found message. User info is now written as `REDACTED:REDACTED@` and the fragment is removed. A password that holds an unencoded `/` or `\` is not recognised.
+
+**Apply to a derived backend:** nothing is required to upgrade. `./loki` and `./admin` are opt-in and add no peer dependency. A request target that carried user info or a `#fragment` is now written without them, so update a log query or a test that matches the old text.
 
 ## [1.6.0] - 2026-12-12
 
@@ -3772,7 +3776,8 @@ published `dist/` is identical — no runtime behaviour changes for consumers.
 - Professional CI suite: `ci.yml`, `bench.yml`, `codeql.yml`, `scorecard.yml`,
   `release.yml`, Dependabot, and issue templates
 
-[Unreleased]: https://github.com/bymaxone/nest-logger/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-logger/compare/v1.6.1...HEAD
+[1.6.1]: https://github.com/bymaxone/nest-logger/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/bymaxone/nest-logger/compare/v1.5.3...v1.6.0
 [1.5.3]: https://github.com/bymaxone/nest-logger/compare/v1.5.2...v1.5.3
 [1.5.2]: https://github.com/bymaxone/nest-logger/compare/v1.5.1...v1.5.2
