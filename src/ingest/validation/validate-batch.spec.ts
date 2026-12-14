@@ -49,7 +49,7 @@ describe('readBatch', () => {
   it('refuses an own __proto__ key at either level', () => {
     const text = JSON.stringify(batch(errorReport()))
 
-    expect(read(JSON.parse(text.replace('{', '{"__proto__":{},')))).toBe(false)
+    expect(read(JSON.parse(`{"__proto__":{},${text.slice(1)}`))).toBe(false)
     expect(read(JSON.parse(text.replace('{"kind"', '{"__proto__":{},"kind"')))).toBe(false)
   })
 
