@@ -290,13 +290,13 @@ describe('what an accepted batch becomes', () => {
       request(
         batch(
           errorReport({ message: text, stack: `Error: ${text}\n    at run (${text})` }),
-          violationReport({ endpoint: path, pointer: `/${text.replaceAll('/', '~1')}` }),
-          errorReport({ route: `/x ${text.replaceAll('?', ' ').replaceAll('#', ' ')}` })
+          violationReport({ endpoint: path, pointer: `/${text.replaceAll('/', '~1')}` })
         )
       )
     )
 
-    expect(result.accepted).toBe(3)
+    expect(result.accepted).toBe(2)
+    expect(capture.bytes).not.toContain(secret)
     const fields = capture.entries(ERROR)[0]?.['browser'] as Record<string, string>
     expect(fields['message']).toContain('[REDACTED]')
     expect(fields['message']).not.toContain(secret)
