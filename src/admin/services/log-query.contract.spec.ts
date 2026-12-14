@@ -43,8 +43,9 @@ describe('LogQueryService against a store that answers out of its contract', () 
   it('reports an unavailable store for a timestamp no date can hold', async () => {
     const { service } = create({}, rangeAnswer({ labels: LABELS, values: [['9'.repeat(25), 'a']] }))
 
-    await expect(codeOf(service.queryEntries({ from: FROM, to: TO }))).resolves.toMatchObject({
-      code: 'logger.store_unavailable'
+    await expect(service.queryEntries({ from: FROM, to: TO })).rejects.toMatchObject({
+      response: { code: 'logger.store_unavailable' },
+      cause: { message: 'unexpected timestamp' }
     })
   })
 
@@ -76,9 +77,10 @@ describe('LogQueryService against a store that answers out of its contract', () 
     ]
     const { service } = create({}, rangeAnswer({ labels: LABELS, values }))
 
-    await expect(
-      codeOf(service.queryEntries({ from: FROM, to: TO, limit: 2 }))
-    ).resolves.toMatchObject({ code: 'logger.store_unavailable' })
+    await expect(service.queryEntries({ from: FROM, to: TO, limit: 2 })).rejects.toMatchObject({
+      response: { code: 'logger.store_unavailable' },
+      cause: { message: 'rows outside the range in a full answer' }
+    })
   })
 
   // A row that is not a pair of strings still took a place of a full answer: what is left looks
@@ -129,9 +131,38 @@ describe('LogQueryService against a store that answers out of its contract', () 
       ])
     )
 
-    await expect(
-      codeOf(service.queryEntries({ from: FROM, to: TO, limit: 2 }))
-    ).resolves.toMatchObject({ code: 'logger.store_unavailable' })
+    await expect(service.queryEntries({ from: FROM, to: TO, limit: 2 })).rejects.toMatchObject({
+      response: { code: 'logger.store_unavailable' },
+      cause: { message: 'no entry to continue from' }
+    })
+  })
+
+  // The readable rows can end before the position the page asked for. The instant they end on may
+  // still hold more than the full answer showed.
+  it('reads the oldest instant whole when the readable rows end before the page does', async () => {
+    const at = `${FROM + 1}000000`
+    const { service, seen } = create(
+      {},
+      answerOf([
+        [at, 'a'],
+        [at, 'b'],
+        [at, null],
+        [at, null]
+      ]),
+      rangeAnswer({
+        labels: LABELS,
+        values: [
+          [at, 'a'],
+          [at, 'b'],
+          [at, 'c']
+        ]
+      })
+    )
+
+    const page = await service.queryEntries({ from: FROM, to: TO, limit: 3 })
+
+    expect(seen).toHaveLength(2)
+    expect(page.entries.map((entry) => entry.msg)).toEqual(['a', 'b', 'c'])
   })
 
   // An instant holds too many entries to page through, whether or not all of them can be read.
