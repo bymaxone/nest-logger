@@ -171,7 +171,7 @@ describe('DestinationHealth as the observability view of the logger', () => {
       expect(reports()).toMatchObject([
         {
           err: {
-            message: 'droppedTotal() returned a value that is not a finite number or went down'
+            message: 'droppedTotal() returned a value that is not a safe count or went down'
           }
         }
       ])

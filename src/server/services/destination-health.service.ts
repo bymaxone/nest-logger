@@ -234,16 +234,17 @@ export class DestinationHealth implements ILoggerObservability {
   }
 
   /**
-   * The entries a destination says it dropped. A value that cannot be used (a throw, something
-   * that is not a finite non-negative number, or one below the last) keeps the last usable value,
-   * so the total never goes down, and is reported on `process.stderr` once per destination.
+   * The entries a destination says it dropped. A report that cannot be used (a throw, something
+   * that is not a number from zero to `Number.MAX_SAFE_INTEGER`, or one below the last) keeps the
+   * last usable value, so the total never goes down, and is reported on `process.stderr` once per
+   * destination.
    *
    * @param destination - The destination to ask.
    * @returns The last usable count, `0` when there was none.
    */
   private ownDropCount(destination: ILogDestination): number {
     const last = this.ownDrops.get(destination) ?? 0
-    let problem = 'droppedTotal() returned a value that is not a finite number or went down'
+    let problem = 'droppedTotal() returned a value that is not a safe count or went down'
     try {
       const read = destination.droppedTotal
       if (read === undefined) return last

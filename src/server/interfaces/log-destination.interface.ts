@@ -74,8 +74,8 @@ export interface ILogDestination {
    * Optional: how many entries this destination has dropped on its own, since it started, for
    * lack of room or because its medium refused them for good. The logger adds it up for the
    * `bymax_logger_destination_dropped_total` metric. A destination that does not define it counts
-   * as `0`. The count is not to go down: a value that is not a non-negative finite number, one
-   * below the last, or a throw keeps the last usable value (`0` before the first), and the first
+   * as `0`. The count is not to go down: a value that is not a number from zero to
+   * `Number.MAX_SAFE_INTEGER`, one below the last, or a throw keeps the last usable value (`0` before the first), and the first
    * of them is reported as `LOGGER_DESTINATION_DROP_COUNT_INVALID` on `process.stderr`.
    */
   droppedTotal?(): number

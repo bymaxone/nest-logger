@@ -18,7 +18,7 @@ heading here.
 
 ### Fixed
 
-- A destination whose `droppedTotal()` went down or threw made every `/metrics` scrape fail, because the total went down and a counter cannot. Such a report now keeps the destination's last usable count.
+- A destination whose `droppedTotal()` went down or threw could make a `/metrics` scrape fail, because the total went down and a counter cannot. Such a report now keeps the destination's last usable count.
 
 ## [1.6.1] - 2026-12-14
 
