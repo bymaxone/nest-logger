@@ -8,7 +8,34 @@ export type {
   ServiceMetadata
 } from './types/service-metadata.type'
 
+export type {
+  BrowserIngestOutcome,
+  BrowserReportOutcome,
+  ClientContractViolationReport,
+  ClientErrorReport,
+  ClientHttpMethod,
+  ClientNavigationType,
+  ClientReport,
+  ClientReportBase,
+  ClientReportBatch,
+  ClientReportCorrelation,
+  ClientReportKind,
+  ClientWebVitalReport,
+  ContractProblem,
+  WebVitalName,
+  WebVitalRating
+} from './types/client-report.type'
+export type { IBrowserIngestTally } from './types/browser-ingest-tally.type'
+
 // Constants
+export {
+  BROWSER_INGEST_OUTCOMES,
+  BROWSER_REPORT_OUTCOMES,
+  CLIENT_REPORT_KINDS,
+  LOGGER_BROWSER_INGEST_TALLY_TOKEN,
+  WEB_VITAL_NAMES,
+  WEB_VITAL_RATINGS
+} from './constants/browser-ingest.constants'
 export { LOG_KEYS_CONVENTION_REGEX } from './constants/log-keys-convention.constants'
 export {
   RESERVED_LOG_KEYS,

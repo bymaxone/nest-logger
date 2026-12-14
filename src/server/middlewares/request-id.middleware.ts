@@ -99,7 +99,7 @@ const INHERITABLE_CONTEXT_KEYS: readonly string[] = ['requestId', 'tenantId']
  * @param value - The raw header value (anything).
  * @returns `true` when `value` is an id-safe string within the bound.
  */
-function isAcceptableHeaderValue(value: unknown): value is string {
+export function isAcceptableCorrelationId(value: unknown): value is string {
   // No explicit non-empty check: {@link CORRELATION_ID_CHARSET} is anchored with `+`, so it
   // already rejects the empty string, and a redundant `length >= 1` would only be untestable.
   return (
@@ -308,7 +308,7 @@ export class RequestIdMiddleware implements NestMiddleware {
     // `security/detect-object-injection` sink list (the name is a named
     // constant, not an inline literal).
     const incoming: unknown = Reflect.get(req.headers, REQUEST_ID_HEADER)
-    const fromHeader = isAcceptableHeaderValue(incoming) ? incoming : undefined
+    const fromHeader = isAcceptableCorrelationId(incoming) ? incoming : undefined
     return fromHeader ?? (this.shouldGenerateRequestId ? randomUUID() : undefined)
   }
 
@@ -329,7 +329,7 @@ export class RequestIdMiddleware implements NestMiddleware {
     // `Reflect.get` keeps the lookup off the `security/detect-object-injection`
     // sink list (the name is runtime configuration, not an inline literal).
     const raw: unknown = Reflect.get(req.headers, this.tenantIdHeader)
-    return isAcceptableHeaderValue(raw) ? raw : undefined
+    return isAcceptableCorrelationId(raw) ? raw : undefined
   }
 
   /**
@@ -342,7 +342,7 @@ export class RequestIdMiddleware implements NestMiddleware {
   ): string | undefined {
     try {
       const answer: unknown = resolver(req)
-      if (isAcceptableHeaderValue(answer)) return answer
+      if (isAcceptableCorrelationId(answer)) return answer
       settleLate(answer)
       return undefined
     } catch {

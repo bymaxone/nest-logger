@@ -9,8 +9,11 @@
 import 'reflect-metadata'
 import { Module } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
+import { Registry } from '@prometheus-io/client'
 import { BymaxLoggerModule } from '@bymax-one/nest-logger'
+import { BrowserIngestService, BymaxLoggerIngestModule } from '@bymax-one/nest-logger/ingest'
 
+import { request } from '../ingest/__tests__/ingest.fixtures'
 import {
   BymaxLoggerObservabilityModule,
   LoggerHealthIndicator,
@@ -43,6 +46,24 @@ describe('how the providers reach the logger', () => {
 
     expect(moduleRef.get(LoggerMetricsContributor)).toBeInstanceOf(LoggerMetricsContributor)
     expect(moduleRef.get(LoggerHealthIndicator)).toBeInstanceOf(LoggerHealthIndicator)
+    await moduleRef.close()
+  })
+
+  it('reads the counts of an ingest registered beside it', async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        BymaxLoggerModule.forRoot({ service }),
+        BymaxLoggerIngestModule.forRoot(),
+        BymaxLoggerObservabilityModule
+      ]
+    }).compile()
+    const registry = new Registry()
+    moduleRef.get(LoggerMetricsContributor).registerMetrics(registry)
+
+    await moduleRef.get(BrowserIngestService).ingest(request({}))
+
+    const text = await registry.metrics()
+    expect(text).toMatch(/^bymax_logger_browser_batches_total\{outcome="[a-z_]+"\} 1$/m)
     await moduleRef.close()
   })
 

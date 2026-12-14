@@ -41,6 +41,10 @@
       "types": "./dist/admin/index.d.ts",
       "default": "./dist/admin/index.mjs"
     },
+    "./ingest": {
+      "types": "./dist/ingest/index.d.ts",
+      "default": "./dist/ingest/index.mjs"
+    },
     "./package.json": "./package.json"
   },
   "main": "./dist/server/index.mjs",

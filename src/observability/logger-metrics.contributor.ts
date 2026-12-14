@@ -9,10 +9,20 @@
 import { BymaxMetricsContributor } from '@bymax-one/nest-core/metrics'
 import type { IMetricsContributor, MetricsRegistry } from '@bymax-one/nest-core/metrics'
 import { Inject, Injectable } from '@nestjs/common'
+import { ModuleRef } from '@nestjs/core'
 import { Counter } from '@prometheus-io/client'
 
 import { LOGGER_OBSERVABILITY_TOKEN } from '@bymax-one/nest-logger'
 import type { ILoggerObservability, TruncationReason } from '@bymax-one/nest-logger'
+import {
+  BROWSER_INGEST_OUTCOMES,
+  BROWSER_REPORT_OUTCOMES,
+  CLIENT_REPORT_KINDS,
+  LOGGER_BROWSER_INGEST_TALLY_TOKEN,
+  WEB_VITAL_NAMES,
+  WEB_VITAL_RATINGS
+} from '@bymax-one/nest-logger/shared'
+import type { IBrowserIngestTally } from '@bymax-one/nest-logger/shared'
 
 /** The closed set of values of the `reason` label. */
 const TRUNCATION_REASONS: readonly TruncationReason[] = ['max_entry_size', 'max_string_length']
@@ -34,24 +44,73 @@ function growthOf(read: () => number): () => number {
   }
 }
 
+/** One series of a counter: its labels and the reader of its growth. */
+type Series = [labels: string[], total: () => number]
+
+/**
+ * Creates a counter whose series all exist from the first scrape.
+ *
+ * @param registry - The registry the scrape endpoint serves.
+ * @param name - The metric name.
+ * @param help - What it counts.
+ * @param labelNames - The names of its labels.
+ * @param series - Every combination of label values, each with the total it reads.
+ */
+function labelled(
+  registry: MetricsRegistry,
+  name: string,
+  help: string,
+  labelNames: string[],
+  series: Series[]
+): void {
+  const growth: Series[] = series.map(([labels, read]) => [labels, growthOf(read)])
+  new Counter({
+    name,
+    help,
+    labelNames,
+    registers: [registry],
+    collect(): void {
+      for (const [labels, next] of growth) this.labels(...labels).inc(next())
+    }
+  })
+}
+
+/**
+ * The tallies of the application, one per registration of `/ingest`, and none without it.
+ *
+ * @param moduleRef - Looks a provider up in any module.
+ */
+function findTallies(moduleRef: ModuleRef): IBrowserIngestTally[] {
+  try {
+    return moduleRef.get<IBrowserIngestTally, IBrowserIngestTally>(
+      LOGGER_BROWSER_INGEST_TALLY_TOKEN,
+      { strict: false, each: true }
+    )
+  } catch {
+    return []
+  }
+}
+
 /**
  * Registers `bymax_logger_entries_truncated_total{reason}`,
- * `bymax_logger_destination_errors_total` and `bymax_logger_destination_dropped_total` on the
- * registry it is given.
+ * `bymax_logger_destination_errors_total`, `bymax_logger_destination_dropped_total` and the three
+ * `bymax_logger_browser_*` counters of the `/ingest` subpath on the registry it is given.
  */
 @BymaxMetricsContributor()
 @Injectable()
 export class LoggerMetricsContributor implements IMetricsContributor {
   /**
    * @param observability - The counts of the logger, provided by `BymaxLoggerModule`.
+   * @param moduleRef - Where the counts of the browser ingest are looked up, if it is registered.
    */
   constructor(
-    @Inject(LOGGER_OBSERVABILITY_TOKEN) private readonly observability: ILoggerObservability
+    @Inject(LOGGER_OBSERVABILITY_TOKEN) private readonly observability: ILoggerObservability,
+    @Inject(ModuleRef) private readonly moduleRef: ModuleRef
   ) {}
 
   /**
-   * Create the three counters on `registry`. Each `reason` series exists from the first scrape, at
-   * zero, so a rate over it never starts from a missing series.
+   * Create the counters on `registry`. Each series exists from the first scrape, at zero, so a
+   * rate over it never starts from a missing series.
    *
    * @param registry - The registry the scrape endpoint serves.
    */
@@ -90,5 +149,46 @@ export class LoggerMetricsContributor implements IMetricsContributor {
         this.inc(dropped())
       }
     })
+    this.registerBrowserMetrics(registry)
+  }
+
+  private registerBrowserMetrics(registry: MetricsRegistry): void {
+    const tallies = findTallies(this.moduleRef)
+    const sum = (read: (tally: IBrowserIngestTally) => number): number =>
+      tallies.reduce((total, tally) => total + read(tally), 0)
+    labelled(
+      registry,
+      'bymax_logger_browser_batches_total',
+      'Batches of browser reports, by outcome.',
+      ['outcome'],
+      BROWSER_INGEST_OUTCOMES.map((outcome): Series => [
+        [outcome],
+        (): number => sum((tally) => tally.batchTotal(outcome))
+      ])
+    )
+    labelled(
+      registry,
+      'bymax_logger_browser_reports_total',
+      'Browser reports of accepted batches, by kind and by what became of them.',
+      ['kind', 'outcome'],
+      CLIENT_REPORT_KINDS.flatMap((kind) =>
+        BROWSER_REPORT_OUTCOMES.map((outcome): Series => [
+          [kind, outcome],
+          (): number => sum((tally) => tally.reportTotal(kind, outcome))
+        ])
+      )
+    )
+    labelled(
+      registry,
+      'bymax_logger_browser_web_vitals_total',
+      'Web vitals received, before sampling, by name and rating.',
+      ['name', 'rating'],
+      WEB_VITAL_NAMES.flatMap((name) =>
+        WEB_VITAL_RATINGS.map((rating): Series => [
+          [name, rating],
+          (): number => sum((tally) => tally.vitalTotal(name, rating))
+        ])
+      )
+    )
   }
 }

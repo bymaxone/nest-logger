@@ -39,7 +39,8 @@ const config: Config = {
     '^@bymax-one/nest-logger/shared$': '<rootDir>/src/shared/index.ts',
     '^@bymax-one/nest-logger/observability$': '<rootDir>/src/observability/index.ts',
     '^@bymax-one/nest-logger/loki$': '<rootDir>/src/loki/index.ts',
-    '^@bymax-one/nest-logger/admin$': '<rootDir>/src/admin/index.ts'
+    '^@bymax-one/nest-logger/admin$': '<rootDir>/src/admin/index.ts',
+    '^@bymax-one/nest-logger/ingest$': '<rootDir>/src/ingest/index.ts'
   },
   transform: {
     '^.+\\.ts$': [

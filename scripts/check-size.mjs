@@ -33,6 +33,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
+//   - 2026-12-14 — server: 54,265 B real -> 54,295 B budget, observability: 1,902 B real ->
+//     1,932 B, ingest (new): 8,759 B real -> 8,789 B, shared: 1,048 B real -> 1,078 B, measured
+//     + 30, with `./ingest`. The server part is the access-log exclusion registry, the correlation
+//     id rule and the four reserved browser keys; shared gained the report value lists and the
+//     tally token.
 //   - 2026-12-14 — admin: 9,354 B real -> 9,384 B budget, measured + 30, as approved by the
 //     project manager. The bytes store the store URL from its parsed parts, fail a full answer
 //     that holds rows outside the range asked for, count unreadable rows into a full page, limit
@@ -526,15 +531,16 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //     headroom defeats bloat detection; 1.0 KiB still absorbs years of
 //     constant/type growth while catching a real regression).
 const BUDGETS = [
-  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 54_035 },
-  { name: 'shared (types + constants)', path: 'dist/shared/index.mjs', brotli: 1.0 * 1024 },
+  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 54_295 },
+  { name: 'shared (types + constants)', path: 'dist/shared/index.mjs', brotli: 1_078 },
   {
     name: 'observability (metrics + health)',
     path: 'dist/observability/index.mjs',
-    brotli: 1_390
+    brotli: 1_932
   },
   { name: 'loki (destination)', path: 'dist/loki/index.mjs', brotli: 3_640 },
-  { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 9_384 }
+  { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 9_384 },
+  { name: 'ingest (browser reports)', path: 'dist/ingest/index.mjs', brotli: 8_789 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

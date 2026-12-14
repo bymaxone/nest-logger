@@ -34,6 +34,8 @@ const EXEMPT: Readonly<Record<string, string>> = {
     'a wait for one event-loop turn (the first of two such lines): resolved by a timer callback, no outcome is read',
   'server/services/destination-registry.service.ts|a new Promise|await new Promise<void>((resolve) => { #2':
     'a wait for the next drain poll (the second of two such lines): resolved by a timer callback, no outcome is read',
+  'ingest/http/read-body.ts|a new Promise|return new Promise((resolve) => {':
+    'lib-created promise, no outcome of caller input read: resolved by the events of the request stream',
   "loki/loki.destination.ts|the captured intrinsic|import { awaitOutcome, IntrinsicPromise, tag } from '../server/utils/native-promise.util'":
     'captured: the import',
   'loki/loki.destination.ts|the captured intrinsic|new IntrinsicPromise<void>((resolve) => {':

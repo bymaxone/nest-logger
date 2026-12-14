@@ -33,7 +33,11 @@
  */
 import type { INestApplication } from '@nestjs/common'
 
-import { LOGGER_OPTIONS_TOKEN } from '../constants/injection-tokens.constants'
+import {
+  LOGGER_ACCESS_LOG_EXCLUSIONS_TOKEN,
+  LOGGER_OPTIONS_TOKEN
+} from '../constants/injection-tokens.constants'
+import type { IAccessLogExclusions } from '../interfaces/access-log-exclusion.interface'
 import type {
   LoggableRequest,
   LoggableResponse,
@@ -53,6 +57,7 @@ interface AccessLogDependencies {
   readonly logContext: LogContextService
   /** Resolved module options, read for `http.*`. */
   readonly options: ResolvedBymaxLoggerModuleOptions
+  readonly exclusions: IAccessLogExclusions
 }
 
 /**
@@ -83,7 +88,8 @@ function resolveDependencies(app: INestApplication): AccessLogDependencies {
     return {
       logger: app.get(PinoLoggerService),
       logContext: app.get(LogContextService),
-      options: app.get<ResolvedBymaxLoggerModuleOptions>(LOGGER_OPTIONS_TOKEN)
+      options: app.get<ResolvedBymaxLoggerModuleOptions>(LOGGER_OPTIONS_TOKEN),
+      exclusions: app.get<IAccessLogExclusions>(LOGGER_ACCESS_LOG_EXCLUSIONS_TOKEN)
     }
   } catch (cause) {
     throw new Error(
@@ -128,9 +134,9 @@ function resolveDependencies(app: INestApplication): AccessLogDependencies {
  *   await app.listen(3000)
  */
 export function applyAccessLog(app: INestApplication): void {
-  const { logger, logContext, options } = resolveDependencies(app)
+  const { logger, logContext, options, exclusions } = resolveDependencies(app)
   const requestId = new RequestIdMiddleware(logContext, options)
-  const accessLog = new HttpAccessLogMiddleware(logger, logContext, options)
+  const accessLog = new HttpAccessLogMiddleware(logger, logContext, options, exclusions)
 
   // Nested rather than two `app.use()` calls: the access log MUST run inside the
   // correlation scope `RequestIdMiddleware` opens, or its entries carry no

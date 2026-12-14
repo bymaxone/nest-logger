@@ -72,6 +72,8 @@ export type {
   UnexpectedErrorReport,
   DeliveryState,
   ILoggerObservability,
+  IAccessLogExclusion,
+  IAccessLogExclusions,
   TruncationReason,
   LogContext as LogContextBag
 } from './interfaces'
@@ -83,6 +85,7 @@ export {
   LOGGER_DESTINATIONS_TOKEN,
   LOGGER_REDACTOR_TOKEN,
   LOGGER_OBSERVABILITY_TOKEN,
+  LOGGER_ACCESS_LOG_EXCLUSIONS_TOKEN,
   LOG_CONTEXT_TOKEN
 } from './constants/injection-tokens.constants'
 
@@ -97,6 +100,8 @@ export {
 // The same check the trace mixin applies before it injects an id, exported so a
 // consumer validating an id of its own (a header, a message) applies the same rule.
 export { isValidTraceId } from './utils/otel-detector'
+// The rule `RequestIdMiddleware` applies to an inbound `x-request-id`.
+export { isAcceptableCorrelationId } from './middlewares/request-id.middleware'
 // Level maps: `LogEntry.level` is the Pino string LABEL, so a destination that
 // needs the numeric code (a database column, a downstream protocol) has to
 // convert. Exported so it does not have to hard-code the mapping.
@@ -113,7 +118,22 @@ export type {
   LogLevel,
   ReservedLogKey,
   ResolvedServiceMetadata,
-  ServiceMetadata
+  ServiceMetadata,
+  BrowserIngestOutcome,
+  BrowserReportOutcome,
+  ClientContractViolationReport,
+  ClientErrorReport,
+  ClientHttpMethod,
+  ClientNavigationType,
+  ClientReport,
+  ClientReportBase,
+  ClientReportBatch,
+  ClientReportCorrelation,
+  ClientReportKind,
+  ClientWebVitalReport,
+  ContractProblem,
+  WebVitalName,
+  WebVitalRating
 } from '../shared'
 export {
   LOG_KEYS_CONVENTION_REGEX,
