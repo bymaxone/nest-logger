@@ -28,6 +28,18 @@ describe('resolveAdminOptions', () => {
     expect(Object.isFrozen(resolved)).toBe(true)
   })
 
+  // The read paths are appended to this text, so a bare delimiter or an outer space would take them
+  // out of the path.
+  it.each([
+    ['a bare query delimiter', 'http://loki.local:3100?', 'http://loki.local:3100'],
+    ['a bare fragment delimiter', 'http://loki.local:3100#', 'http://loki.local:3100'],
+    ['both delimiters after a path', 'http://loki.local/base/?#', 'http://loki.local/base'],
+    ['outer spaces', ' http://loki.local:3100 ', 'http://loki.local:3100'],
+    ['an outer space after a path', 'http://loki.local/base ', 'http://loki.local/base']
+  ])('stores a URL the read paths can follow, from one with %s', (_case, storeUrl, expected) => {
+    expect(resolveAdminOptions({ storeUrl }).storeUrl).toBe(expected)
+  })
+
   it('keeps what is given, and trims trailing slashes of the URL', () => {
     const fetch = async (): Promise<never> => {
       throw new Error('unused')

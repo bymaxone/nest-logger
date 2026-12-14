@@ -664,4 +664,22 @@ describe('LogQueryService against a store that answers out of its contract', () 
     expect(page.entries.map((entry) => entry.msg)).toEqual(['last', 'first'])
     expect(page.nextCursor).toBeNull()
   })
+
+  // A full answer says more may be left. With a row dropped from it the page would look short, and
+  // the cursor that leads to the rest would be lost.
+  it.each([
+    ['at or after to', `${TO}000000`],
+    ['before from', `${FROM - 1}999999`]
+  ])('fails on a full answer that holds a row %s', async (_case, outside) => {
+    const values: [string, string][] = [
+      [`${FROM + 2}000000`, 'b'],
+      [`${FROM + 1}000000`, 'a'],
+      [outside, 'outside']
+    ]
+    const { service } = create({}, rangeAnswer({ labels: LABELS, values }))
+
+    await expect(
+      codeOf(service.queryEntries({ from: FROM, to: TO, limit: 2 }))
+    ).resolves.toMatchObject({ code: 'logger.store_unavailable' })
+  })
 })

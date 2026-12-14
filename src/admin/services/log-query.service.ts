@@ -203,8 +203,16 @@ export class LogQueryService {
       ],
       signal
     )
-    // Only what was asked for: an entry outside [start, end) is not part of the answer.
-    return reading(() => readRows(body).filter((row) => row.ts >= startNs && row.ts < endNs))
+    return reading(() => {
+      // Only what was asked for: an entry outside [start, end) is not part of the answer.
+      const rows = readRows(body)
+      const kept = rows.filter((row) => row.ts >= startNs && row.ts < endNs)
+      // With a row dropped from a full answer, what is left says nothing about what else there is.
+      if (rows.length >= limit && kept.length < rows.length) {
+        throw new Error('rows outside the range in a full answer')
+      }
+      return kept
+    })
   }
 
   /**
