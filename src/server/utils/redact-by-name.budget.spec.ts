@@ -172,11 +172,13 @@ describe('the visit budget through the real pipeline', () => {
       new DestinationHealth()
     )
 
+    // 17 levels are the fewest that pass the budget (2 ** 18 - 1 containers). Kept that small so that,
+    // if the walk is lost, serializing the graph ends and the assertion fails instead of memory.
     new PinoLoggerService(pino, resolveNameRedactor(options)).errorStructured(
       'KEY',
       new Error('root'),
       'u1',
-      { graph: sharedGraph(40), keep: 'beside' }
+      { graph: sharedGraph(17), keep: 'beside' }
     )
 
     const entry = JSON.parse(lines[0] ?? '{}')
