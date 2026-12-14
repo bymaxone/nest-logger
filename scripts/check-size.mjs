@@ -33,9 +33,9 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
-//   - 2026-12-14 — admin: 9,043 B real -> 9,073 B budget, measured + 30, as approved by the
-//     project manager. The bytes store the store URL from its parsed parts and fail a full answer
-//     that holds rows outside the range asked for.
+//   - 2026-12-14 — admin: 9,228 B real -> 9,258 B budget, measured + 30, as approved by the
+//     project manager. The bytes store the store URL from its parsed parts, fail a full answer
+//     that holds rows outside the range asked for, and count unreadable rows into a full page.
 //   - 2026-12-14 — server: 54,005 B real -> 54,035 B budget, loki: 3,610 B real -> 3,640 B,
 //     admin: 8,980 B real -> 9,010 B, all measured + 30, as approved by the project manager. The
 //     server bytes are the guard that keeps one destination's `droppedTotal()` from failing the
@@ -533,7 +533,7 @@ const BUDGETS = [
     brotli: 1_390
   },
   { name: 'loki (destination)', path: 'dist/loki/index.mjs', brotli: 3_640 },
-  { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 9_073 }
+  { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 9_258 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`
