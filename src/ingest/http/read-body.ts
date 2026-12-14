@@ -2,8 +2,8 @@
  * Reads the body of an ingest request without holding more than the limit.
  *
  * Layer: ingest, http. A body parser of the host may have read the stream first; then the parsed
- * value is used, and `Content-Length` is its size. With no length there is no size to check, so
- * the request counts as too large.
+ * value is used, and `Content-Length` is its size. With no length, or with a length that counts
+ * compressed bytes, there is no size to check, so the request counts as too large.
  */
 import type { IncomingMessage } from 'node:http'
 
@@ -52,6 +52,12 @@ function readStream(req: IngestRequest, limit: number): Promise<ReadBody> {
   })
 }
 
+/** The size of a body the host parsed: its length, unless that counts the bytes before inflation. */
+function parsedSize(req: IngestRequest, declared: number): number {
+  const encoding = req.headers['content-encoding'] ?? 'identity'
+  return encoding.toLowerCase() === 'identity' ? declared : Number.NaN
+}
+
 /**
  * The body of `req`.
  *
@@ -65,7 +71,8 @@ export async function readBody(req: IngestRequest, limit: number): Promise<ReadB
     return { body: undefined, bytes: declared }
   }
   if (req.body !== undefined || req.readableEnded) {
-    return { body: req.body, bytes: declared }
+    const bytes = parsedSize(req, declared)
+    return { body: Number.isNaN(bytes) ? undefined : req.body, bytes }
   }
   return readStream(req, limit)
 }

@@ -13,6 +13,7 @@ import type { INestApplication, MiddlewareConsumer, NestModule } from '@nestjs/c
 import { Test } from '@nestjs/testing'
 import { request as httpRequest } from 'node:http'
 import type { AddressInfo, Server } from 'node:net'
+import { gzipSync } from 'node:zlib'
 import request from 'supertest'
 
 import {
@@ -179,6 +180,19 @@ describe.each<[string, Wiring, string, string]>([
     expect(running.capture.keys('HTTP_')).toEqual([])
   })
 
+  it('takes no tenant from a request header for an anonymous report', async () => {
+    await request(running.server)
+      .post(route)
+      .set('x-tenant-id', 'forged-tenant')
+      .send(batch(report()))
+      .expect(204)
+    await settle()
+
+    const [entry] = running.capture.of('BROWSER_ERROR_REPORTED')
+    expect(entry).toHaveProperty('requestId')
+    expect(JSON.stringify(running.capture.entries)).not.toContain('forged-tenant')
+  })
+
   it('17: leaves every other route in the access log', async () => {
     await request(running.server).get(other).expect(200)
     await settle()
@@ -236,6 +250,19 @@ describe('what the route answers', () => {
     const status = await postChunked(running.server, route, 'text/plain', 'a'.repeat(100_000))
 
     expect(status).toBe(413)
+  })
+
+  it('2: refuses a compressed body a parser inflated past what its length says', async () => {
+    const { port } = running.server.address() as AddressInfo
+    const sent = JSON.stringify(batch(report({ stack: 'a'.repeat(90_000) })))
+
+    const response = await fetch(`http://127.0.0.1:${String(port)}${route}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'content-encoding': 'gzip' },
+      body: gzipSync(sent)
+    })
+
+    expect([response.status, reported()]).toEqual([413, 0])
   })
 
   it('2: refuses a body a parser read that declared no length', async () => {

@@ -54,6 +54,29 @@ describe('readBody', () => {
     ).resolves.toEqual({ body: value, bytes: 7 })
   })
 
+  it.each(['gzip', 'br', ''])(
+    'has no size for a parsed body that came with the encoding "%s"',
+    async (encoding) => {
+      const headers = { 'content-length': '7', 'content-encoding': encoding }
+
+      const read = await readBody(incoming(headers, { body: { v: 1 } }), 8)
+
+      expect(read).toEqual({ body: undefined, bytes: Number.NaN })
+    }
+  )
+
+  it.each(['identity', 'Identity'])(
+    'takes the declared length of a parsed body sent as "%s"',
+    async (encoding) => {
+      const headers = { 'content-length': '7', 'content-encoding': encoding }
+
+      await expect(readBody(incoming(headers, { body: { v: 1 } }), 8)).resolves.toEqual({
+        body: { v: 1 },
+        bytes: 7
+      })
+    }
+  )
+
   it('has no size for a parsed body without a declared length', async () => {
     const read = await readBody(incoming({}, { body: { v: 1 } }), 8)
 

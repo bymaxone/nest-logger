@@ -6,6 +6,8 @@
  */
 import { prettyFactory } from 'pino-pretty'
 
+import { LogContextService } from '@bymax-one/nest-logger'
+
 import {
   batch,
   errorReport,
@@ -64,6 +66,43 @@ async function sendOneOfEach() {
   const result = await started.service.ingest(request({ ...reports, app: 'shop' }))
   return { ...started, result }
 }
+
+describe('who a report belongs to', () => {
+  const scope = { requestId: 'r_1', tenantId: 'edge-tenant', userId: 'edge-user' }
+
+  async function inScope(caller?: { userId: string; tenantId: string }) {
+    const { ref, service, capture } = await start()
+    const input = request(batch(errorReport()), caller === undefined ? {} : { caller })
+    await ref.get(LogContextService, { strict: false }).run(scope, () => service.ingest(input))
+    return capture
+  }
+
+  it('takes no user or tenant from the request context', async () => {
+    const [entry] = (await inScope()).entries(ERROR)
+
+    expect(entry).toMatchObject({ requestId: 'r_1' })
+    expect(entry).not.toHaveProperty('tenantId')
+    expect(entry).not.toHaveProperty('userId')
+  })
+
+  it('takes both from the caller', async () => {
+    const [entry] = (await inScope({ userId: 'u_9', tenantId: 't_9' })).entries(ERROR)
+
+    expect(entry).toMatchObject({ requestId: 'r_1', userId: 'u_9', tenantId: 't_9' })
+  })
+
+  it('warns of a refusal with no user or tenant either', async () => {
+    const { ref, service, capture } = await start()
+    const input = request('{')
+
+    await ref.get(LogContextService, { strict: false }).run(scope, () => service.ingest(input))
+
+    const [refusal] = capture.entries(REFUSED)
+    expect(refusal).toMatchObject({ requestId: 'r_1' })
+    expect(refusal).not.toHaveProperty('tenantId')
+    expect(refusal).not.toHaveProperty('userId')
+  })
+})
 
 describe('what an accepted batch becomes', () => {
   it('1: answers accepted and logs each error under its key and level', async () => {

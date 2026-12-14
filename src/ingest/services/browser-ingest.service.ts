@@ -10,7 +10,12 @@ import { randomBytes } from 'node:crypto'
 
 import { Inject, Injectable } from '@nestjs/common'
 
-import { LOGGER_OPTIONS_TOKEN, PinoLoggerService, RESERVED_LOG_KEYS } from '@bymax-one/nest-logger'
+import {
+  LogContextService,
+  LOGGER_OPTIONS_TOKEN,
+  PinoLoggerService,
+  RESERVED_LOG_KEYS
+} from '@bymax-one/nest-logger'
 import type {
   BrowserIngestOutcome,
   BrowserReportOutcome,
@@ -48,6 +53,9 @@ import { InMemoryIngestLimiter } from './in-memory-limiter'
 import { ReportWriter } from './report-writer'
 import type { ReportContext } from './report-writer'
 
+/** The fields of the request context that say who acted. The ingest takes both from its caller. */
+const IDENTITY_KEYS: ReadonlySet<string> = new Set(['userId', 'tenantId'])
+
 /** How long a refused client should wait when the limiter gives no time. */
 const DEFAULT_RETRY_SECONDS = 60
 
@@ -84,7 +92,8 @@ export class BrowserIngestService {
     @Inject(BYMAX_LOGGER_INGEST_OPTIONS) private readonly options: ResolvedLoggerIngestOptions,
     @Inject(PinoLoggerService) private readonly logger: PinoLoggerService,
     @Inject(LOGGER_OPTIONS_TOKEN) loggerOptions: ResolvedBymaxLoggerModuleOptions,
-    @Inject(LOGGER_BROWSER_INGEST_TALLY_TOKEN) private readonly tally: IBrowserIngestTally
+    @Inject(LOGGER_BROWSER_INGEST_TALLY_TOKEN) private readonly tally: IBrowserIngestTally,
+    @Inject(LogContextService) private readonly context: LogContextService
   ) {
     this.secret = options.clientKeySecret ?? randomBytes(32)
     this.limiter = options.limiter ?? new InMemoryIngestLimiter()
@@ -174,7 +183,9 @@ export class BrowserIngestService {
       return 'duplicate'
     }
     if (!this.takeFromCeiling()) return 'overloaded'
-    this.writer.write(report, context)
+    this.unattributed(() => {
+      this.writer.write(report, context)
+    })
     return 'accepted'
   }
 
@@ -239,11 +250,22 @@ export class BrowserIngestService {
     }
     this.warned.set(key, now)
     this.lastWarning = now
-    this.logger.warnStructured(
-      RESERVED_LOG_KEYS.BROWSER_INGEST_REFUSED,
-      'Browser report batch refused',
-      undefined,
-      { browser: { outcome } }
-    )
+    this.unattributed(() => {
+      this.logger.warnStructured(
+        RESERVED_LOG_KEYS.BROWSER_INGEST_REFUSED,
+        'Browser report batch refused',
+        undefined,
+        { browser: { outcome } }
+      )
+    })
+  }
+
+  /**
+   * Logs outside the identity of the request. The context's tenant can come from a header the
+   * browser sets, and it would take the place of the caller's.
+   */
+  private unattributed(log: () => void): void {
+    const fields = Object.entries(this.context.getStore() ?? {})
+    this.context.run(Object.fromEntries(fields.filter(([key]) => !IDENTITY_KEYS.has(key))), log)
   }
 }

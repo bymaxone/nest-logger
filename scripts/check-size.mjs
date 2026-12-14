@@ -34,7 +34,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //
 // Calibration history (newest first):
 //   - 2026-12-14 — server: 54,265 B real -> 54,295 B budget, observability: 1,902 B real ->
-//     1,932 B, ingest (new): 8,759 B real -> 8,789 B, shared: 1,048 B real -> 1,078 B, measured
+//     1,932 B, ingest (new): 9,002 B real -> 9,032 B, shared: 1,048 B real -> 1,078 B, measured
 //     + 30, with `./ingest`. The server part is the access-log exclusion registry, the correlation
 //     id rule and the four reserved browser keys; shared gained the report value lists and the
 //     tally token.
@@ -540,7 +540,7 @@ const BUDGETS = [
   },
   { name: 'loki (destination)', path: 'dist/loki/index.mjs', brotli: 3_640 },
   { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 9_384 },
-  { name: 'ingest (browser reports)', path: 'dist/ingest/index.mjs', brotli: 8_789 }
+  { name: 'ingest (browser reports)', path: 'dist/ingest/index.mjs', brotli: 9_032 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

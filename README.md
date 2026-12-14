@@ -1024,11 +1024,11 @@ export class AppModule {}
 |  204   | `accepted`               | The batch is valid; single reports may still be dropped   |
 |  400   | `invalid`                | Not the schema: an unknown key, a wrong type, a bad value |
 |  403   | `origin_refused`         | `Origin` or `Sec-Fetch-Site` refused; body is not read    |
-|  413   | `too_large`              | Over `maxBodyBytes`, or parsed by your app with no length |
+|  413   | `too_large`              | Over `maxBodyBytes`, or parsed with no size to check      |
 |  415   | `unsupported_media_type` | Another content type                                      |
 |  429   | `rate_limited`           | The limiter refused; `Retry-After` says how long          |
 
-The route writes no access entry. When your application parses bodies before the route (the default of NestJS for `application/json`), that parser's limit and errors apply first, and a parsed body that came with no `Content-Length` is answered 413, since its size cannot be checked.
+The route writes no access entry. When your application parses bodies before the route (the default of NestJS for `application/json`), that parser's limit and errors apply first, and a parsed body that came compressed or with no `Content-Length` is answered 413, since its size cannot be checked.
 
 A batch is `{ v: 1, release, app?, reports: ClientReport[] }`; the types are `ClientReportBatch`, `ClientErrorReport`, `ClientContractViolationReport` and `ClientWebVitalReport` from `/shared`.
 
@@ -1067,6 +1067,8 @@ A client is the address your framework reports (for IPv6, its /64), hashed with 
 
 Messages and keys are constants. Text from the browser appears only as values under `browser`, on one line (a stack keeps its lines), with bearer tokens, JSON Web Tokens and URL queries and fragments replaced by the censor. **This is not a guarantee that no secret or personal data arrives**: an error message is free text. An identifier that does not pass its rule is left out.
 
+`userId` and `tenantId` are the ones of `caller`, and absent without one. Those of the request context, such as a tenant taken from `x-tenant-id`, are not written on these entries.
+
 A report older than 24 hours or more than 5 minutes in the future is dropped (`stale`). A report then passes sampling, the repeat check and the ceiling of the process (`overloaded`), in that order.
 
 ### Using the service directly
@@ -1089,7 +1091,10 @@ export class ReportsController {
   async receive(@Req() req: Request, @Res() res: Response): Promise<void> {
     const result = await this.ingest.ingest({
       body: req.body,
-      bodyBytes: Number(req.headers['content-length']),
+      // The length of a compressed request is not the size of its parsed body.
+      bodyBytes: req.headers['content-encoding']
+        ? Number.NaN
+        : Number(req.headers['content-length']),
       contentType: req.headers['content-type'],
       client: {
         ip: req.ip ?? '',
