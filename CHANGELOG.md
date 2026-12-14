@@ -25,7 +25,7 @@ heading here.
 
 - The user info and the `#fragment` of a request target no longer reach the log. Only the query string was removed, so an absolute-form target (one carrying a user name and a password before the host) or a target sent with a fragment was written as received in `url`, `fullUrl`, `req.url` and the not-found message. User info is now written as `REDACTED:REDACTED@` and the fragment is removed. A password that holds an unencoded `/` or `\` is not recognised.
 
-**Apply to a derived backend:** nothing is required to upgrade. `./loki` and `./admin` are opt-in and add no peer dependency. A request target that carried user info or a `#fragment` is now written without them, so update a log query or a test that matches the old text.
+**Apply to a derived backend:** nothing is required to upgrade. `./loki` and `./admin` are opt-in and add no peer dependency. A request target that carried user info or a `#fragment` is no longer written as received, so update a log query or a test that matches the old text.
 
 ## [1.6.0] - 2026-12-12
 
