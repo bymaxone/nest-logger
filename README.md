@@ -1028,7 +1028,7 @@ export class AppModule {}
 |  415   | `unsupported_media_type` | Another content type                                      |
 |  429   | `rate_limited`           | The limiter refused; `Retry-After` says how long          |
 
-An origin listed in `allowedOrigins` is accepted even when the browser says `cross-site`; the CORS headers such a frontend may need are your application's. Without the list, only `same-origin` and `same-site` requests from the origin naming the `Host` pass.
+An origin listed in `allowedOrigins` is accepted even when the browser says `cross-site`; the CORS headers such a frontend may need are your application's. Without the list, a sent `Origin` must name the `Host`; a `cross-site` or `none` request is refused.
 
 The route writes no access entry, matched without regard to case or to a trailing slash, as Express routes by default; with case-sensitive or strict routing, a `POST` that differs only in those is a 404 with no access entry. When your application parses bodies before the route (the default of NestJS for `application/json`), that parser's limit and errors apply first, and a parsed body that came compressed or with no `Content-Length` is answered 413, since its size cannot be checked.
 
