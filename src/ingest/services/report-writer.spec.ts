@@ -1,7 +1,7 @@
 /**
  * A token planted in every text a browser sends, at and across the field's limit.
  *
- * Layer: ingest, services. The tables are typed by the report types, so a field added to one of
+ * Layer: server, ingest services. The tables are typed by the report types, so a field added to one of
  * them does not type-check until it has a row here.
  */
 import type {
