@@ -4,6 +4,8 @@
  *
  * Layer: server, tests. The admin subpath.
  */
+import { Logger } from '@nestjs/common'
+
 import { resolveAdminOptions } from '../config/resolve-admin-options'
 import type { BymaxLoggerAdminModuleOptions } from '../interfaces/admin-options.interface'
 import type { LogQueryPage } from '../types/log-query.types'
@@ -23,6 +25,11 @@ function create(
     resolveAdminOptions({ storeUrl: 'http://loki.local:3100', ...options, fetch: store.fetch })
   )
   return { service, seen: store.seen }
+}
+
+/** A range answer whose rows need not be the pairs of strings the store promises. */
+function answerOf(values: unknown[][]): unknown {
+  return { data: { result: [{ stream: LABELS, values }] } }
 }
 
 async function codeOf(promise: Promise<unknown>): Promise<unknown> {
@@ -681,5 +688,104 @@ describe('LogQueryService against a store that answers out of its contract', () 
     await expect(
       codeOf(service.queryEntries({ from: FROM, to: TO, limit: 2 }))
     ).resolves.toMatchObject({ code: 'logger.store_unavailable' })
+  })
+
+  // A row that is not a pair of strings still took a place of a full answer: what is left looks
+  // short, and the page must still lead to the next one.
+  it.each([
+    [
+      'one row is not readable',
+      [
+        ['3', 'c'],
+        ['2', null],
+        ['1', 'a']
+      ],
+      '1'
+    ],
+    [
+      'two rows are not readable',
+      [
+        ['3', 'c'],
+        ['2', null],
+        [1, 'a']
+      ],
+      '3'
+    ]
+  ])('gives a next cursor for a full answer when %s', async (_case, offsets, oldest) => {
+    const values = offsets.map(([offset, line]) => [
+      typeof offset === 'string' ? `${FROM + Number(offset)}000000` : offset,
+      line
+    ])
+    const group = rangeAnswer({
+      labels: LABELS,
+      values: [[`${FROM + Number(oldest)}000000`, 'last']]
+    })
+    const { service } = create({}, answerOf(values), group)
+
+    const page = await service.queryEntries({ from: FROM, to: TO, limit: 2 })
+
+    expect(page.nextCursor).toBe(`${FROM + Number(oldest)}000000:1`)
+  })
+
+  it('fails on a full answer that leaves no entry to continue from', async () => {
+    const at = `${FROM + 1}000000`
+    const { service } = create(
+      {},
+      answerOf([
+        [at, null],
+        [at, null],
+        [at, null]
+      ])
+    )
+
+    await expect(
+      codeOf(service.queryEntries({ from: FROM, to: TO, limit: 2 }))
+    ).resolves.toMatchObject({ code: 'logger.store_unavailable' })
+  })
+
+  // An instant holds too many entries to page through, whether or not all of them can be read.
+  it('counts unreadable rows against the entries one instant may hold', async () => {
+    const at = `${FROM + 1}000000`
+    const first = rangeAnswer({
+      labels: LABELS,
+      values: [
+        [at, 'b'],
+        [at, 'a']
+      ]
+    })
+    const group = answerOf([
+      [at, 'b'],
+      [at, 'a'],
+      [at, null]
+    ])
+    const { service } = create({ maxLimit: 1 }, first, group)
+
+    await expect(
+      codeOf(service.queryEntries({ from: FROM, to: TO, limit: 1 }))
+    ).resolves.toMatchObject({ code: 'logger.limit_exceeded' })
+  })
+
+  it('warns with the number of unreadable rows, and not for a sound answer', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined)
+    const at = `${FROM + 1}000000`
+    const sound = create({}, answerOf([[at, 'a']]))
+    const broken = create(
+      {},
+      answerOf([
+        [at, 'a'],
+        [at, null],
+        [1, 'b']
+      ])
+    )
+
+    await sound.service.queryEntries({ from: FROM, to: TO })
+    expect(warn).not.toHaveBeenCalled()
+
+    const page = await broken.service.queryEntries({ from: FROM, to: TO })
+
+    expect(page.entries).toHaveLength(1)
+    expect(page.nextCursor).toBeNull()
+    expect(warn.mock.calls).toEqual([['LOG_QUERY_ROWS_DROPPED count=2']])
+    warn.mockRestore()
   })
 })

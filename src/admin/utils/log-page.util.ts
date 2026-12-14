@@ -95,15 +95,19 @@ export function readCursor(
   return { endNs: ns + 1n, skip: Number(match[2]) }
 }
 
-/** One page of sorted rows and the cursor of the next, or `null` when there is none. */
+/**
+ * One page of sorted rows and the cursor of the next, or `null` when there is none. `hasMore` says
+ * the store may hold entries past these rows, so a page that gives any of them has a next one.
+ */
 export function cutPage(
   rows: readonly LogRow[],
   limit: number,
-  position: CursorPosition
+  position: CursorPosition,
+  hasMore = false
 ): { page: readonly LogRow[]; nextCursor: string | null } {
   const page = rows.slice(position.skip, position.skip + limit)
   const last = page.at(-1)
-  if (last === undefined || rows.length <= position.skip + limit) {
+  if (last === undefined || (!hasMore && rows.length <= position.skip + limit)) {
     return { page, nextCursor: null }
   }
   const given = page.filter((row) => row.ts === last.ts).length
