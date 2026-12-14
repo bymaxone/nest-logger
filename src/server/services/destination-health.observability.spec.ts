@@ -120,6 +120,7 @@ describe('DestinationHealth as the observability view of the logger', () => {
       ['is not a number', () => '9'],
       ['is NaN', () => Number.NaN],
       ['is infinite', () => Number.POSITIVE_INFINITY],
+      ['is above Number.MAX_SAFE_INTEGER', () => Number.MAX_SAFE_INTEGER + 1],
       ['is negative', () => -1]
     ])('keeps the last usable value when the report %s', (_name, count) => {
       const { health, next } = reporting()
