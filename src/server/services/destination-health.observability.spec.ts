@@ -141,6 +141,14 @@ describe('DestinationHealth as the observability view of the logger', () => {
       expect(health.destinationDroppedTotal()).toBe(8)
     })
 
+    it('uses a report of exactly Number.MAX_SAFE_INTEGER', () => {
+      const { health, next } = reporting()
+      next.count = () => Number.MAX_SAFE_INTEGER
+
+      expect(health.destinationDroppedTotal()).toBe(Number.MAX_SAFE_INTEGER)
+      expect(reports()).toEqual([])
+    })
+
     it('reports it once, under a stable key, without the thrown text', () => {
       const { health, next } = reporting()
       health.destinationDroppedTotal()
