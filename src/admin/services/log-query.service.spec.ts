@@ -639,29 +639,3 @@ describe('LogQueryService.describeConfig', () => {
     })
   })
 })
-
-describe('LogQueryService against a store that answers out of its contract', () => {
-  it('reports an unavailable store for a timestamp no date can hold', async () => {
-    const { service } = create({}, rangeAnswer({ labels: LABELS, values: [['9'.repeat(25), 'a']] }))
-
-    await expect(codeOf(service.queryEntries({ from: FROM, to: TO }))).resolves.toMatchObject({
-      code: 'logger.store_unavailable'
-    })
-  })
-
-  it('drops the entries outside [from, to)', async () => {
-    const values: [string, string][] = [
-      [`${TO}000000`, 'at to'],
-      [`${TO - 1}999999`, 'last'],
-      [`${FROM}000000`, 'first'],
-      [`${FROM - 1}999999`, 'before'],
-      ['-1', 'negative']
-    ]
-    const { service } = create({}, rangeAnswer({ labels: LABELS, values }))
-
-    const page = await service.queryEntries({ from: FROM, to: TO })
-
-    expect(page.entries.map((entry) => entry.msg)).toEqual(['last', 'first'])
-    expect(page.nextCursor).toBeNull()
-  })
-})

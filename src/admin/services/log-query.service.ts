@@ -4,7 +4,7 @@
  * Layer: admin, services. Every parameter is validated before a request is sent; the store is only
  * asked what the validated parameters describe, inside the fixed selector the host configured.
  */
-import { Inject, Injectable } from '@nestjs/common'
+import { Inject, Injectable, Logger } from '@nestjs/common'
 
 import { LOKI_LEVEL_LABEL } from '../../shared/constants/loki-labels.constants'
 import { ADMIN_LIMITS, BYMAX_LOGGER_ADMIN_OPTIONS } from '../admin.constants'
@@ -39,6 +39,22 @@ import { StoreClient, StoreStatusError } from './store-client'
 /** How far back the readiness probe looks. */
 const PROBE_WINDOW_MS = 60_000
 
+/** The least time between two warnings about dropped rows, so a store cannot raise one a request. */
+const DROP_WARNING_INTERVAL_MS = 60_000
+
+/** The rows of one range request that can be given. */
+interface RangeRows {
+  readonly rows: LogRow[]
+  /** The store sent as many rows as were asked for, so it may hold more. */
+  readonly isFull: boolean
+}
+
+/** How many rows a range answer holds, readable or not; for an answer `readRows` accepted. */
+function countRows(body: unknown): number {
+  const { result } = (body as { data: { result: { values: unknown[] }[] } }).data
+  return result.reduce((total, stream) => total + stream.values.length, 0)
+}
+
 /** The answer read, or the typed failure when it does not have the expected shape. */
 function reading<T>(read: () => T): T {
   try {
@@ -52,6 +68,10 @@ function reading<T>(read: () => T): T {
 @Injectable()
 export class LogQueryService {
   private readonly client: StoreClient
+  private readonly logger = new Logger(LogQueryService.name)
+  /** Rows dropped and not yet reported. */
+  private droppedRows = 0
+  private warnedAt = Number.NEGATIVE_INFINITY
 
   constructor(
     @Inject(BYMAX_LOGGER_ADMIN_OPTIONS) private readonly options: ResolvedLoggerAdminOptions
@@ -77,11 +97,15 @@ export class LogQueryService {
     // A cursor this service issued never passes over more than the entries of one readable instant.
     if (position.skip >= this.tieCeiling()) throw new LogQueryLimitExceededException('cursor')
     const asked = limit + position.skip + 1
-    let rows = await this.range(query, fromNs, position.endNs, asked, params.signal)
-    if (rows.length >= asked) {
-      rows = await this.completeTimestamp(query, rows, asked - 2, params.signal)
+    const answer = await this.range(query, fromNs, position.endNs, asked, params.signal)
+    const rows = answer.isFull
+      ? await this.completeTimestamp(query, answer.rows, asked - 2, params.signal)
+      : answer.rows
+    const { page, nextCursor } = cutPage(rows, limit, position, answer.isFull)
+    // Unreadable rows can leave a full answer with no entry to continue from.
+    if (answer.isFull && nextCursor === null) {
+      throw new LogStoreUnavailableException(new Error('no entry to continue from'))
     }
-    const { page, nextCursor } = cutPage(rows, limit, position)
     return {
       entries: page.map((row) => toLogEntry(row.timestampNs, row.line, row.labels)),
       nextCursor
@@ -191,7 +215,7 @@ export class LogQueryService {
     endNs: bigint,
     limit: number,
     signal?: AbortSignal
-  ): Promise<LogRow[]> {
+  ): Promise<RangeRows> {
     const body = await this.client.get(
       '/loki/api/v1/query_range',
       [
@@ -203,8 +227,29 @@ export class LogQueryService {
       ],
       signal
     )
-    // Only what was asked for: an entry outside [start, end) is not part of the answer.
-    return reading(() => readRows(body).filter((row) => row.ts >= startNs && row.ts < endNs))
+    return reading(() => {
+      // Only what was asked for: an entry outside [start, end) is not part of the answer.
+      const rows = readRows(body)
+      const received = countRows(body)
+      const dropped = received - rows.length
+      if (dropped > 0) this.reportDropped(dropped)
+      const isFull = received >= limit
+      const kept = rows.filter((row) => row.ts >= startNs && row.ts < endNs)
+      // With a row dropped from a full answer, what is left says nothing about what else there is.
+      if (isFull && kept.length < rows.length) {
+        throw new Error('rows outside the range in a full answer')
+      }
+      return { rows: kept, isFull }
+    })
+  }
+
+  private reportDropped(dropped: number): void {
+    this.droppedRows += dropped
+    const now = performance.now()
+    if (now - this.warnedAt < DROP_WARNING_INTERVAL_MS) return
+    this.logger.warn(`LOG_QUERY_ROWS_DROPPED count=${this.droppedRows}`)
+    this.droppedRows = 0
+    this.warnedAt = now
   }
 
   /**
@@ -217,12 +262,14 @@ export class LogQueryService {
     lastOfPage: number,
     signal?: AbortSignal
   ): Promise<LogRow[]> {
-    const oldest = (rows.at(-1) as LogRow).ts
-    if ((rows[lastOfPage] as LogRow).ts !== oldest) return rows
+    const oldest = rows.at(-1)?.ts
+    // With unreadable rows dropped, the page may end before the position it asked for.
+    const last = rows[Math.min(lastOfPage, rows.length - 1)]
+    if (oldest === undefined || last?.ts !== oldest) return rows
     const ceiling = this.tieCeiling()
     const group = await this.range(query, oldest, oldest + 1n, ceiling, signal)
-    if (group.length >= ceiling) throw new LogQueryLimitExceededException('cursor')
-    return sortRows([...rows.filter((row) => row.ts !== oldest), ...group])
+    if (group.isFull) throw new LogQueryLimitExceededException('cursor')
+    return sortRows([...rows.filter((row) => row.ts !== oldest), ...group.rows])
   }
 
   /** The body of an instant query, or `undefined` when the store refused it as too large. */

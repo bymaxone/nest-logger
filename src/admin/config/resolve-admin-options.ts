@@ -56,7 +56,9 @@ function checkStoreUrl(value: string | undefined): string | undefined {
   ) {
     throw new InvalidLoggerAdminOptionError('storeUrl')
   }
-  return trimTrailingSlashes(value)
+  // Built from the parsed parts, so a bare `?` or `#` or a trailing space cannot sit before the
+  // read paths.
+  return `${parsed.origin}${trimTrailingSlashes(parsed.pathname)}`
 }
 
 function checkSelector(
