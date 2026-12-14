@@ -19,8 +19,9 @@ import {
 const redact = createNameRedactor(['password'], '[REDACTED]', ['err'])
 
 /*
- * 17 levels are the fewest that pass the default budget (2 ** 18 - 1 containers), and far past the
- * small one. No deeper, so that a lost walk or budget ends in a failed assertion, not in memory.
+ * 17 levels (2 ** 18 - 1 containers once expanded) are the fewest that pass the default budget of
+ * 200,000, and far past the small one. No deeper, so that a lost walk or budget ends in a failed
+ * assertion, not in memory.
  */
 const LEVELS = 17
 
