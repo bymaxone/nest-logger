@@ -544,7 +544,8 @@ describe('secretPathSegments, the header forms of a JSON Web Token', () => {
     'v1.items.map',
     `x-${url('{ "alg":0}')}.e30.`,
     'eyA.items',
-    `${url('{ "typ":0}')}.e30.`
+    `${url('{ "typ":0}')}.e30.`,
+    `${url('{ "note":"alg"}')}.e30.`
   ])('leaves the segment %s', (segment) => {
     expect(secretPathSegments(`/reset/${segment}`)).toStrictEqual([])
   })

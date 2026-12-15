@@ -35,11 +35,16 @@ function withoutQuery(run: string, censor: string): string {
   return `${before}${censor}${rest.slice(rest.search(FRAME_END))}`
 }
 
-/** The run with a token replaced from its header on: a header and two segments after it. */
+/**
+ * The run with a token replaced from its header on: a header and two segments after it. A header is
+ * what begins with `eyJ`, or what decodes to an object naming its algorithm.
+ */
 function withoutToken(run: string, censor: string): string {
   let offset = 0
   for (const segment of run.split('.').slice(0, -2)) {
-    const start = tokenHeaderStart(segment)
+    const compact = segment.indexOf('eyJ')
+    const decoded = tokenHeaderStart(segment)
+    const start = compact === -1 || (decoded !== -1 && decoded < compact) ? decoded : compact
     if (start !== -1) return `${run.slice(0, offset + start)}${censor}`
     offset += segment.length + 1
   }

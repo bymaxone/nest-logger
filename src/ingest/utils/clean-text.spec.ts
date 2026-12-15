@@ -112,7 +112,9 @@ describe('a token whose header is not written compactly', () => {
     '{"$a":1,"alg":"HS256"}',
     '{".a":1,"alg":"HS256"}',
     '{"\u{1f4a9}":1,"alg":"HS256"}',
-    '{"":1,"alg":"HS256"}'
+    '{"":1,"alg":"HS256"}',
+    '{"alg" :"HS256"}',
+    '{"alg"\t\r\n:"HS256"}'
   ]
   const url = (text: string): string => Buffer.from(text).toString('base64url')
   const standard = (text: string): string => Buffer.from(text).toString('base64')
@@ -138,6 +140,13 @@ describe('a token whose header is not written compactly', () => {
     expect(scrubSecrets(`keyAgent-${JWT}`, C)).toBe('keyAgent-[X]')
   })
 
+  // A compact beginning is enough on its own, whatever the header holds.
+  it.each(['{"typ":"x"}', '{"user":1}'])('censors three parts that begin compactly: %j', (text) => {
+    const value = `id=${Buffer.from(text).toString('base64url')}.e30.sig`
+
+    expect(scrubSecrets(value, C)).toBe(`id=${C}`)
+  })
+
   // The second header starts a whole group and the first one does not: the earlier one is the start.
   it('censors from the first of two headers at different alignments', () => {
     const header = Buffer.from('{"alg":0}').toString('base64url')
@@ -146,7 +155,7 @@ describe('a token whose header is not written compactly', () => {
   })
 
   // Every JSON Web Token header names its algorithm, so what names none is not one.
-  it.each(['{"typ":"x"}', '{ "algo":1}', 'alg {"a":1}'])(
+  it.each(['{ "typ":"x"}', '{ "algo":1}', '{ "note":"alg"}', '{ "a":["alg"]}', 'alg {"a":1}'])(
     'leaves three parts whose first decodes to %j',
     (text) => {
       const value = `${Buffer.from(text).toString('base64url')}.e30.sig`

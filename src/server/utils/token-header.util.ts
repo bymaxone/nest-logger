@@ -10,7 +10,7 @@
 const OPENING = /\{[\t\n\r ]*"/
 
 /** The member every JOSE header holds, whatever its first key is. */
-const ALGORITHM = /"alg"/i
+const ALGORITHM = /"alg"[\t\n\r ]*:/i
 
 /** A JSON blank or a byte of the byte order mark, either of which may stand before the `{`. */
 const BEFORE_HEADER = /[\t\n\r \xef\xbb\xbf]/
