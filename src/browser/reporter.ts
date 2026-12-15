@@ -17,7 +17,7 @@ import type { BrowserReporter, BrowserReporterOptions } from './types'
 const NAME = /^[\w.+-]{1,64}$/
 
 /** The page itself, which takes the listeners that have no element of their own. */
-const WINDOW = globalThis as unknown as EventTarget
+const WINDOW: EventTarget = globalThis
 
 type Listen = (target: EventTarget, type: string, handler: (event: never) => void) => () => void
 
