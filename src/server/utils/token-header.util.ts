@@ -34,9 +34,11 @@ function startAt(text: string, alignment: number): number {
  */
 export function tokenHeaderStart(part: string): number {
   // The decoder stops at a `=`, so what follows one is read on its own. Seven bytes, `{"alg":`,
-  // are the least that name an algorithm, and take ten characters.
-  const pieces = /[^=]{10,}/g
+  // are the least that name an algorithm, and take ten characters. A repeat count in the pattern
+  // (`{10,}`) would overflow the regex stack on a piece of some millions of characters.
+  const pieces = /[^=]+/g
   for (let piece = pieces.exec(part); piece !== null; piece = pieces.exec(part)) {
+    if (piece[0].length < 10) continue
     let first = Infinity
     // A base64 group is four characters, so a header starts at one of four alignments.
     for (let alignment = 0; alignment !== 4; alignment++) {

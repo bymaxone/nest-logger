@@ -34,4 +34,10 @@ describe('tokenHeaderStart, the shortest header', () => {
     expect(decodesOf(header.slice(0, 9))).toBe(0)
     expect(decodesOf(`ewog=${header.slice(0, 9)}`)).toBe(0)
   })
+
+  // The pattern that skips short pieces must not overflow the regex stack on a very long one.
+  it('reads a piece of ten million characters', () => {
+    expect(tokenHeaderStart('ey'.repeat(5_000_000))).toBe(-1)
+    expect(tokenHeaderStart(`${'ey'.repeat(5_000_000)}=${header}`)).toBe(10_000_001)
+  })
 })

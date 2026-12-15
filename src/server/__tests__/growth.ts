@@ -13,8 +13,25 @@ const SIZE_FACTOR = 40
  */
 export const GROWTH_LIMIT = 253
 
-/** The shortest time a growth check divides by: a run this fast says nothing about the ratio. */
-const MIN_MEASURABLE_MS = 0.05
+/**
+ * The least time a run of the smaller size takes: a run much faster than this is mostly the clock's
+ * resolution and the machine's noise, and a ratio taken against it says nothing. The smaller size
+ * grows by {@link SIZE_STEP} until its run takes this long.
+ */
+const MIN_MEASURABLE_MS = 1
+
+/** How much the smaller size grows by while its run is too short to measure. */
+const SIZE_STEP = 4
+
+/**
+ * The most the smaller size may grow to by the search. The larger size is {@link SIZE_FACTOR} times
+ * the smaller, and strings of millions of characters cost more than their length: allocation and
+ * collection then make a linear function look worse than linear, which the probe would report.
+ */
+const MAX_SIZE = 25_000
+
+/** Timed runs of a size the search tries. */
+const SEARCH_RUNS = 3
 
 /** Runs discarded at each size so the code has been compiled before it is timed. */
 const WARM_UP_RUNS = 2
@@ -29,7 +46,7 @@ const GROWTH_RUNS = 7
 const PROBE_FACTOR = 4
 
 /** Timed runs of the probe. */
-const PROBE_RUNS = 3
+const PROBE_RUNS = 9
 
 /** The most the probe may grow: linear work grows by the probe factor (4) and quadratic work by 16. */
 const PROBE_LIMIT = 12
@@ -55,15 +72,20 @@ function leastCpuMs(work: () => void, runs: number): number {
  * How many times more CPU time `work` takes on an input `SIZE_FACTOR` times larger, by the least of
  * several runs at each size. A ratio does not depend on how fast the machine is, which an absolute
  * time bound does, and CPU time, unlike a wall-clock reading, does not count the time other
- * processes took while the run waited. The small size is large enough that one run takes about 2 ms,
- * well above the clock's resolution.
+ * processes took while the run waited. The smaller size is `least`, or the first of its
+ * multiples by {@link SIZE_STEP} whose run takes {@link MIN_MEASURABLE_MS}, so the ratio is never
+ * taken against a run too short to measure.
  *
  * @param work - Does the work for an input of the given size.
- * @param size - The smaller size.
+ * @param least - The least the smaller size may be.
  * @returns The time at the larger size over the time at the smaller one.
  * @throws When the probe at `PROBE_FACTOR` times the smaller size already grows like quadratic work.
  */
-export function growth(work: (size: number) => void, size: number): number {
+export function growth(work: (size: number) => void, least: number): number {
+  let size = least
+  while (size < MAX_SIZE && leastCpuMs(() => work(size), SEARCH_RUNS) < MIN_MEASURABLE_MS) {
+    size *= SIZE_STEP
+  }
   const small = Math.max(
     leastCpuMs(() => work(size), GROWTH_RUNS),
     MIN_MEASURABLE_MS

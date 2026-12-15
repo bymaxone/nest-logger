@@ -7,6 +7,19 @@ import { GROWTH_LIMIT, growth } from '../../server/__tests__/growth'
 import { cleanLine, cleanStack, scrubSecrets } from './clean-text'
 
 const C = '[X]'
+
+/** How many characters of the text were handed to the base64 decoder while it was scrubbed. */
+function decodedCharacters(text: string): number {
+  const decode = jest.spyOn(Buffer, 'from')
+  scrubSecrets(text, C)
+  const total = decode.mock.calls.reduce(
+    (sum, [value]) => sum + (typeof value === 'string' ? value.length : 0),
+    0
+  )
+  decode.mockRestore()
+
+  return total
+}
 const JWT = ['eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiJ1In0', 'c2ln'].join('.')
 
 describe('scrubSecrets', () => {
@@ -43,6 +56,8 @@ describe('scrubSecrets', () => {
     'takes a long run of %j in linear time',
     (part) => {
       expect(growth((size) => scrubSecrets(part.repeat(size), C), 2_500)).toBeLessThan(GROWTH_LIMIT)
+      // Counted rather than timed: no more of the text is decoded than the four alignments read.
+      expect(decodedCharacters(part.repeat(100_000))).toBeLessThanOrEqual(4 * part.length * 100_000)
     }
   )
 })
@@ -185,10 +200,11 @@ describe('a token whose header is not written compactly', () => {
   it.each(['ey', 'e3t7', 'ICAg', 'eyAg', 'a='])(
     'looks for a header in 262,144 characters of %j in time',
     (part) => {
-      const value = (size: number): string => `${part.repeat(Math.ceil(size / part.length))}..`
+      const value = `${part.repeat(Math.ceil(262_144 / part.length))}..`
 
-      expect(scrubSecrets(value(262_144), C)).toBe(value(262_144))
-      expect(growth((size) => scrubSecrets(value(size), C), 6_554)).toBeLessThan(GROWTH_LIMIT)
+      expect(scrubSecrets(value, C)).toBe(value)
+      // Counted rather than timed, as the cost is the decoding: four alignments read the text once each.
+      expect(decodedCharacters(value)).toBeLessThanOrEqual(4 * value.length)
     }
   )
 })
