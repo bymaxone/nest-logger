@@ -1,9 +1,16 @@
+import { readFileSync } from 'node:fs'
+
 import { defineConfig } from 'tsup'
+
+/** The manifest's version, written into the server bundle for the capability contribution. */
+const PACKAGE_VERSION = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string })
+  .version
 
 export default defineConfig([
   // Server entry (main) — NestJS module + Pino integration
   {
     entry: { 'server/index': 'src/server/index.ts' },
+    define: { __PACKAGE_VERSION__: JSON.stringify(PACKAGE_VERSION) },
     format: ['esm'],
     // Injects an `import.meta.url`-derived `__filename`/`__dirname` into the ESM
     // output. `otel-detector` resolves the optional `@opentelemetry/api` peer by

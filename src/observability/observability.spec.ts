@@ -11,6 +11,7 @@ import type { ModuleRef } from '@nestjs/core'
 import { BYMAX_HEALTH_INDICATOR_METADATA } from '@bymax-one/nest-core/health'
 import { BYMAX_METRICS_CONTRIBUTOR_METADATA } from '@bymax-one/nest-core/metrics'
 import { BrowserIngestTally } from '../ingest/services/browser-ingest-tally.service'
+import { METRICS_CAPABILITY_MARKER } from '../server/capabilities/capability-markers'
 import type { DeliveryState, ILoggerObservability, TruncationReason } from '@bymax-one/nest-logger'
 import { Registry } from '@prometheus-io/client'
 
@@ -268,7 +269,11 @@ describe('the markers and the module', () => {
     const providers = Reflect.getMetadata('providers', BymaxLoggerObservabilityModule) as unknown[]
     const exported = Reflect.getMetadata('exports', BymaxLoggerObservabilityModule) as unknown[]
 
-    expect(providers).toEqual([LoggerMetricsContributor, LoggerHealthIndicator])
+    expect(providers).toEqual([
+      LoggerMetricsContributor,
+      LoggerHealthIndicator,
+      { provide: METRICS_CAPABILITY_MARKER, useValue: true }
+    ])
     expect(exported).toEqual([LoggerMetricsContributor, LoggerHealthIndicator])
   })
 })

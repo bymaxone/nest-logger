@@ -42,6 +42,14 @@ export { RequestIdMiddleware } from './middlewares/request-id.middleware'
 // nest-core.
 export { PinoUnexpectedErrorSink } from './sinks/pino-unexpected-error.sink'
 
+// Capability contract (nest-core integration, declared locally)
+export { LoggerCapabilitiesContributor } from './capabilities/logger-capabilities.contributor'
+export { BYMAX_LOGGER_CAPABILITIES } from './capabilities/capability-contract'
+export type {
+  ILoggerCapabilityContribution,
+  ILoggerCapabilityEntry
+} from './capabilities/capability-contract'
+
 // Decorators
 export { InjectLogger } from './decorators/inject-logger.decorator'
 export { LogContext, LOG_CONTEXT_METADATA_KEY } from './decorators/log-context.decorator'

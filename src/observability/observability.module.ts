@@ -8,6 +8,7 @@
  */
 import { Module } from '@nestjs/common'
 
+import { METRICS_CAPABILITY_MARKER } from './capability-marker'
 import { LoggerHealthIndicator } from './logger-health.indicator'
 import { LoggerMetricsContributor } from './logger-metrics.contributor'
 
@@ -17,7 +18,11 @@ import { LoggerMetricsContributor } from './logger-metrics.contributor'
  * do not import this module: list both providers in a module of yours that imports the logger module.
  */
 @Module({
-  providers: [LoggerMetricsContributor, LoggerHealthIndicator],
+  providers: [
+    LoggerMetricsContributor,
+    LoggerHealthIndicator,
+    { provide: METRICS_CAPABILITY_MARKER, useValue: true }
+  ],
   exports: [LoggerMetricsContributor, LoggerHealthIndicator]
 })
 export class BymaxLoggerObservabilityModule {}
