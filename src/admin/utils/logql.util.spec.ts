@@ -4,7 +4,15 @@
  * Layer: server, utils, tests. The admin subpath.
  */
 import { resolveAdminOptions } from '../config/resolve-admin-options'
-import { buildQuery, checkValue, checkWindow, quote, toMillis } from './logql.util'
+import {
+  bucketGrid,
+  buildQuery,
+  checkStep,
+  checkValue,
+  checkWindow,
+  quote,
+  toMillis
+} from './logql.util'
 
 // Resolved inside a hook: a mutant that makes the resolver throw then fails a test, not the import.
 let options: ReturnType<typeof resolveAdminOptions>
@@ -73,5 +81,68 @@ describe('checkWindow', () => {
     ['to', 0, 101, 100]
   ])('names "%s" for the window %d to %d within %d', (parameter, from, to, max) => {
     expect(() => checkWindow(from, to, max)).toThrow(naming(parameter) as Error)
+  })
+})
+
+describe('checkStep', () => {
+  const HOUR = 3_600_000
+
+  // Protects the edges of the step: the minimum, and the step that makes exactly 200 buckets.
+  it('accepts the minimum step and exactly 200 buckets', () => {
+    expect(checkStep(1000, 200_000)).toBe(1000)
+    expect(checkStep(HOUR, HOUR)).toBe(HOUR)
+  })
+
+  // Protects the refusal of one bucket too many: 201 buckets of the minimum step.
+  it('refuses 201 buckets as a limit, naming stepMs', () => {
+    expect(() => checkStep(1000, 201_000)).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({ code: 'logger.limit_exceeded' })
+      })
+    )
+  })
+
+  // Protects the refusal of a width that cannot tile the window, by one millisecond either way.
+  it.each([[999], [1001], [1.5], [Number.NaN], [Number.POSITIVE_INFINITY], ['1000'], [null]])(
+    'refuses a step of %p',
+    (step) => {
+      expect(() => checkStep(step, 200_000)).toThrow(naming('stepMs') as Error)
+    }
+  )
+})
+
+describe('buildQuery with a tenant', () => {
+  // Protects the tenant filter: a parsed field compared to a quoted value, like the request id.
+  it('adds the tenant as a parsed field and a condition', () => {
+    expect(buildQuery(options, { tenantId: 't"1' })).toBe(
+      '{service_name=~".+"} | json q_tenant="tenantId" | __error__="" | q_tenant="t\\"1"'
+    )
+  })
+})
+
+describe('bucketGrid', () => {
+  // Protects the lining up: every evaluation is a multiple of the step, whatever the window starts at.
+  it.each([0, 1, 7_000, 59_999, 60_000, -1, -59_999])(
+    'makes the evaluations of a window starting at %i multiples of the step',
+    (from) => {
+      const step = 60_000
+      const grid = bucketGrid(from, from + 10 * step, step)
+
+      expect(grid.startMs % step).toBe(0)
+      expect(grid.endMs % step).toBe(0)
+      expect(grid.startMs).toBe(from + step - 1 + grid.offsetMs)
+      expect(grid.endMs).toBe(from + 10 * step - 1 + grid.offsetMs)
+      expect(grid.offsetMs).toBeGreaterThanOrEqual(0)
+      expect(grid.offsetMs).toBeLessThan(step)
+    }
+  )
+
+  // Protects the case of a window that already starts on a step: the offset is one millisecond.
+  it('offsets a window that starts on a multiple of the step by one millisecond', () => {
+    expect(bucketGrid(120_000, 300_000, 60_000)).toEqual({
+      startMs: 180_000,
+      endMs: 300_000,
+      offsetMs: 1
+    })
   })
 })

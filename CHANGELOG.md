@@ -16,6 +16,10 @@ heading here.
 
 - `LoggerCapabilitiesContributor`, `BYMAX_LOGGER_CAPABILITIES`, `ILoggerCapabilityContribution` and `ILoggerCapabilityEntry`: the logger describes itself to the capability registry of `@bymax-one/nest-core` 1.8.3 or later, with eight fixed names (`logger`, `logger.http`, `logger.exceptions`, `logger.otel`, `logger.destinations`, `logger.ingest`, `logger.admin`, `logger.metrics`); only `logger.ingest` is public. The contract is restated locally, and nothing from `@bymax-one/nest-core` enters the server bundle.
 
+- `LogQueryService.countByLevelOverTime`: the counts per level per step of a window, from one range query. `stepMs` is at least 1000 and divides the window, which holds at most 200 buckets; the buckets sum to `countByLevel`. Lines with no level label stay apart in `unindexed`.
+- `LogQueryService.countByEvent`: the most frequent event names of a window (`limit` 20 by default, 100 at most), with `total`, `others` and `dropped`. It throws `LogEventNamesNotEnabledException` when names are off.
+- `LogCountParams.tenantId`, a filter on the `tenantId` member of a line, and `LogQueryEntry.event`, the event name of an entry, absent when the line has none. The admin option `eventNameField` (`'event.name'` by default, `false` to turn names off) names the member read; `describeConfig` reports it with `maxBuckets` and `minStepMs`.
+
 **Apply to a derived backend:** nothing is required to upgrade. The new capability contributor is registered by `BymaxLoggerModule` itself.
 
 ## [1.7.0] - 2026-12-15

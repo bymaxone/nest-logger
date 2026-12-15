@@ -889,12 +889,14 @@ export class AdminLogsModule {}
 
 `LogQueryService` methods:
 
-| Method                 | Returns                                                                            |
-| ---------------------- | ---------------------------------------------------------------------------------- |
-| `queryEntries(params)` | `LogQueryPage`: `{ entries, nextCursor }`, newest first                            |
-| `countByLevel(params)` | `LogLevelCounts`: `{ counts, total, unindexed, isComplete }`                       |
-| `listFacets(window)`   | `LogFacets`: `{ services, levels, errorTypes, isComplete }` of the window          |
-| `describeConfig()`     | `LogQueryConfig`: the bounds, the declared retention and whether the store answers |
+| Method                         | Returns                                                                             |
+| ------------------------------ | ----------------------------------------------------------------------------------- |
+| `queryEntries(params)`         | `LogQueryPage`: `{ entries, nextCursor }`, newest first                             |
+| `countByLevel(params)`         | `LogLevelCounts`: `{ counts, total, unindexed, isComplete }`                        |
+| `countByLevelOverTime(params)` | `LogLevelSeries`: `{ stepMs, buckets, unindexed, isComplete }`, one bucket per step |
+| `countByEvent(params)`         | `LogEventCounts`: `{ events, total, others, dropped, isComplete }`                  |
+| `listFacets(window)`           | `LogFacets`: `{ services, levels, errorTypes, isComplete }` of the window           |
+| `describeConfig()`             | `LogQueryConfig`: the bounds, the declared retention and whether the store answers  |
 
 `describeLoggingPolicy(loggerOptions)`, a plain function of the same subpath, says what the logger options redact (key names and `redactPaths`) and which paths HTTP logging leaves out. It reads the options only.
 
@@ -910,6 +912,7 @@ export class AdminLogsModule {}
 | `timeoutMs`        | 10000                 | at most 120000                                                        |
 | `maxResponseBytes` | 8 MiB                 | at most 64 MiB; a larger answer is abandoned                          |
 | `retentionHours`   | none (`null`)         | what the store keeps, as you know it; only reported, at most 87600    |
+| `eventNameField`   | `'event.name'`        | the line member read as the event name; `false` turns event names off |
 | `fetch`            | the global `fetch`    | a replacement transport, typed `LogQueryFetch`                        |
 | `isGlobal`         | `false`               | registers the module as global                                        |
 
@@ -925,11 +928,23 @@ export class AdminLogsModule {}
 | `requestId` | the `requestId` member of a line                                       |
 | `errorType` | the error class name: `error.type`, or `err.type` in the default shape |
 
+`tenantId` is one more filter of the same kind, on the `tenantId` member of a line (a value of the same bounds). **Pass it from your own session, never from a request.** The module has no notion of who is asking: a route that copies `tenantId` from a query string lets the caller read another tenant's counts, so the host sets it from the identity it has already authenticated.
+
 `queryEntries` alone takes `levels` (the stream label, up to 32), `limit` and `cursor`. A value is 1 to 256 characters with no control character, and reaches the query only inside an escaped string: there is no query language to pass through. `traceId` filters on the member named `trace_id`, so the logger must write it under that name (`otel.fieldFormat: 'snake_case'`).
 
 #### Results
 
 An entry is typed: `timestampNs` (the store's nanoseconds, as text, since a number of that size is not safe in a double), `time` (ISO 8601), `level`, `msg`, `service`, `isLevelIndexed`, and, when the line carries them, `deployment`, `context`, `trace_id`, `span_id`, `trace_flags`, `requestId`, `method`, `url`, `statusCode`, `duration`, `ip`, `userAgent`, `errorType` and `errorMessage`. A member with no place above is left out. A line that is not a JSON object is returned whole as `msg`.
+
+##### Counts over time
+
+`countByLevelOverTime` takes the same window and filters as `countByLevel` plus `stepMs`, and answers with one range query (`sum by (level) (count_over_time(...))`). `stepMs` is a whole number of at least 1000 that divides the window, and the window holds at most 200 buckets (`maxBuckets` and `minStepMs` of `describeConfig`); anything else is refused. A bucket is `{ start, counts }`, `start` in epoch milliseconds, and covers `[start, start + stepMs)`. Every bucket lists every level seen in any bucket, zero where nothing was written, so the buckets of a window sum, level by level, to what `countByLevel` returns for it. Lines in streams with no level label are counted apart in `unindexed`, never folded into a level. The edges are exact to the millisecond; an entry stamped in the last millisecond before an edge is counted in the bucket after it. `isComplete: false` means the store limited the series, so the numbers are a floor.
+
+##### Event names
+
+The issue behind this surface asked for "a top-level `event` field". The logger already writes a structured event name on every entry that has a `logKey`: the derived `event.name` (`logKey` lowercased, with `_` turned into `.`; its own option is `eventNameField`), so **no second field exists**; The admin option `eventNameField` names the member read, `'event.name'` by default. `queryEntries` returns it as `event` on an entry whose line carries a valid name and leaves the key out otherwise (never `null`). A name is lowercase letters, digits and `_`, in dot-separated groups, at most 128 characters; a line whose member is anything else carries no `event`.
+
+`countByEvent` takes the filters of `countByLevel` plus `limit` (default 20, at most 100) and answers with the most frequent names: `events` (`{ event, count }`, most frequent first, ties by name), `total` (entries with a valid name), `others` (those of names past the limit) and `dropped` (entries that have a name but not a valid one). It parses every line of the window, so it costs more than `countByLevel`; with `eventNameField: false` it throws `LogEventNamesNotEnabledException` (`logger.not_configured`, 503).
 
 `countByLevel` counts entries per level label; `unindexed` counts the ones in streams with no level label, which a `levels` filter cannot reach. `isComplete: false` means the store limited the scan, so the numbers are a floor. `errorTypes` are the class names found in the window's lines, under the `selector`.
 
@@ -989,7 +1004,9 @@ It does not authenticate or authorize, does not write to or delete from the stor
 
 Each is an `HttpException` (`LogStoreUnavailableException`, `InvalidLogQueryException`, `LogQueryLimitExceededException`, `LogStoreNotConfiguredException`, all `LogQueryException`) whose body is `{ code, message, details? }`; `details` names the parameter, never its value. The codes are `LOG_QUERY_ERROR_CODES` (`LogQueryErrorCode`) and `LogQueryErrorDetails` types the details. Options that are out of range throw `InvalidLoggerAdminOptionError` at startup.
 
-Types: `BymaxLoggerAdminModuleOptions`, `ResolvedLoggerAdminOptions`, `LogQueryFetch`, `LogQueryParams`, `LogCountParams`, `LogWindowParams`, `LogQueryTime`, `LogQueryEntry`, `LogQueryPage`, `LogLevelCounts`, `LogFacets`, `LogQueryConfig`, `LoggingPolicy`.
+`LogEventNamesNotEnabledException` is a `LogQueryException` too.
+
+Types: `BymaxLoggerAdminModuleOptions`, `ResolvedLoggerAdminOptions`, `LogQueryFetch`, `LogQueryParams`, `LogCountParams`, `LogWindowParams`, `LogOverTimeParams`, `LogEventParams`, `LogQueryTime`, `LogQueryEntry`, `LogQueryPage`, `LogLevelCounts`, `LogLevelBucket`, `LogLevelSeries`, `LogEventCount`, `LogEventCounts`, `LogFacets`, `LogQueryConfig`, `LoggingPolicy`.
 
 ---
 
@@ -1190,7 +1207,7 @@ import { BymaxLoggerObservabilityModule } from '@bymax-one/nest-logger/observabi
 export class AppModule {}
 ```
 
-`BymaxLoggerObservabilityModule` provides `LoggerMetricsContributor` and `LoggerHealthIndicator`, which `@bymax-one/nest-core` finds by their markers: the contributor is called once at bootstrap with the registry the scrape endpoint serves, and the indicator is listed in the readiness response under the name `logger` (`LOGGER_HEALTH_INDICATOR_NAME`). With `isGlobal: false` on `BymaxLoggerModule` the token is visible only to the modules that import it, so do not import `BymaxLoggerObservabilityModule`: list `LoggerMetricsContributor` and `LoggerHealthIndicator` in the `providers` of a module of yours that imports the same `forRoot` result.
+Finding the contributor needs `DiscoveryService`, which core always provides when the contribution is read. `BymaxLoggerObservabilityModule` provides `LoggerMetricsContributor` and `LoggerHealthIndicator`, which `@bymax-one/nest-core` finds by their markers: the contributor is called once at bootstrap with the registry the scrape endpoint serves, and the indicator is listed in the readiness response under the name `logger` (`LOGGER_HEALTH_INDICATOR_NAME`). With `isGlobal: false` on `BymaxLoggerModule` the token is visible only to the modules that import it, so do not import `BymaxLoggerObservabilityModule`: list `LoggerMetricsContributor` and `LoggerHealthIndicator` in the `providers` of a module of yours that imports the same `forRoot` result.
 
 ### Metrics
 

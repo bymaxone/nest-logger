@@ -17,6 +17,7 @@ export { InvalidLoggerAdminOptionError } from './config/resolve-admin-options'
 export {
   InvalidLogQueryException,
   LOG_QUERY_ERROR_CODES,
+  LogEventNamesNotEnabledException,
   LogQueryException,
   LogQueryLimitExceededException,
   LogStoreNotConfiguredException,
@@ -30,8 +31,14 @@ export type {
 } from './interfaces/admin-options.interface'
 export type {
   LogCountParams,
+  LogEventCount,
+  LogEventCounts,
+  LogEventParams,
   LogFacets,
+  LogLevelBucket,
   LogLevelCounts,
+  LogLevelSeries,
+  LogOverTimeParams,
   LogQueryConfig,
   LogQueryEntry,
   LogQueryPage,

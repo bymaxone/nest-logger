@@ -133,3 +133,44 @@ describe('toLogEntry', () => {
     expect(entryOf(line, {})).toMatchObject({ msg: line, level: 'unparsed' })
   })
 })
+
+describe('toLogEntry event name', () => {
+  const eventOf = (line: unknown, field?: string) =>
+    toLogEntry(TS, JSON.stringify(line), LABELS, field).event
+
+  // Protects the read: the configured field, a name with a dot in its key included.
+  it('reads the name from the configured field', () => {
+    expect(eventOf({ msg: 'm', 'event.name': 'payment.failed' }, 'event.name')).toBe(
+      'payment.failed'
+    )
+    expect(eventOf({ msg: 'm', evt: 'a_b' }, 'evt')).toBe('a_b')
+  })
+
+  // Protects the absence: no field, no name, a name outside the grammar and a name that is not text
+  // are all absent, never null and never the key with an undefined value.
+  it.each([
+    ['the surface reads no field', { msg: 'm', 'event.name': 'a.b' }, undefined],
+    ['the line has no name', { msg: 'm' }, 'event.name'],
+    ['the name is outside the grammar', { msg: 'm', 'event.name': 'Bad Name' }, 'event.name'],
+    ['the name is too long', { msg: 'm', 'event.name': 'a'.repeat(129) }, 'event.name'],
+    ['the name is not text', { msg: 'm', 'event.name': 7 }, 'event.name'],
+    ['the name is empty', { msg: 'm', 'event.name': '' }, 'event.name']
+  ])('has no event when %s', (_name, line, field) => {
+    const entry = toLogEntry(TS, JSON.stringify(line), LABELS, field)
+
+    expect(entry.event).toBeUndefined()
+    expect('event' in entry).toBe(false)
+  })
+
+  // Protects the longest name: exactly 128 characters is a name.
+  it('keeps a name of exactly 128 characters', () => {
+    expect(eventOf({ msg: 'm', 'event.name': 'a'.repeat(128) }, 'event.name')).toBe('a'.repeat(128))
+  })
+
+  // Protects the own-key read: an inherited member is not a name.
+  it('does not read an inherited member', () => {
+    expect(
+      eventOf(JSON.parse('{"msg":"m","__proto__":{"event.name":"a.b"}}'), 'event.name')
+    ).toBeUndefined()
+  })
+})
