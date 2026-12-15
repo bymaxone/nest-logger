@@ -1069,7 +1069,7 @@ A client is the address your framework reports (for IPv6, its /64), hashed with 
 | `BROWSER_VITAL_MEASURED`    | info          | `Browser web vital measured`                         |
 | `BROWSER_INGEST_REFUSED`    | warn          | `Browser report batch refused`, at most one a second |
 
-Messages and keys are constants. Text from the browser appears only as values under `browser`, on one line (a stack keeps its lines), with bearer tokens, JSON Web Tokens and URL queries and fragments replaced by the censor. **This is not a guarantee that no secret or personal data arrives**: an error message is free text. An identifier that does not pass its rule is left out.
+Messages and keys are constants. Text from the browser appears only as values under `browser`, on one line (a stack keeps its lines), with bearer tokens, JSON Web Tokens and URL queries and fragments replaced by the censor. **This is not a guarantee that no secret or personal data arrives**: an error message is free text. A JSON Web Token is recognised by a header that starts `eyJ` or names `alg`, so one that spells `alg` with an escape (`\u0061lg`) and does not start `eyJ` is missed. An identifier that does not pass its rule is left out.
 
 `userId` and `tenantId` are the ones of `caller`, and absent without one. Those of the request context, such as a tenant taken from `x-tenant-id`, are not written on these entries.
 
