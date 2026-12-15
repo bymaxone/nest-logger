@@ -9,3 +9,8 @@
 export const METRICS_CAPABILITY_MARKER: unique symbol = Symbol.for(
   'bymax-one:nest-logger:capability:metrics'
 )
+
+/** Set on `LoggerMetricsContributor`, so the base module finds it wherever it is provided. */
+export const METRICS_CLASS_METADATA: unique symbol = Symbol.for(
+  'bymax-one:nest-logger:capability:metrics-class'
+)

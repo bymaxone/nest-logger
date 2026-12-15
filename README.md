@@ -1217,16 +1217,16 @@ The counters read the logger's own counts at scrape time, so a log call costs no
 
 The set of names is fixed, `BYMAX_LOGGER_CAPABILITIES`, and every name is always listed. Only `logger.ingest` may appear in the public document, whether it is on or off. The others are visible to the application's own code only.
 
-| Name                  | On when                                                                                       |
-| --------------------- | --------------------------------------------------------------------------------------------- |
-| `logger`              | Always                                                                                        |
-| `logger.http`         | `http.isEnabled` is true                                                                      |
-| `logger.exceptions`   | `forRoot` registered the catch-all exception filter (`http` on, `shouldCaptureExceptions` on) |
-| `logger.otel`         | `otel.shouldAutoInjectTraceContext` is true (the default)                                     |
-| `logger.destinations` | The application supplied at least one destination of its own                                  |
-| `logger.ingest`       | `BymaxLoggerIngestModule` is imported (public)                                                |
-| `logger.admin`        | `BymaxLoggerAdminModule` is imported                                                          |
-| `logger.metrics`      | `BymaxLoggerObservabilityModule` is imported                                                  |
+| Name                  | On when                                                                                                    |
+| --------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `logger`              | Always                                                                                                     |
+| `logger.http`         | `http.isEnabled` is true                                                                                   |
+| `logger.exceptions`   | `forRoot` registered the catch-all exception filter (`http` on, `shouldCaptureExceptions` on)              |
+| `logger.otel`         | `otel.shouldAutoInjectTraceContext` is true (the default)                                                  |
+| `logger.destinations` | The application supplied at least one destination of its own                                               |
+| `logger.ingest`       | `BymaxLoggerIngestModule` is imported (public)                                                             |
+| `logger.admin`        | `BymaxLoggerAdminModule` is imported                                                                       |
+| `logger.metrics`      | `BymaxLoggerObservabilityModule` is imported, or `LoggerMetricsContributor` is listed in a module of yours |
 
 The contribution carries names, booleans, the package name and its version, and no option value. A name is a constant, never built from configuration. `logger.exceptions` follows what is registered, not the options: `forRootAsync` does not register the catch-all filter, and a filter you register yourself is not seen, so in both cases the entry reads false.
 

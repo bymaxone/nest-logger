@@ -59,10 +59,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //     review cost 35 B: the backoff timer replaces the interval timer, a retry after `stop` is
 //     not armed, and a pointer cut inside an escape and a token cut by the look-ahead are both
 //     kept valid or censored.
-//   - 2026-12-15 — server 55,196 B, observability 2,016 B, admin 9,437 B, ingest 9,558 B, each
-//     measured + 30 (55,166 B, 1,986 B, 9,407 B and 9,528 B). The base module carries one
-//     capability contributor and each optional module one marker provider; these sizes are what
-//     that costs.
+//   - 2026-12-15 — server 55,295 B, observability 2,059 B, admin 9,437 B, ingest 9,558 B, each
+//     measured + 30 (55,265 B, 2,029 B, 9,407 B and 9,528 B). The base module carries one
+//     capability contributor, which finds the metrics contributor among the providers; each
+//     optional module one marker provider; these sizes are what that costs.
 //   - 2026-12-15 — browser (new): 2,123 B real -> 2,151 B budget, 2,121 measured + 30, as ruled by the
 //     project manager (DEC-403). The issue's target was 2 KB; the input checks that keep a
 //     malformed report from getting its whole batch refused cost the difference. The subpath is
@@ -577,12 +577,12 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //     headroom defeats bloat detection; 1.0 KiB still absorbs years of
 //     constant/type growth while catching a real regression).
 const BUDGETS = [
-  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 55_196 },
+  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 55_295 },
   { name: 'shared (types + constants)', path: 'dist/shared/index.mjs', brotli: 1_078 },
   {
     name: 'observability (metrics + health)',
     path: 'dist/observability/index.mjs',
-    brotli: 2_016
+    brotli: 2_059
   },
   { name: 'loki (destination)', path: 'dist/loki/index.mjs', brotli: 3_640 },
   { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 9_437 },

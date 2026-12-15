@@ -24,3 +24,12 @@ export const METRICS_CAPABILITY_MARKER: unique symbol = Symbol.for(
 export const EXCEPTIONS_CAPABILITY_MARKER: unique symbol = Symbol.for(
   'bymax-one:nest-logger:capability:exceptions'
 )
+
+/**
+ * Set on the class `LoggerMetricsContributor`, wherever the application lists it: the contributor
+ * finds it by this key among the providers, so metrics read as on whether the observability module
+ * or the application's own module provides it.
+ */
+export const METRICS_CLASS_METADATA: unique symbol = Symbol.for(
+  'bymax-one:nest-logger:capability:metrics-class'
+)

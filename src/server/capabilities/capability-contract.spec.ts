@@ -10,23 +10,31 @@ import {
   BYMAX_CAPABILITY_CONTRACT_VERSION,
   BYMAX_CAPABILITY_CONTRIBUTOR_METADATA
 } from '@bymax-one/nest-core/capabilities'
-import type { CapabilityContribution } from '@bymax-one/nest-core/capabilities'
+import type { CapabilityContribution, CapabilityEntry } from '@bymax-one/nest-core/capabilities'
 
 import { ADMIN_CAPABILITY_MARKER as ADMIN_MODULE_MARKER } from '../../admin/capability-marker'
 import { INGEST_CAPABILITY_MARKER as INGEST_MODULE_MARKER } from '../../ingest/capability-marker'
-import { METRICS_CAPABILITY_MARKER as METRICS_MODULE_MARKER } from '../../observability/capability-marker'
+import {
+  METRICS_CAPABILITY_MARKER as METRICS_MODULE_MARKER,
+  METRICS_CLASS_METADATA as METRICS_MODULE_CLASS_METADATA
+} from '../../observability/capability-marker'
 
 import {
   BYMAX_LOGGER_CAPABILITIES,
   CAPABILITY_CONTRACT_VERSION,
   CAPABILITY_CONTRIBUTOR_METADATA
 } from './capability-contract'
-import type { ILoggerCapabilityContribution } from './capability-contract'
+import type { ILoggerCapabilityContribution, ILoggerCapabilityEntry } from './capability-contract'
 import {
   ADMIN_CAPABILITY_MARKER,
   INGEST_CAPABILITY_MARKER,
-  METRICS_CAPABILITY_MARKER
+  METRICS_CAPABILITY_MARKER,
+  METRICS_CLASS_METADATA
 } from './capability-markers'
+
+/** True only when the two types are identical, not merely assignable in both directions. */
+type IsSameType<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 
 /** The rule the contract states for a name. */
 const NAME_RULE = /^[a-z][A-Za-z0-9]*(\.[a-z][A-Za-z0-9]*)*$/
@@ -49,6 +57,12 @@ describe('the local capability contract', () => {
     expect(back).toBe(local)
   })
 
+  it('has the same type as the real contribution, so a field the core drops or adds fails to compile', () => {
+    const sameContribution: IsSameType<ILoggerCapabilityContribution, CapabilityContribution> = true
+    const sameEntry: IsSameType<ILoggerCapabilityEntry, CapabilityEntry> = true
+    expect([sameContribution, sameEntry]).toEqual([true, true])
+  })
+
   it('declares at most 50 names, each within the rule, 64 characters, and unique', () => {
     expect(BYMAX_LOGGER_CAPABILITIES.length).toBeLessThanOrEqual(50)
     expect(new Set(BYMAX_LOGGER_CAPABILITIES).size).toBe(BYMAX_LOGGER_CAPABILITIES.length)
@@ -67,6 +81,7 @@ describe('the local capability contract', () => {
     expect(INGEST_CAPABILITY_MARKER).toBe(INGEST_MODULE_MARKER)
     expect(ADMIN_CAPABILITY_MARKER).toBe(ADMIN_MODULE_MARKER)
     expect(METRICS_CAPABILITY_MARKER).toBe(METRICS_MODULE_MARKER)
+    expect(METRICS_CLASS_METADATA).toBe(METRICS_MODULE_CLASS_METADATA)
     expect(new Set([INGEST_MODULE_MARKER, ADMIN_MODULE_MARKER, METRICS_MODULE_MARKER]).size).toBe(3)
   })
 })

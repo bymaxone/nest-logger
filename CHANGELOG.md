@@ -16,6 +16,8 @@ heading here.
 
 - `LoggerCapabilitiesContributor`, `BYMAX_LOGGER_CAPABILITIES`, `ILoggerCapabilityContribution` and `ILoggerCapabilityEntry`: the logger describes itself to the capability registry of `@bymax-one/nest-core` 1.8.3 or later, with eight fixed names (`logger`, `logger.http`, `logger.exceptions`, `logger.otel`, `logger.destinations`, `logger.ingest`, `logger.admin`, `logger.metrics`); only `logger.ingest` is public. The contract is restated locally, and nothing from `@bymax-one/nest-core` enters the server bundle.
 
+**Apply to a derived backend:** nothing is required to upgrade. The new capability contributor is registered by `BymaxLoggerModule` itself; it reaches the registry of `@bymax-one/nest-core` only where the application runs core with `capabilities.enabled`. The base module's bundle imports nothing from `@bymax-one/nest-core`.
+
 ## [1.7.0] - 2026-12-15
 
 ### Added

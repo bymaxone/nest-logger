@@ -8,7 +8,7 @@
  */
 import { BymaxMetricsContributor } from '@bymax-one/nest-core/metrics'
 import type { IMetricsContributor, MetricsRegistry } from '@bymax-one/nest-core/metrics'
-import { Inject, Injectable } from '@nestjs/common'
+import { Inject, Injectable, SetMetadata } from '@nestjs/common'
 import { ModuleRef } from '@nestjs/core'
 import { Counter } from '@prometheus-io/client'
 
@@ -23,6 +23,8 @@ import {
   WEB_VITAL_RATINGS
 } from '@bymax-one/nest-logger/shared'
 import type { IBrowserIngestTally } from '@bymax-one/nest-logger/shared'
+
+import { METRICS_CLASS_METADATA } from './capability-marker'
 
 /** The closed set of values of the `reason` label. */
 const TRUNCATION_REASONS: readonly TruncationReason[] = ['max_entry_size', 'max_string_length']
@@ -97,6 +99,7 @@ function findTallies(moduleRef: ModuleRef): IBrowserIngestTally[] {
  * `bymax_logger_browser_*` counters of the `/ingest` subpath on the registry it is given.
  */
 @BymaxMetricsContributor()
+@SetMetadata(METRICS_CLASS_METADATA, true)
 @Injectable()
 export class LoggerMetricsContributor implements IMetricsContributor {
   /**

@@ -7,15 +7,23 @@
  * Layer: server, tests. Boots real Nest applications; no destination does I/O.
  */
 import 'reflect-metadata'
+import { Module } from '@nestjs/common'
+import type { DynamicModule, Type } from '@nestjs/common'
+import { ModuleRef } from '@nestjs/core'
 import { Test } from '@nestjs/testing'
 import type { TestingModule } from '@nestjs/testing'
-import type { ModuleRef } from '@nestjs/core'
 import { BymaxCoreModule } from '@bymax-one/nest-core'
 import { CapabilitiesService } from '@bymax-one/nest-core/capabilities'
 
 import { BymaxLoggerAdminModule } from '../../admin'
 import { BymaxLoggerIngestModule } from '../../ingest'
-import { BymaxLoggerObservabilityModule } from '../../observability'
+import {
+  BymaxLoggerObservabilityModule,
+  LoggerHealthIndicator,
+  LoggerMetricsContributor
+} from '../../observability'
+import { resolveOptions } from '../config/resolve-options'
+import { LOGGER_OPTIONS_TOKEN } from '../constants/injection-tokens.constants'
 import { BymaxLoggerModule } from '../logger.module'
 import type { BymaxLoggerModuleOptions } from '../interfaces/logger-module-options.interface'
 
@@ -28,10 +36,10 @@ const service = { name: 'capabilities-spec', version: '9.9.9' }
 /** The values by name, from the contribution of a module built with these imports. */
 async function contribute(
   options: Partial<BymaxLoggerModuleOptions>,
-  imports: unknown[] = []
+  imports: Array<DynamicModule | Type<unknown>> = []
 ): Promise<ILoggerCapabilityContribution> {
   const moduleRef = await Test.createTestingModule({
-    imports: [BymaxLoggerModule.forRoot({ service, ...options }), ...(imports as never[])]
+    imports: [BymaxLoggerModule.forRoot({ service, ...options }), ...imports]
   }).compile()
   await moduleRef.init()
   try {
@@ -147,9 +155,9 @@ describe('LoggerCapabilitiesContributor — the options', () => {
 
 describe('LoggerCapabilitiesContributor — the optional modules', () => {
   const imports = {
-    'logger.ingest': (): unknown => BymaxLoggerIngestModule.forRoot(),
-    'logger.admin': (): unknown => BymaxLoggerAdminModule.forRoot(),
-    'logger.metrics': (): unknown => BymaxLoggerObservabilityModule
+    'logger.ingest': (): DynamicModule => BymaxLoggerIngestModule.forRoot(),
+    'logger.admin': (): DynamicModule => BymaxLoggerAdminModule.forRoot(),
+    'logger.metrics': (): Type<unknown> => BymaxLoggerObservabilityModule
   }
 
   it.each(Object.entries(imports))(
@@ -165,15 +173,70 @@ describe('LoggerCapabilitiesContributor — the optional modules', () => {
     }
   )
 
-  it('turns an absent marker into false when the lookup throws, and never throws itself', async () => {
-    const moduleRef = {
-      get: (): never => {
-        throw new Error('not found')
-      }
-    } as unknown as ModuleRef
-    const options = { http: {}, otel: {}, destinations: [] } as never
-    const contributor = new LoggerCapabilitiesContributor(options, moduleRef)
-    expect(() => contributor.contributeCapabilities()).not.toThrow()
+  it('reads every lookup-driven name as false when the lookup throws, and never throws itself', async () => {
+    const testing = await Test.createTestingModule({
+      providers: [
+        { provide: LOGGER_OPTIONS_TOKEN, useValue: resolveOptions({ service }) },
+        LoggerCapabilitiesContributor
+      ]
+    }).compile()
+    jest.spyOn(testing.get(ModuleRef), 'get').mockImplementation(() => {
+      throw new Error('not found')
+    })
+    const contribution = testing.get(LoggerCapabilitiesContributor).contributeCapabilities()
+    expect(enabled(contribution)).toEqual({
+      logger: true,
+      'logger.http': false,
+      'logger.exceptions': false,
+      'logger.otel': true,
+      'logger.destinations': false,
+      'logger.ingest': false,
+      'logger.admin': false,
+      'logger.metrics': false
+    })
+  })
+})
+
+describe('LoggerCapabilitiesContributor — metrics provided by the application itself', () => {
+  it('reads logger.metrics as on when a non-global logger module is imported and the contributor is listed in the application module', async () => {
+    const logger = BymaxLoggerModule.forRoot({ service, isGlobal: false })
+    @Module({
+      imports: [logger],
+      providers: [LoggerMetricsContributor, LoggerHealthIndicator]
+    })
+    class MetricsFeatureModule {}
+    const testing = await Test.createTestingModule({
+      imports: [
+        logger,
+        MetricsFeatureModule,
+        BymaxCoreModule.forRoot({ capabilities: { enabled: true } })
+      ]
+    }).compile()
+    await testing.init()
+    try {
+      const contribution = testing
+        .get(LoggerCapabilitiesContributor, { strict: false })
+        .contributeCapabilities()
+      expect(enabled(contribution)['logger.metrics']).toBe(true)
+    } finally {
+      await testing.close()
+    }
+  })
+
+  it('reads logger.metrics as off when nothing lists the contributor, with the discovery service present', async () => {
+    const testing = await Test.createTestingModule({
+      imports: [
+        BymaxLoggerModule.forRoot({ service }),
+        BymaxCoreModule.forRoot({ capabilities: { enabled: true } })
+      ]
+    }).compile()
+    await testing.init()
+    try {
+      const contribution = testing.get(LoggerCapabilitiesContributor).contributeCapabilities()
+      expect(enabled(contribution)['logger.metrics']).toBe(false)
+    } finally {
+      await testing.close()
+    }
   })
 })
 
@@ -191,7 +254,7 @@ describe('LoggerCapabilitiesContributor — the real core registry', () => {
         BymaxLoggerIngestModule.forRoot(),
         BymaxLoggerAdminModule.forRoot(),
         BymaxLoggerObservabilityModule,
-        BymaxCoreModule.forRoot({ capabilities: { enabled: true } } as never)
+        BymaxCoreModule.forRoot({ capabilities: { enabled: true } })
       ]
     }).compile()
     booted = moduleRef
@@ -205,7 +268,7 @@ describe('LoggerCapabilitiesContributor — the real core registry', () => {
     const moduleRef = await Test.createTestingModule({
       imports: [
         BymaxLoggerModule.forRoot({ service }),
-        BymaxCoreModule.forRoot({ capabilities: { enabled: true } } as never)
+        BymaxCoreModule.forRoot({ capabilities: { enabled: true } })
       ]
     }).compile()
     booted = moduleRef
