@@ -97,6 +97,26 @@ describe('IngestRouteExclusion', () => {
     }
   )
 
+  it.each<[string, RegExp[]]>([
+    ['no exclusion at all', []],
+    ['an exclusion of the route', [/^\/client-reports\/?$/i]],
+    ['an exclusion of another route', [/^\/health\/?$/i]]
+  ])(
+    '17: serves the route at its own path when the prefix is empty and there is %s',
+    (_case, regexes) => {
+      const application = new ApplicationConfig()
+      application.setGlobalPrefixOptions({
+        exclude: regexes.map(
+          (pathRegex) => ({ path: '', pathRegex, requestMethod: RequestMethod.POST }) as never
+        )
+      })
+      const exclusion = registered(application)
+
+      expect(exclusion.excludes('POST', '/client-reports')).toBe(true)
+      expect(exclusion.excludes('POST', '/api/client-reports')).toBe(false)
+    }
+  )
+
   it('refuses to start when the route was mounted at another path', () => {
     const exclusion = new IngestRouteExclusion(
       resolveIngestOptions({ controller: true, path: 'first' }),

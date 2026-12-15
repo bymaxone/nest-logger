@@ -36,6 +36,7 @@ export function tokenHeaderStart(part: string): number {
   // The decoder stops at a `=`, so what follows one is read on its own. Seven bytes, `{"alg":`,
   // are the least that name an algorithm, and take ten characters. The pieces are cut with
   // `indexOf` and not with a pattern, as a regex overflows its stack on a long enough piece.
+  // Stryker disable next-line EqualityOperator: from === part.length makes an empty piece, under ten, and the loop ends
   for (let from = 0; from < part.length;) {
     const equals = part.indexOf('=', from)
     const end = equals === -1 ? part.length : equals

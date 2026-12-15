@@ -47,7 +47,7 @@ export class IngestRouteExclusion implements OnModuleInit {
     // As NestJS joins it: one trailing slash goes and every other slash stays.
     const prefix = this.application.getGlobalPrefix().replace(/\/$/, '')
     // NestJS tests the exclusions before it strips the slash of the handler's `/`.
-    if (prefix === '' || this.isOutsidePrefix(`${own}/`)) return comparable(own)
+    if (this.isOutsidePrefix(`${own}/`)) return comparable(own)
     const joined = `${prefix}${own}`
     return comparable(joined.startsWith('/') ? joined : `/${joined}`)
   }
