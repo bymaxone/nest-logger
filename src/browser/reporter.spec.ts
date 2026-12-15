@@ -148,6 +148,14 @@ describe('reportError', () => {
     expect((await reportsOf(reporter))[0]).toMatchObject({ name, message })
   })
 
+  it('reads a null name and a null stack as missing, not as the text "null"', async () => {
+    const reporter = make()
+    reporter.reportError({ name: null, message: 'm', stack: null })
+    const [report] = await reportsOf(reporter)
+    expect(report).toMatchObject({ name: 'Error', message: 'm' })
+    expect(report).not.toHaveProperty('stack')
+  })
+
   it('leaves the stack out of an error that has none', async () => {
     const reporter = make()
     reporter.reportError({ name: 'N', message: 'm' })
