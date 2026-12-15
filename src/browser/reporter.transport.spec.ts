@@ -2,7 +2,7 @@
  * How the browser reporter sends: its timer, its batches bounded by bytes, its beacon on a hidden
  * page, its backoff, and what it leaves behind when it stops.
  *
- * Layer: browser, tests. The page is a fake and the clock is fake.
+ * Layer: shared, tests. The page is a fake and the clock is fake.
  */
 import { FakePage } from './__tests__/fake-page'
 import { createBrowserReporter } from './reporter'

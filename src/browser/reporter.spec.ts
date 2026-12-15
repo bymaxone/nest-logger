@@ -2,7 +2,7 @@
  * What the browser reporter builds from what a page tells it: options, report shapes, hostile
  * values, sampling and the queue.
  *
- * Layer: browser, tests. The page is a fake; the transport has its own spec.
+ * Layer: shared, tests. The page is a fake; the transport has its own spec.
  */
 import { FakePage } from './__tests__/fake-page'
 import { createBrowserReporter } from './reporter'

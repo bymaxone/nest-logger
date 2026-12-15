@@ -1,7 +1,7 @@
 /**
  * What the browser text cleaning removes and keeps, in what order, and that it stays linear.
  *
- * Layer: browser, tests.
+ * Layer: shared, tests.
  */
 import { cut, oneLine, plain, scrub, stack } from './clean'
 
