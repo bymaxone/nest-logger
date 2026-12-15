@@ -10,6 +10,7 @@
 
 import { pinoBuiltinsIntact } from './captured-builtins.util'
 import { matchesExcludePath } from './matches-exclude-path.util'
+import { tokenHeaderStart } from './token-header.util'
 import { hasUserInfo, redactUrlTarget } from './url-target.util'
 
 // Each fixed-length pattern ends with a negative lookahead asserting the next
@@ -35,8 +36,10 @@ const SECRET_PLACEHOLDER = ':redacted'
 const WHOLE_PATH_PLACEHOLDER = `/${SECRET_PLACEHOLDER}`
 /** Hex digest or token: 32 or more hex digits (a 128-bit value, SHA-256, a session id). */
 const HEX_SECRET_REGEX = /^[0-9a-f]{32,}$/i
-/** JWT: three base64url parts, the first being the encoded `{"` header every JWT starts with. */
+/** JWT: three base64url parts, the first beginning as a compactly written header does. */
 const JWT_SECRET_REGEX = /^eyJ[\w-]*\.[\w-]+\.[\w-]*$/
+/** Three parts in either base64 alphabet, padded or not: the shape of a JWT whose header is decoded. */
+const JWT_SHAPE_REGEX = /^[\w+/=-]+\.[\w+/=-]+\.[\w+/=-]*$/
 /**
  * Opaque token: 32 or more base64 or base64url characters, with the padding a base64 value ends in.
  * A segment is tested decoded, and a `/` that arrived as `%2F` is part of a standard-base64 token.
@@ -94,8 +97,16 @@ function withoutExtension(segment: string): string {
   // No test of `dot > 0`: it would only change a segment with no dot (dot -1) of at most 8 characters, or
   // one that starts with a dot (dot 0) of at most 9. The result is then a shorter string, and
   // `looksLikeToken` is false for both the segment and its shortening: a hex run, a hex value and an opaque
-  // token need 32 characters or more, and a JWT needs `eyJ` first and two dots, which neither has.
+  // token need 32 characters or more, and a JWT needs two dots, which neither has.
   return segment.length - dot <= 9 ? segment.slice(0, dot) : segment
+}
+
+/** A JWT by its beginning, or by a header that decodes as one. */
+function looksLikeJwt(value: string): boolean {
+  return (
+    JWT_SECRET_REGEX.test(value) ||
+    (JWT_SHAPE_REGEX.test(value) && tokenHeaderStart(value.slice(0, value.indexOf('.'))) === 0)
+  )
 }
 
 /** A hex value, a JWT, or an opaque token that is not a slug or a UUID. */
@@ -103,7 +114,7 @@ function looksLikeToken(value: string): boolean {
   return (
     HEX_SECRET_REGEX.test(value) ||
     HEX_RUN_REGEX.test(value) ||
-    JWT_SECRET_REGEX.test(value) ||
+    looksLikeJwt(value) ||
     (TOKEN_SECRET_REGEX.test(value) && !SLUG_REGEX.test(value) && !UUID_SEGMENT_REGEX.test(value))
   )
 }

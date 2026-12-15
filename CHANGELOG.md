@@ -20,6 +20,10 @@ heading here.
 - `RESERVED_LOG_KEYS.BROWSER_ERROR_REPORTED`, `BROWSER_CONTRACT_VIOLATED`, `BROWSER_VITAL_MEASURED` and `BROWSER_INGEST_REFUSED`: the names are now reserved.
 - `LOGGER_ACCESS_LOG_EXCLUSIONS_TOKEN` and `isAcceptableCorrelationId`; in `./shared`, `LOGGER_BROWSER_INGEST_TALLY_TOKEN` and `IBrowserIngestTally`.
 
+### Changed
+
+- URL path segments recognise the same JSON Web Token header forms as the text of a browser report.
+
 ### Fixed
 
 - A `storeUrl` of the admin module with a bare `?` or `#`, or with a trailing space, was accepted and every read then failed. The URL is now stored from its parsed origin and path.

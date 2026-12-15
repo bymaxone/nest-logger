@@ -506,3 +506,43 @@ describe('a credential the segment split and the replacement order could hide', 
     expect(secretPathSegments('/pay/tok_live_1', [frozen])).toEqual(['tok_live_1'])
   })
 })
+
+describe('secretPathSegments, the header forms of a JSON Web Token', () => {
+  const headers = [
+    '{"a":1}',
+    '{ "a":1}',
+    '{\n"a":1}',
+    '{\t"a":1}',
+    '{\r\n"a":1}',
+    ' {"a":1}',
+    '\n{"a":1}',
+    '\ufeff{"a":1}',
+    `{${' '.repeat(20)}"a":1}`,
+    '{"_a":1}'
+  ]
+  const url = (text: string): string => Buffer.from(text).toString('base64url')
+  const standard = (text: string): string => Buffer.from(text).toString('base64')
+  const forms: ReadonlyArray<readonly [string, (text: string) => string]> = [
+    ['base64url', url],
+    ['base64url with padding', (text) => url(text) + standard(text).replace(/[^=]/g, '')],
+    ['base64', standard]
+  ]
+
+  // Unsigned and short, so that no other rule of the segment can answer for the header one.
+  it.each(headers.flatMap((header) => forms.map(([form, encode]) => [header, form, encode])))(
+    '10: redacts a segment with the header %j in %s',
+    (header, _form, encode) => {
+      const write = encode as (text: string) => string
+      const segment = encodeURIComponent(`${write(header as string)}.${write('{}')}.`)
+
+      expect(secretPathSegments(`/reset/${segment}`)).toStrictEqual([segment])
+    }
+  )
+
+  it.each(['keyIndex.items.map', 'v1.items.map', `x-${url('{ "a":1}')}.e30.`, 'eyA.items'])(
+    'leaves the segment %s',
+    (segment) => {
+      expect(secretPathSegments(`/reset/${segment}`)).toStrictEqual([])
+    }
+  )
+})

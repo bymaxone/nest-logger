@@ -33,8 +33,9 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
-//   - 2026-12-15 — ingest: 9,299 B real -> 9,329 B budget, measured + 30. A token header is told
-//     by decoding its start: blanks around its brace, padding and either base64 alphabet.
+//   - 2026-12-15 — ingest: 9,387 B real -> 9,417 B budget, and server: 54,547 B real ->
+//     54,577 B budget, each measured + 30. A token header is told by decoding the part, in the
+//     text of a browser report and in a URL path segment alike.
 //   - 2026-12-15 — ingest: 9,151 B real -> 9,181 B budget, measured + 30. Code with no effect of
 //     its own left the subpath, and the access-log exclusion joins the global prefix as NestJS does.
 //   - 2026-12-14 — ingest: 9,201 B real -> 9,231 B budget, measured + 30. Every browser text,
@@ -540,7 +541,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //     headroom defeats bloat detection; 1.0 KiB still absorbs years of
 //     constant/type growth while catching a real regression).
 const BUDGETS = [
-  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 54_295 },
+  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 54_577 },
   { name: 'shared (types + constants)', path: 'dist/shared/index.mjs', brotli: 1_078 },
   {
     name: 'observability (metrics + health)',
@@ -549,7 +550,7 @@ const BUDGETS = [
   },
   { name: 'loki (destination)', path: 'dist/loki/index.mjs', brotli: 3_640 },
   { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 9_384 },
-  { name: 'ingest (browser reports)', path: 'dist/ingest/index.mjs', brotli: 9_329 }
+  { name: 'ingest (browser reports)', path: 'dist/ingest/index.mjs', brotli: 9_417 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

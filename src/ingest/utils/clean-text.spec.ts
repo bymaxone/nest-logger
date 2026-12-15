@@ -104,7 +104,12 @@ describe('a token whose header is not written compactly', () => {
     '\r\n{"alg":"HS256"}',
     '  {"alg":"HS256"}',
     '\ufeff{"alg":"HS256"}',
-    '\ufeff {\r\n"Alg":"HS256"}'
+    '\ufeff {\r\n"Alg":"HS256"}',
+    // Nothing limits the blanks JSON allows, nor the name of a first key.
+    `{${' '.repeat(20)}"alg":"HS256"}`,
+    `${' '.repeat(5_000)}{"alg":"HS256"}`,
+    '{"_a":1,"alg":"HS256"}',
+    '{"$a":1,"alg":"HS256"}'
   ]
   const url = (text: string): string => Buffer.from(text).toString('base64url')
   const standard = (text: string): string => Buffer.from(text).toString('base64')
@@ -130,9 +135,14 @@ describe('a token whose header is not written compactly', () => {
     expect(scrubSecrets(`keyAgent-${JWT}`, C)).toBe('keyAgent-[X]')
   })
 
-  // The largest body the options allow is what one field can hold.
-  it.each(['ey', 'IC', 'eyA'])(
-    'tells the candidates of 262,144 characters of %j in time',
+  // A `=` ends what the base64 decoder reads, so what follows it is read on its own.
+  it.each(['token=', 'a==', 'a=b='])('10: censors a token written after %j', (before) => {
+    expect(scrubSecrets(`${before}${JWT} end`, C)).toBe(`${before}[X] end`)
+  })
+
+  // The largest body the options allow is what one field can hold. `e3t7` is `{{{`, `ICAg` blanks.
+  it.each(['ey', 'e3t7', 'ICAg', 'eyAg', 'a='])(
+    'looks for a header in 262,144 characters of %j in time',
     (part) => {
       const value = `${part.repeat(Math.ceil(262_144 / part.length))}..`
       const started = performance.now()
