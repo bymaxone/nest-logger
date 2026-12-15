@@ -417,6 +417,9 @@ written into the calibration history in `scripts/check-size.mjs`. Trimming prose
 fix and usually is not even an effect — the file-level docblock and inline comments do not survive
 the build.
 
+The one exception is the `./browser` subpath, which ships minified because it is the only subpath
+that reaches a page.
+
 **Safe path:** a budget increase is a weakened gate under the shared rule above, so it needs its
 justification in that history. Check that the new number was derived from the artifact rather than
 set just far enough to stop the failure.
