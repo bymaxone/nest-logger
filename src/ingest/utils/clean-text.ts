@@ -14,8 +14,17 @@ const CONTROLS = /[\p{Cc}\p{Bidi_Control}]/gu
 /** A stretch of text between blanks, quotes and angle brackets: a URL holds none of them. */
 const RUN = /[^\s"'`<>]+/g
 
-/** A run of the characters a JSON Web Token is written with. */
-const TOKEN_RUN = /[A-Za-z0-9_.-]+/g
+/** A run of the characters of a JSON Web Token, in either base64 alphabet, padded or not. */
+const TOKEN_RUN = /[A-Za-z0-9_.+/=-]+/g
+
+/**
+ * Where a header may start: the first two characters of the base64 of `{`, of a blank before it or
+ * of a byte order mark. A lookahead, so no candidate hides the next one.
+ */
+const HEADER_CANDIDATE = /(?=e[yw]|I[ACH]|C[QSXgin]|D[QSX]|77u)/g
+
+/** A header once decoded: `{` and the quote and first letter of a key, with blanks around the `{`. */
+const HEADER = /^(?:\xef\xbb\xbf)?\s*\{\s*"[a-z]/i
 
 const BEARER = /(bearer\s+)[^\s"'`<>]+/gi
 
@@ -33,13 +42,27 @@ function withoutQuery(run: string, censor: string): string {
   return `${before}${censor}${rest.slice(rest.search(FRAME_END))}`
 }
 
-/** The run with what follows the first `eyJ` segment replaced, when three segments make a token. */
+/**
+ * Where the header of a JSON Web Token starts in a segment, or -1. Each candidate is decoded to
+ * tell, 24 characters and no more, so the search stays linear in the text.
+ */
+function headerStart(segment: string): number {
+  for (const { index } of segment.matchAll(HEADER_CANDIDATE)) {
+    const bytes = Buffer.from(segment.slice(index, index + 24), 'base64url').toString('latin1')
+    if (HEADER.test(bytes)) return index
+  }
+  return -1
+}
+
+/** The run with a token replaced from its header on: a header and two segments after it. */
 function withoutToken(run: string, censor: string): string {
-  const segments = run.split('.')
-  const first = segments.findIndex((segment) => segment.includes('eyJ'))
-  if (first === -1 || segments.length - first < 3) return run
-  const head = segments.slice(0, first + 1).join('.')
-  return `${head.slice(0, head.indexOf('eyJ'))}${censor}`
+  let offset = 0
+  for (const segment of run.split('.').slice(0, -2)) {
+    const start = headerStart(segment)
+    if (start !== -1) return `${run.slice(0, offset + start)}${censor}`
+    offset += segment.length + 1
+  }
+  return run
 }
 
 /**

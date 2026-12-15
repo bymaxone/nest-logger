@@ -128,6 +128,17 @@ describe('what a destination receives of a token in a report', () => {
     }
   })
 
+  it('10: holds no token whose header has a blank after its brace', async () => {
+    const spaced = Buffer.from('{ "alg": "HS256", "typ": "JWT" }').toString('base64url')
+    const token = [spaced, PAYLOAD, 'c2lnbmF0dXJlLXZhbHVl'].join('.')
+
+    const bytes = await received('error', 'message', errorReport, `failed with ${token}`)
+
+    expect(bytes).not.toContain(spaced)
+    expect(bytes).not.toContain(PAYLOAD)
+    expect(bytes).toContain('failed with [REDACTED]')
+  })
+
   // Without this, a field refused by mistake would pass the case above for the wrong reason.
   it.each(rows.filter(([, , field]) => field.fate === 'written'))(
     '10: writes %s.%s with the token censored',

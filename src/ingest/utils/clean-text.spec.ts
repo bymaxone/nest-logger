@@ -38,7 +38,7 @@ describe('scrubSecrets', () => {
     expect(scrubSecrets(input, C)).toBe(input)
   })
 
-  it.each(['?', 'a/?', '.eyJ', 'eyJ.', 'Bearer ', ':1'])(
+  it.each(['?', 'a/?', '.eyJ', 'eyJ.', 'ey', 'ewog.', 'Bearer ', ':1'])(
     'takes a long run of %j in linear time',
     (part) => {
       const started = performance.now()
@@ -88,8 +88,77 @@ describe('cleanStack', () => {
   })
 })
 
+describe('a token whose header is not written compactly', () => {
+  // A header is a JSON object, so what surrounds its `{` decides how its base64 starts.
+  const headers = [
+    '{"alg":"HS256"}',
+    '{ "alg":"HS256"}',
+    '{  "alg":"HS256"}',
+    '{\n"alg":"HS256"}',
+    '{\n  "alg":"HS256"}',
+    '{\t"alg":"HS256"}',
+    '{\r\n    "alg":"HS256"}',
+    ' {"alg":"HS256"}',
+    '\t{"alg":"HS256"}',
+    '\n{"alg":"HS256"}',
+    '\r\n{"alg":"HS256"}',
+    '  {"alg":"HS256"}',
+    '\ufeff{"alg":"HS256"}',
+    '\ufeff {\r\n"Alg":"HS256"}'
+  ]
+  const url = (text: string): string => Buffer.from(text).toString('base64url')
+  const standard = (text: string): string => Buffer.from(text).toString('base64')
+  // `?>` and `??` put `+` and `/` of the standard alphabet in the parts.
+  const forms: ReadonlyArray<readonly [string, (text: string) => string]> = [
+    ['base64url', url],
+    ['base64url with padding', (text) => url(text) + standard(text).replace(/[^=]/g, '')],
+    ['base64', standard]
+  ]
+  const payload = '{"sub":"u>??>??~"}'
+
+  it.each(headers.flatMap((header) => forms.map(([form, encode]) => [header, form, encode])))(
+    '10: censors a token with the header %j in %s',
+    (header, _form, encode) => {
+      const write = encode as (text: string) => string
+      const token = [write(header as string), write(payload), write('signature?>')].join('.')
+
+      expect(scrubSecrets(`sess-${token} end`, C)).toBe('sess-[X] end')
+    }
+  )
+
+  it('10: finds the header after what only starts like one in its segment', () => {
+    expect(scrubSecrets(`keyAgent-${JWT}`, C)).toBe('keyAgent-[X]')
+  })
+
+  // The largest body the options allow is what one field can hold.
+  it.each(['ey', 'IC', 'eyA'])(
+    'tells the candidates of 262,144 characters of %j in time',
+    (part) => {
+      const value = `${part.repeat(Math.ceil(262_144 / part.length))}..`
+      const started = performance.now()
+
+      expect(scrubSecrets(value, C)).toBe(value)
+
+      expect(performance.now() - started).toBeLessThan(500)
+    }
+  )
+})
+
 describe('what only looks like a secret', () => {
-  it.each(['key=value?yes', 'a=?x', 'see a/b?', 'a.eyJ.b'])('leaves %s', (input) => {
+  // `eyA`, `eyJ` and `ew` stand inside ordinary names of a stack.
+  it.each([
+    'key=value?yes',
+    'a=?x',
+    'see a/b?',
+    'a.eyJ.b',
+    'at this.keyAgent.items.map',
+    'surveyAnswers.items.map',
+    'rewoven.items.map',
+    'this.keyIndex.items.map',
+    'journeyKind.items.map',
+    'this.keyListener.handlers.map',
+    'ICache.DQueue.CSSRule'
+  ])('leaves %s', (input) => {
     expect(scrubSecrets(input, C)).toBe(input)
   })
 

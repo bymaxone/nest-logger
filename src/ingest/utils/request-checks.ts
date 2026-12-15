@@ -17,6 +17,7 @@ const HOST = /^[A-Za-z0-9.\-_[\]:]+$/
  * @returns `true` for JSON and plain text, with or without parameters.
  */
 export function isReadableMediaType(contentType: string | undefined): boolean {
+  // An absent header reads as the text "undefined", which is no readable type.
   const type = String(contentType?.split(';', 1))
   return MEDIA_TYPES.includes(type.trim().toLowerCase())
 }

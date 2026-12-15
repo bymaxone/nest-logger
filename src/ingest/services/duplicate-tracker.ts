@@ -15,7 +15,7 @@ interface Seen {
   count: number
 }
 
-/** What makes two error reports the same error. */
+/** What makes two error reports the same error. An absent stack and an empty one differ. */
 function fingerprint(release: string, report: ClientErrorReport): string {
   const frame = report.stack?.split('\n', 1)
   return createHash('sha256')
