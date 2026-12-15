@@ -33,6 +33,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
+//   - 2026-12-15 — ingest: 9,497 B real -> 9,527 B budget, measured + 30. A long part is cut at its
+//     `=` with `indexOf` and not with a pattern, which a regex cannot do on millions of characters.
 //   - 2026-12-15 — ingest: 9,463 B real -> 9,493 B budget, and server: 54,615 B real ->
 //     54,645 B budget, each measured + 30. A token header is told by decoding the part, in the
 //     text of a browser report and in a URL path segment alike.
@@ -550,7 +552,7 @@ const BUDGETS = [
   },
   { name: 'loki (destination)', path: 'dist/loki/index.mjs', brotli: 3_640 },
   { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 9_384 },
-  { name: 'ingest (browser reports)', path: 'dist/ingest/index.mjs', brotli: 9_493 }
+  { name: 'ingest (browser reports)', path: 'dist/ingest/index.mjs', brotli: 9_527 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`
