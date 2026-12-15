@@ -29,7 +29,12 @@ const REFUSED = [
   ['a type import in a declaration', `type T = import('@bymax-one/nest-core').CapabilityEntry`],
   ['a triple-slash types reference', `/// <reference types="@bymax-one/nest-core" />`],
   ['a call on a created require', `createRequire(import.meta.url)('@bymax-one/nest-core')`],
-  ['a call on a created require, spaced', `createRequire(url) ( "@bymax-one/nest-core/health" )`]
+  ['a call on a created require, spaced', `createRequire(url) ( "@bymax-one/nest-core/health" )`],
+  [
+    'a call on an alias of a created require',
+    `const load = createRequire(import.meta.url); load('@bymax-one/nest-core')`
+  ],
+  ['a call on a created require held in a member', `this.req('@bymax-one/nest-core/health')`]
 ]
 
 for (const [name, text] of CLEAN) {
