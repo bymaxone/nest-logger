@@ -1159,6 +1159,8 @@ What is cleaned in the page, in this order: control characters are removed, bear
 
 The route applies a sampling of its own, so a `sampleRates` entry below `1` in the page **multiplies** with the route's: for `web_vital`, `0.5` in the page and `0.1` on the server keep one vital in twenty.
 
+The types are `BrowserReporter`, `BrowserReporterOptions`, `BrowserErrorContext`, `BrowserContractViolationInput` and `BrowserWebVitalInput`.
+
 **Known limits.**
 
 - A batch that is dropped (a `4xx`, a queue that overflowed, a page closed before it flushed) is dropped silently. There is no hook for it in this version.
