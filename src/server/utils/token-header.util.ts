@@ -36,9 +36,9 @@ export function tokenHeaderStart(part: string): number {
   // The decoder stops at a `=`, so what follows one is read on its own. Seven bytes, `{"alg":`,
   // are the least that name an algorithm, and take ten characters. The pieces are cut with
   // `indexOf` and not with a pattern, as a regex overflows its stack on a long enough piece.
-  // The last piece ends the walk, so no bound on `from` is compared with the length.
-  for (let from = 0; ;) {
-    const equals = part.indexOf('=', from)
+  // The walk ends on the piece that has no separator after it, so `from` is never compared with the length.
+  for (let from = 0, equals = 0; equals !== -1; from = equals + 1) {
+    equals = part.indexOf('=', from)
     const end = equals === -1 ? part.length : equals
     if (end - from >= 10) {
       const piece = part.slice(from, end)
@@ -49,7 +49,6 @@ export function tokenHeaderStart(part: string): number {
       }
       if (first !== Infinity) return from + first
     }
-    if (equals === -1) return -1
-    from = equals + 1
   }
+  return -1
 }
