@@ -14,7 +14,7 @@ heading here.
 
 ### Added
 
-- `LoggerCapabilitiesContributor`, `BYMAX_LOGGER_CAPABILITIES`, `ILoggerCapabilityContribution` and `ILoggerCapabilityEntry`: the logger describes itself to the capability registry of `@bymax-one/nest-core` 1.8.3 or later, with eight fixed names (`logger`, `logger.http`, `logger.exceptions`, `logger.otel`, `logger.destinations`, `logger.ingest`, `logger.admin`, `logger.metrics`); only `logger.ingest` is public. The contract is restated locally, and nothing from `@bymax-one/nest-core` enters the server bundle. Measured brotli sizes: server 55,166 B, observability 1,986 B, admin 9,407 B, ingest 9,528 B.
+- `LoggerCapabilitiesContributor`, `BYMAX_LOGGER_CAPABILITIES`, `ILoggerCapabilityContribution` and `ILoggerCapabilityEntry`: the logger describes itself to the capability registry of `@bymax-one/nest-core` 1.8.3 or later, with a fixed set of names (`BYMAX_LOGGER_CAPABILITIES`); only `logger.ingest` is public. The contract is restated locally, and nothing from `@bymax-one/nest-core` enters the server bundle.
 
 ## [1.7.0] - 2026-12-15
 
