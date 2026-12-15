@@ -149,7 +149,7 @@ describe('a token whose header is not written compactly', () => {
 
   // The second header starts a whole group and the first one does not: the earlier one is the start.
   it('censors from the first of two headers at different alignments', () => {
-    const header = Buffer.from('{"alg":0}').toString('base64url')
+    const header = Buffer.from('{ "alg":0}').toString('base64url')
 
     expect(scrubSecrets(`A${header}AAA${header}.e30.sig`, C)).toBe(`A${C}`)
   })
