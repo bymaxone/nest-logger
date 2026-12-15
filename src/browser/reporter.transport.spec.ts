@@ -416,6 +416,52 @@ describe('a hidden page', () => {
     expect(jest.getTimerCount()).toBe(0)
   })
 
+  it('keeps the wait a server asked for when the page is hidden, and sends when it ends', async () => {
+    page.fetch.mockResolvedValueOnce(answer(429, { 'retry-after': '120' }))
+    const reporter = make()
+    vital(reporter)
+    await reporter.flush()
+    page.visibility = 'hidden'
+    page.emit('visibilitychange')
+    page.emit('pagehide')
+    expect(page.beacon).not.toHaveBeenCalled()
+    await jest.advanceTimersByTimeAsync(119_999)
+    expect(page.fetch).toHaveBeenCalledTimes(1)
+    await jest.advanceTimersByTimeAsync(1)
+    expect(page.fetch).toHaveBeenCalledTimes(2)
+    expect(page.beacon).not.toHaveBeenCalled()
+  })
+
+  it('sends what a backoff of its own holds when the page is hidden', async () => {
+    page.fetch.mockRejectedValueOnce(new TypeError('offline'))
+    const reporter = make()
+    vital(reporter, 7)
+    await reporter.flush()
+    page.visibility = 'hidden'
+    page.emit('visibilitychange')
+    expect(page.beacon).toHaveBeenCalledTimes(1)
+    const body = JSON.parse(await page.beacon.mock.calls[0]![1].text()) as {
+      reports: { value: number }[]
+    }
+    expect(body.reports.map((report) => report.value)).toEqual([7])
+    expect(jest.getTimerCount()).toBe(0)
+  })
+
+  it('sends at the very moment a server wait ends, though the backoff timer is still pending', async () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0.999999)
+    page.fetch.mockResolvedValueOnce(answer(429, { 'retry-after': '1' }))
+    const reporter = make()
+    vital(reporter)
+    await reporter.flush()
+    await jest.advanceTimersByTimeAsync(999)
+    page.visibility = 'hidden'
+    page.emit('visibilitychange')
+    expect(page.beacon).not.toHaveBeenCalled()
+    await jest.advanceTimersByTimeAsync(1)
+    page.emit('visibilitychange')
+    expect(page.beacon).toHaveBeenCalledTimes(1)
+  })
+
   it('sends nothing when the page becomes visible', () => {
     const reporter = make()
     vital(reporter)

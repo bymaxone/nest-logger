@@ -31,6 +31,7 @@ export class Sender {
   #blocked = false
   #busy = false
   #failures = 0
+  #until = 0
   #stopped = false
 
   /**
@@ -72,8 +73,9 @@ export class Sender {
     await this.flush()
   }
 
-  /** Sends the whole queue now, as beacons that outlive the page. */
+  /** Sends the whole queue now, as beacons that outlive the page, unless a server asked it to wait. */
   hide(): void {
+    if (Date.now() < this.#until) return
     this.#disarm()
     while (this.#queue.length > 0) {
       const { body } = this.#take()
@@ -151,6 +153,7 @@ export class Sender {
     this.#queue.unshift(...items)
     this.#queue.splice(0, this.#queue.length - this.#limits.maxQueue)
     this.#blocked = true
+    this.#until = Date.now() + after
     this.#disarm()
     this.#arm(Math.max(after, 1000 + Math.random() * (ceiling - 1000)))
   }

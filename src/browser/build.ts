@@ -7,7 +7,7 @@
 import { WEB_VITAL_NAMES } from '@bymax-one/nest-logger/shared'
 import type { ClientReportKind } from '@bymax-one/nest-logger/shared'
 
-import { oneLine, scrub, stack } from './clean'
+import { oneLine, plain, scrub, stack } from './clean'
 import type {
   BrowserContractViolationInput,
   BrowserErrorContext,
@@ -38,9 +38,9 @@ export function read(value: () => unknown): string {
   }
 }
 
-/** The text, scrubbed, when it is one and fits, else nothing. */
+/** The text, on one line and scrubbed, when it is one and fits, else nothing. */
 function id(value: unknown): string | undefined {
-  return typeof value === 'string' && value.length <= 128 ? scrub(value) : undefined
+  return typeof value === 'string' && value.length <= 128 ? scrub(plain(value)) : undefined
 }
 
 /** A path without its query and fragment, on one line and cut. */
@@ -76,7 +76,7 @@ export function errorReport(
       1024
     ),
     stack: trace === '' ? undefined : stack(trace, 50, 8192),
-    handled: context?.handled ?? true,
+    handled: typeof context?.handled === 'boolean' ? context.handled : true,
     requestId: id(context?.requestId),
     traceId: id(context?.traceId)
   }
@@ -115,7 +115,12 @@ export function vitalReport(
   { name, value, navigationType }: BrowserWebVitalInput,
   base: Base
 ): Report | undefined {
-  if (!WEB_VITAL_NAMES.includes(name) || !(value >= 0 && value <= 600_000)) return undefined
+  if (
+    !WEB_VITAL_NAMES.includes(name) ||
+    typeof value !== 'number' ||
+    !(value >= 0 && value <= 600_000)
+  )
+    return undefined
   return {
     kind: 'web_vital',
     ...base,

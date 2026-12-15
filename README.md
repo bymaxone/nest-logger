@@ -1070,7 +1070,7 @@ A client is the address your framework reports (for IPv6, its /64), hashed with 
 | `BROWSER_VITAL_MEASURED`    | info          | `Browser web vital measured`                         |
 | `BROWSER_INGEST_REFUSED`    | warn          | `Browser report batch refused`, at most one a second |
 
-Messages and keys are constants. Text from the browser appears only as values under `browser`, on one line (a stack keeps its lines), with bearer tokens, JSON Web Tokens and URL queries and fragments replaced by the censor. **This is not a guarantee that no secret or personal data arrives**: an error message is free text. A JSON Web Token is recognised on the page by a header that starts `eyJ`, so one that does not is missed there; when the page cuts a text, it also censors the dotted run the cut leaves at the end, which can take a file name with it. An identifier that does not pass its rule is left out.
+Messages and keys are constants. Text from the browser appears only as values under `browser`, on one line (a stack keeps its lines), with bearer tokens, JSON Web Tokens and URL queries and fragments replaced by the censor. **This is not a guarantee that no secret or personal data arrives**: an error message is free text. A JSON Web Token is recognised on the page by a header that starts `eyJ`, so one that does not is missed there, and the server still finds it by decoding the header unless the page cut it. The server's own blind spot is a header that spells `alg` with an escape sequence and does not start with `eyJ`: neither reads it. When the page cuts a text, it also censors the dotted run the cut leaves at the end, which can take a file name with it. An identifier that does not pass its rule is left out.
 
 `userId` and `tenantId` are the ones of `caller`, and absent without one. Those of the request context, such as a tenant taken from `x-tenant-id`, are not written on these entries.
 
@@ -1119,7 +1119,7 @@ Also exported: `IBrowserIngestLimiter` with `BrowserIngestLimitRequest` and `Bro
 
 ### In the page
 
-`@bymax-one/nest-logger/browser` is the client of the route above. It has no dependency, imports nothing from Node and from NestJS, and weighs 2,245 B minified and brotli-compressed, above the 2 KB target. The checks that keep a malformed report from getting its whole batch refused stay, because the page never resends a refused batch.
+`@bymax-one/nest-logger/browser` is the client of the route above. It has no dependency, imports nothing from Node and from NestJS, and weighs 2,300 B minified and brotli-compressed, above the 2 KB target. The checks that keep a malformed report from getting its whole batch refused stay, because the page never resends a refused batch.
 
 ```typescript
 import { createBrowserReporter } from '@bymax-one/nest-logger/browser'
@@ -1134,7 +1134,7 @@ reporter.captureGlobalErrors()
 reporter.reportError(new Error('checkout failed'), { handled: true })
 reporter.reportContractViolation({
   method: 'GET',
-  endpoint: '/orders/42',
+  endpoint: '/orders/:id',
   problem: 'missing_field',
   status: 200,
   pointer: '/items/0/price'
@@ -1153,7 +1153,7 @@ reporter.reportWebVital({ name: 'LCP', value: 2300, navigationType: 'navigate' }
 | `maxBodyBytes`    | 60000   | a request is split before it passes this, in UTF-8 bytes     |
 | `flushIntervalMs` | 5000    | how long a report waits for company                          |
 
-A request carries `keepalive` and `credentials: 'same-origin'`. When the page is hidden (`visibilitychange` or `pagehide`) the queue is sent with `navigator.sendBeacon` as `text/plain`, which needs no preflight; a beacon the browser does not take falls back to `fetch`. A `429` or a `5xx` is tried again after a backoff that grows with each failure, and not before `Retry-After`; any other refusal drops the batch.
+A request carries `keepalive` and `credentials: 'same-origin'`. When the page is hidden (`visibilitychange` or `pagehide`) the queue is sent with `navigator.sendBeacon` as `text/plain`, which needs no preflight; a beacon the browser does not take falls back to `fetch`. A `429` or a `5xx` is tried again after a backoff that grows with each failure, and not before `Retry-After`, even when the page is hidden (a hidden page still sends at once what only its own backoff holds); any other refusal drops the batch.
 
 What is cleaned in the page, in this order: control characters are removed, bearer tokens, JSON Web Tokens and URL queries are replaced by `[REDACTED]`, then the text is cut to the length the route accepts. The server does the same again and is the guarantee; the page is a second line of defence, so a secret that reaches the endpoint is not the page's doing alone. An identifier or text that cannot be made valid is left out, and a report that cannot be made valid is dropped rather than sent: the route refuses a whole batch for one bad field and the page never sends it a second time.
 

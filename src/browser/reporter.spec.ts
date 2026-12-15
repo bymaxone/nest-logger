@@ -4,6 +4,7 @@
  *
  * Layer: shared, tests. The page is a fake; the transport has its own spec.
  */
+import { readBatch } from '../ingest/validation/validate-batch'
 import { FakePage } from './__tests__/fake-page'
 import { createBrowserReporter } from './reporter'
 import type { BrowserReporter, BrowserReporterOptions } from './types'
@@ -115,6 +116,29 @@ describe('reportError', () => {
     const reporter = make()
     reporter.reportError(new Error('x'), { handled: false })
     expect((await reportsOf(reporter))[0]).toMatchObject({ handled: false })
+  })
+
+  it.each([[0], ['no'], [null], [1]])(
+    'sends a boolean for handled, whatever the caller passed (%j)',
+    async (handled) => {
+      const reporter = make()
+      reporter.reportError(new Error('x'), { handled: handled as unknown as boolean })
+      await reporter.flush()
+      const batch = readBatch(page.sent()[0], 20)
+      expect(batch?.reports[0]).toMatchObject({ handled: true })
+    }
+  )
+
+  it('sends a correlation id on one line, with the controls out before it is scrubbed', async () => {
+    const token = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl'
+    const split = `${token.slice(0, 30)}\u0000${token.slice(30)}`
+    const reporter = make()
+    reporter.reportError(new Error('x'), { requestId: `a\nb ${split}` })
+    await reporter.flush()
+    expect(readBatch(page.sent()[0], 20)).toBeDefined()
+    const { requestId } = page.sent()[0]!.reports[0] as { requestId: string }
+    expect(requestId).toMatch(/^a b /)
+    expect(requestId).not.toContain('eyJ')
   })
 
   it('keeps a correlation id of exactly 128 characters', async () => {
@@ -422,10 +446,12 @@ describe('reportWebVital', () => {
     ['LCP', -1],
     ['LCP', Number.NaN],
     ['LCP', Infinity],
-    ['LCP', 600_001]
+    ['LCP', 600_001],
+    ['LCP', '5'],
+    ['LCP', true]
   ])('drops %s with value %s', async (name, value) => {
     const reporter = make()
-    reporter.reportWebVital({ name: name as 'LCP', value })
+    reporter.reportWebVital({ name: name as 'LCP', value: value as number })
     await reporter.flush()
     expect(page.fetch).not.toHaveBeenCalled()
   })
