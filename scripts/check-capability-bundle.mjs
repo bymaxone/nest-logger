@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Gate: the built server bundle and its type declarations must not import `@bymax-one/nest-core`.
 // The capability contract is restated locally, so a consumer that does not run core installs nothing
-// for it. A comment may name the package; an import, an export-from, a triple-slash `types`
-// reference or any call that takes its name as the first argument (`require`, `import()`, a
-// `createRequire` result under any name) may not.
+// for it. A comment may name the package; a quoted specifier that starts with its name may not,
+// however it is reached (import, export-from, `require`, `import()`, a `createRequire` result under
+// any name, a triple-slash `types` reference, or a name held in a variable first). A name built by
+// concatenation is outside what a text gate can see.
 // `./observability` imports core by design and is outside this gate.
 //
 // Usage: node scripts/check-capability-bundle.mjs   (after `pnpm build`)
@@ -14,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const FILES = ['dist/server/index.mjs', 'dist/server/index.d.ts']
-const SPECIFIER = /(?:\bfrom|\bimport|\btypes\s*=|\()\s*['"]@bymax-one\/nest-core[/'"]/
+const SPECIFIER = /(?:['"]|\(\s*`)@bymax-one\/nest-core[/'"`]/
 
 /**
  * Whether a source text imports `@bymax-one/nest-core` in any of the forms the gate knows.

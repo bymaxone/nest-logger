@@ -16,10 +16,14 @@ const CLEAN = [
     `// reads @bymax-one/nest-core at bootstrap\n/* @bymax-one/nest-core */`
   ],
   ['a string that is not a specifier', `const note = 'see @bymax-one/nest-core docs'`],
-  ['a sibling package', `import x from '@bymax-one/nest-logger'`]
+  ['a sibling package', `import x from '@bymax-one/nest-logger'`],
+  ['a package that only starts with the name', `import x from '@bymax-one/nest-core-extra'`]
 ]
 
 const REFUSED = [
+  ['a name held in a variable', `const name = '@bymax-one/nest-core'; await import(name)`],
+  ['a template literal call', 'load(`@bymax-one/nest-core/health`)'],
+  ['a name in an array', `const deps = ['@bymax-one/nest-core']`],
   ['a static import', `import { BymaxCoreModule } from '@bymax-one/nest-core'`],
   ['a side-effect import', `import '@bymax-one/nest-core'`],
   ['a subpath import', `import { CapabilitiesService } from "@bymax-one/nest-core/capabilities"`],
