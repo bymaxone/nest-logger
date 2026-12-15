@@ -42,10 +42,9 @@ function withoutQuery(run: string, censor: string): string {
 function withoutToken(run: string, censor: string): string {
   let offset = 0
   for (const segment of run.split('.').slice(0, -2)) {
-    const compact = segment.indexOf('eyJ')
-    const decoded = tokenHeaderStart(segment)
-    const start = compact === -1 || (decoded !== -1 && decoded < compact) ? decoded : compact
-    if (start !== -1) return `${run.slice(0, offset + start)}${censor}`
+    const starts = [segment.indexOf('eyJ'), tokenHeaderStart(segment)]
+    const start = Math.min(...starts.filter((at) => at !== -1))
+    if (start !== Infinity) return `${run.slice(0, offset + start)}${censor}`
     offset += segment.length + 1
   }
   return run

@@ -518,7 +518,8 @@ describe('secretPathSegments, the header forms of a JSON Web Token', () => {
     '\n{"alg":0}',
     '\ufeff{"alg":0}',
     `{${' '.repeat(20)}"alg":0}`,
-    '{"\u{1f4a9}":1,"alg":0}'
+    '{"\u{1f4a9}":1,"alg":0}',
+    '{ "alg" \t:0}'
   ]
   const url = (text: string): string => Buffer.from(text).toString('base64url')
   const standard = (text: string): string => Buffer.from(text).toString('base64')
@@ -545,7 +546,9 @@ describe('secretPathSegments, the header forms of a JSON Web Token', () => {
     `x-${url('{ "alg":0}')}.e30.`,
     'eyA.items',
     `${url('{ "typ":0}')}.e30.`,
-    `${url('{ "note":"alg"}')}.e30.`
+    `${url('{ "note":"alg"}')}.e30.`,
+    `${url('{ "alg":0}')}.e30.sig~`,
+    `${url('{ "alg":0}')}~a.e30.sig`
   ])('leaves the segment %s', (segment) => {
     expect(secretPathSegments(`/reset/${segment}`)).toStrictEqual([])
   })

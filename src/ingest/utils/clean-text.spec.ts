@@ -147,23 +147,37 @@ describe('a token whose header is not written compactly', () => {
     expect(scrubSecrets(value, C)).toBe(`id=${C}`)
   })
 
-  // In each layout the two headers start at different alignments: the second is found after the
-  // first in one and before it in the other, and the earlier one is the start in both.
-  it.each(['AAA', 'A'])('censors from the first of two headers %j apart', (between) => {
+  // The two headers start at different alignments, the second found after the first in one layout
+  // and before it in another, and in the last the first starts the part. The earlier one wins.
+  it('censors from a header that follows a padding sign', () => {
     const header = Buffer.from('{ "alg":0}').toString('base64url')
 
-    expect(scrubSecrets(`A${header}${between}${header}.e30.sig`, C)).toBe(`A${C}`)
+    expect(scrubSecrets(`ab=${header}.e30.sig`, C)).toBe(`ab=${C}`)
+  })
+
+  it.each([
+    ['A', 'AAA'],
+    ['A', 'A'],
+    ['', '']
+  ])('censors from the first of two headers, after %j and %j apart', (before, between) => {
+    const header = Buffer.from('{ "alg":0}').toString('base64url')
+
+    expect(scrubSecrets(`${before}${header}${between}${header}.e30.sig`, C)).toBe(`${before}${C}`)
   })
 
   // Every JSON Web Token header names its algorithm, so what names none is not one.
-  it.each(['{ "typ":"x"}', '{ "algo":1}', '{ "note":"alg"}', '{ "a":["alg"]}', 'alg {"a":1}'])(
-    'leaves three parts whose first decodes to %j',
-    (text) => {
-      const value = `${Buffer.from(text).toString('base64url')}.e30.sig`
+  it.each([
+    '{ "typ":"x"}',
+    '{ "algo":1}',
+    '{ "note":"alg"}',
+    '{ "a":["alg"]}',
+    'alg {"a":1}',
+    '"alg": { "a":1}'
+  ])('leaves three parts whose first decodes to %j', (text) => {
+    const value = `${Buffer.from(text).toString('base64url')}.e30.sig`
 
-      expect(scrubSecrets(value, C)).toBe(value)
-    }
-  )
+    expect(scrubSecrets(value, C)).toBe(value)
+  })
 
   // A `=` ends what the base64 decoder reads, so what follows it is read on its own.
   it.each(['token=', 'a==', 'a=b='])('10: censors a token written after %j', (before) => {
