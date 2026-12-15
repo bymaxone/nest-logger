@@ -3,7 +3,7 @@
  * cleaning leaves no payload prefix of a token the page was given, and no header with its dot after
  * it. A header cut short, with no dot, names an algorithm and carries no secret.
  *
- * Layer: browser, tests. A fixed seed makes the corpus the same on every run; a gap between what the
+ * Layer: shared, tests. A fixed seed makes the corpus the same on every run; a gap between what the
  * page recognises and what the server recognises fails here and not in a review.
  */
 import { cleanLine } from '../ingest/utils/clean-text'
