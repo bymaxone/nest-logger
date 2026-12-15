@@ -64,7 +64,6 @@ function countRows(body: unknown): number {
   return result.reduce((total, stream) => total + stream.values.length, 0)
 }
 
-/** The answer read, or the typed failure when it does not have the expected shape. */
 /** The filters of a count; `levels` is not one, since a count is by level. */
 function countFilters(params: LogCountParams): LogQueryFilters {
   const { services, contains, traceId, requestId, errorType, tenantId } = params
@@ -73,6 +72,7 @@ function countFilters(params: LogCountParams): LogQueryFilters {
   return { services, contains, traceId, requestId, errorType, tenantId } as LogQueryFilters
 }
 
+/** The answer read, or the typed failure when it does not have the expected shape. */
 function reading<T>(read: () => T): T {
   try {
     return read()
@@ -150,12 +150,6 @@ export class LogQueryService {
   }
 
   /**
-   * The services, levels and error class names a window holds.
-   *
-   * @param params - The window.
-   * @returns The distinct values, sorted.
-   */
-  /**
    * The entries of a window per level, in buckets of `stepMs`.
    *
    * One range query evaluates every bucket, so the buckets tile the window and sum to what
@@ -224,6 +218,12 @@ export class LogQueryService {
     return reading(() => toEventCounts(top, valid, all, limit))
   }
 
+  /**
+   * The services, levels and error class names a window holds.
+   *
+   * @param params - The window.
+   * @returns The distinct values, sorted.
+   */
   async listFacets(params: LogWindowParams): Promise<LogFacets> {
     const { fromMs, toMs } = checkWindow(params.from, params.to, this.options.maxWindowMs)
     const bounds: [string, string][] = [
@@ -291,7 +291,6 @@ export class LogQueryService {
     return limit
   }
 
-  /** One more than the entries one instant may hold: twice the largest page. */
   private checkEventLimit(limit: number | undefined): number {
     if (limit === undefined) return ADMIN_LIMITS.defaultEventLimit
     if (!Number.isInteger(limit) || limit < 1) throw new InvalidLogQueryException('limit')
@@ -299,6 +298,7 @@ export class LogQueryService {
     return limit
   }
 
+  /** One more than the entries one instant may hold: twice the largest page. */
   private tieCeiling(): number {
     return this.options.maxLimit * 2 + 1
   }
