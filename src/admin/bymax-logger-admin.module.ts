@@ -9,6 +9,7 @@ import { Module } from '@nestjs/common'
 import type { DynamicModule, InjectionToken, OptionalFactoryDependency } from '@nestjs/common'
 
 import { BYMAX_LOGGER_ADMIN_OPTIONS } from './admin.constants'
+import { ADMIN_CAPABILITY_MARKER } from './capability-marker'
 import { resolveAdminOptions } from './config/resolve-admin-options'
 import type { BymaxLoggerAdminModuleOptions } from './interfaces/admin-options.interface'
 import { LogQueryService } from './services/log-query.service'
@@ -29,6 +30,9 @@ export interface BymaxLoggerAdminModuleAsyncOptions {
 
 const SERVICES = [LogQueryService]
 
+/** Lets the base module's capability contributor see that this module is imported. */
+const MARKER = { provide: ADMIN_CAPABILITY_MARKER, useValue: true }
+
 /** Read-only queries over the log store. */
 @Module({})
 export class BymaxLoggerAdminModule {
@@ -44,7 +48,7 @@ export class BymaxLoggerAdminModule {
     return {
       module: BymaxLoggerAdminModule,
       global: resolved.isGlobal,
-      providers: [{ provide: BYMAX_LOGGER_ADMIN_OPTIONS, useValue: resolved }, ...SERVICES],
+      providers: [{ provide: BYMAX_LOGGER_ADMIN_OPTIONS, useValue: resolved }, ...SERVICES, MARKER],
       exports: [BYMAX_LOGGER_ADMIN_OPTIONS, ...SERVICES]
     }
   }
@@ -67,7 +71,8 @@ export class BymaxLoggerAdminModule {
           useFactory: async (...args: never[]): Promise<ReturnType<typeof resolveAdminOptions>> =>
             resolveAdminOptions(await options.useFactory(...args))
         },
-        ...SERVICES
+        ...SERVICES,
+        MARKER
       ],
       exports: [BYMAX_LOGGER_ADMIN_OPTIONS, ...SERVICES]
     }

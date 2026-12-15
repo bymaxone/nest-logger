@@ -14,6 +14,7 @@ import type {
 
 import { LOGGER_BROWSER_INGEST_TALLY_TOKEN } from '@bymax-one/nest-logger/shared'
 
+import { INGEST_CAPABILITY_MARKER } from './capability-marker'
 import { resolveIngestOptions } from './config/resolve-ingest-options'
 import { BrowserIngestController } from './http/browser-ingest.controller'
 import { IngestRouteExclusion } from './http/ingest-route-exclusion'
@@ -48,6 +49,9 @@ export interface BymaxLoggerIngestModuleAsyncOptions {
 
 const SERVICES = [BrowserIngestService, BrowserIngestConfigReader]
 
+/** Lets the base module's capability contributor see that this module is imported. */
+const MARKER: Provider = { provide: INGEST_CAPABILITY_MARKER, useValue: true }
+
 /** The counts, which `/observability` looks up in the application. */
 const TALLY: Provider = { provide: LOGGER_BROWSER_INGEST_TALLY_TOKEN, useClass: BrowserIngestTally }
 
@@ -62,7 +66,13 @@ function registration(
     module: BymaxLoggerIngestModule,
     global: isGlobal,
     controllers: route.controller ? [BrowserIngestController] : [],
-    providers: [options, TALLY, ...SERVICES, ...(route.controller ? [IngestRouteExclusion] : [])],
+    providers: [
+      options,
+      TALLY,
+      MARKER,
+      ...SERVICES,
+      ...(route.controller ? [IngestRouteExclusion] : [])
+    ],
     exports: [...SERVICES]
   }
 }

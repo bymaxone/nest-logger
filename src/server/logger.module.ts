@@ -10,6 +10,8 @@ import { Module } from '@nestjs/common'
 import type { DynamicModule, INestApplication, NestInterceptor, Provider } from '@nestjs/common'
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core'
 
+import { EXCEPTIONS_CAPABILITY_MARKER } from './capabilities/capability-markers'
+import { LoggerCapabilitiesContributor } from './capabilities/logger-capabilities.contributor'
 import { dropUnsetOptions } from './config/drop-unset-options'
 import { guardOptions } from './config/options-refusal.util'
 import { resolveOptions } from './config/resolve-options'
@@ -92,6 +94,7 @@ function buildCommonProviders(): Provider[] {
     // The counters and the delivery state of the logger, for the `/observability` subpath.
     { provide: LOGGER_OBSERVABILITY_TOKEN, useExisting: DestinationHealth },
     ACCESS_LOG_EXCLUSIONS,
+    LoggerCapabilitiesContributor,
     {
       // The DEFAULT-coverage redactor, shared by the Pino factory's hooks and by
       // `PinoLoggerService.child()`. The latter needs it as a provider because
@@ -219,7 +222,10 @@ export class BymaxLoggerModule extends BymaxLoggerModuleBase {
     if (resolved.http.isEnabled) {
       providers.push({ provide: APP_INTERCEPTOR, useClass: HttpLoggingInterceptor })
       if (resolved.http.shouldCaptureExceptions) {
-        providers.push({ provide: APP_FILTER, useClass: HttpExceptionFilter })
+        providers.push(
+          { provide: APP_FILTER, useClass: HttpExceptionFilter },
+          { provide: EXCEPTIONS_CAPABILITY_MARKER, useValue: true }
+        )
       }
     }
     return augmentLoggerModule(
