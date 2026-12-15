@@ -60,7 +60,7 @@ describe('LoggerCapabilitiesContributor — the base module alone', () => {
     ])
   })
 
-  it('turns on only the logger itself, and the optional modules read as off', async () => {
+  it('turns on the logger and the OpenTelemetry entry, and the optional modules read as off', async () => {
     expect(enabled(await contribute({}))).toEqual({
       logger: true,
       'logger.http': false,
