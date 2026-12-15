@@ -109,7 +109,10 @@ describe('a token whose header is not written compactly', () => {
     `{${' '.repeat(20)}"alg":"HS256"}`,
     `${' '.repeat(5_000)}{"alg":"HS256"}`,
     '{"_a":1,"alg":"HS256"}',
-    '{"$a":1,"alg":"HS256"}'
+    '{"$a":1,"alg":"HS256"}',
+    '{".a":1,"alg":"HS256"}',
+    '{"\u{1f4a9}":1,"alg":"HS256"}',
+    '{"":1,"alg":"HS256"}'
   ]
   const url = (text: string): string => Buffer.from(text).toString('base64url')
   const standard = (text: string): string => Buffer.from(text).toString('base64')
@@ -134,6 +137,16 @@ describe('a token whose header is not written compactly', () => {
   it('10: finds the header after what only starts like one in its segment', () => {
     expect(scrubSecrets(`keyAgent-${JWT}`, C)).toBe('keyAgent-[X]')
   })
+
+  // Every JSON Web Token header names its algorithm, so what names none is not one.
+  it.each(['{"typ":"x"}', '{ "algo":1}', 'alg {"a":1}'])(
+    'leaves three parts whose first decodes to %j',
+    (text) => {
+      const value = `${Buffer.from(text).toString('base64url')}.e30.sig`
+
+      expect(scrubSecrets(value, C)).toBe(value)
+    }
+  )
 
   // A `=` ends what the base64 decoder reads, so what follows it is read on its own.
   it.each(['token=', 'a==', 'a=b='])('10: censors a token written after %j', (before) => {

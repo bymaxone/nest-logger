@@ -407,6 +407,7 @@ const EXPECTED_TABLE = [
   ['Array', ['from', 'isArray']],
   ['ArrayBuffer', ['isView']],
   ['Buffer', ['byteLength', 'from']],
+  ['Buffer.prototype', ['toString']],
   [
     'Array.prototype',
     ['at', 'filter', 'flatMap', 'forEach', 'join', 'map', 'push', 'reduce', 'shift', 'some', 'sort']
@@ -437,7 +438,7 @@ const EXPECTED_TABLE = [
     'Reflect',
     ['defineProperty', 'deleteProperty', 'get', 'getOwnPropertyDescriptor', 'ownKeys', 'set']
   ],
-  ['Math', ['max']],
+  ['Math', ['floor', 'max']],
   ['Number', ['isInteger']],
   ['JSON', ['stringify']],
   ['array iterator', ['next']],

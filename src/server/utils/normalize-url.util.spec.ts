@@ -509,16 +509,16 @@ describe('a credential the segment split and the replacement order could hide', 
 
 describe('secretPathSegments, the header forms of a JSON Web Token', () => {
   const headers = [
-    '{"a":1}',
-    '{ "a":1}',
-    '{\n"a":1}',
-    '{\t"a":1}',
-    '{\r\n"a":1}',
-    ' {"a":1}',
-    '\n{"a":1}',
-    '\ufeff{"a":1}',
-    `{${' '.repeat(20)}"a":1}`,
-    '{"_a":1}'
+    '{"alg":0}',
+    '{ "alg":0}',
+    '{\n"alg":0}',
+    '{\t"alg":0}',
+    '{\r\n"alg":0}',
+    ' {"alg":0}',
+    '\n{"alg":0}',
+    '\ufeff{"alg":0}',
+    `{${' '.repeat(20)}"alg":0}`,
+    '{"\u{1f4a9}":1,"alg":0}'
   ]
   const url = (text: string): string => Buffer.from(text).toString('base64url')
   const standard = (text: string): string => Buffer.from(text).toString('base64')
@@ -539,10 +539,13 @@ describe('secretPathSegments, the header forms of a JSON Web Token', () => {
     }
   )
 
-  it.each(['keyIndex.items.map', 'v1.items.map', `x-${url('{ "a":1}')}.e30.`, 'eyA.items'])(
-    'leaves the segment %s',
-    (segment) => {
-      expect(secretPathSegments(`/reset/${segment}`)).toStrictEqual([])
-    }
-  )
+  it.each([
+    'keyIndex.items.map',
+    'v1.items.map',
+    `x-${url('{ "alg":0}')}.e30.`,
+    'eyA.items',
+    `${url('{ "typ":0}')}.e30.`
+  ])('leaves the segment %s', (segment) => {
+    expect(secretPathSegments(`/reset/${segment}`)).toStrictEqual([])
+  })
 })
