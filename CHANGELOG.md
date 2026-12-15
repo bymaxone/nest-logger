@@ -14,7 +14,7 @@ heading here.
 
 ### Added
 
-- The `./ingest` subpath, `BymaxLoggerIngestModule`: takes batches of browser errors, contract violations and web vitals and writes them through the application's logger, with a per-client rate limit, sampling, repeat and process ceilings. Its route, mounted with `controller: true`, is anonymous and rate limited, and writes no access entry. A report older than 24 hours or more than 5 minutes ahead is dropped as `stale`.
+- The `./ingest` subpath, `BymaxLoggerIngestModule`: takes batches of browser errors, contract violations and web vitals and writes them through the application's logger, with a per-client rate limit, sampling, repeat and process ceilings. Its route, mounted with `controller: true`, is anonymous and rate limited, and writes no access entry. A report older than 24 hours or more than 5 minutes ahead is dropped as `stale`. Report text keeps nothing after a censored query or fragment but a closing parenthesis, so a stack frame whose URL carries a query loses its line and column.
 - `/shared`: the browser report types and value lists.
 - The `bymax_logger_browser_batches_total`, `bymax_logger_browser_reports_total` and `bymax_logger_browser_web_vitals_total` counters of `LoggerMetricsContributor`.
 - `RESERVED_LOG_KEYS.BROWSER_ERROR_REPORTED`, `BROWSER_CONTRACT_VIOLATED`, `BROWSER_VITAL_MEASURED` and `BROWSER_INGEST_REFUSED`: the names are now reserved.

@@ -28,7 +28,7 @@ describe('scrubSecrets', () => {
     ['https://a.example/p#frag', 'https://a.example/p[X]'],
     ['/reset?abc', '/reset[X]'],
     ['q?key=1', 'q[X]'],
-    ['at run (https://a.example/a.js?v=9:12:34)', 'at run (https://a.example/a.js[X]:12:34)'],
+    ['at run (https://a.example/a.js?v=9:12:34)', 'at run (https://a.example/a.js[X])'],
     ['"/a?b=1"<>/c?d=2', '"/a[X]"<>/c[X]'],
     [`token ${JWT} end`, 'token [X] end'],
     [`Token=${JWT}`, 'Token=[X]'],
@@ -207,6 +207,42 @@ describe('a token whose header is not written compactly', () => {
       expect(decodedCharacters(value)).toBeLessThanOrEqual(4 * value.length)
     }
   )
+})
+
+describe('what follows a censored query', () => {
+  // A frame's line and column and a value's own digits are the same bytes, so only constants stay.
+  it.each([
+    ['https://app.example/reset?password=user:123456', 'https://app.example/reset[X]'],
+    ['https://a.example/b?token=abc:42', 'https://a.example/b[X]'],
+    ['https://a.example/b?x=1#frag:77', 'https://a.example/b[X]']
+  ])('keeps nothing of %s', (input, output) => {
+    expect(scrubSecrets(input, C)).toBe(output)
+  })
+
+  it('keeps no run of three characters of a value, whatever follows it', () => {
+    const alphabet = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', ':', ')', '#', 'k', 'z']
+    let seed = 20_260_615
+    const next = (): number => {
+      seed = (seed * 1_664_525 + 1_013_904_223) % 4_294_967_296
+
+      return seed
+    }
+    for (let round = 0; round < 3000; round += 1) {
+      const length = 3 + (next() % 12)
+      let secret = ''
+      for (let at = 0; at < length; at += 1) secret += alphabet[next() % alphabet.length]
+      const shapes = [`?p=${secret}`, `?${secret}=1`, `#${secret}`, `?a=1&p=${secret}`]
+      for (const shape of shapes) {
+        const out = scrubSecrets(`at f (https://a.example/a.js${shape}:12:34)`, C)
+        for (let at = 0; at + 3 <= secret.length; at += 1) {
+          const piece = secret.slice(at, at + 3)
+          // The suffix the text itself adds (`[X]`, `)`) is not a value.
+          if (/^[)\]X[]+$/.test(piece)) continue
+          expect(out.replace('https://a.example/a.js', '')).not.toContain(piece)
+        }
+      }
+    }
+  })
 })
 
 describe('what only looks like a secret', () => {

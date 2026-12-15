@@ -21,10 +21,11 @@ const TOKEN_RUN = /[A-Za-z0-9_.+/=-]+/g
 
 const BEARER = /(bearer\s+)[^\s"'`<>]+/gi
 
-/** A trailing line and column, and the parenthesis of a stack frame. */
-const FRAME_END = /(:\d{1,9}){0,2}\)?$/
-
-/** The URL with its query and fragment replaced, or the run as it is when it is no URL. */
+/**
+ * The URL with its query and fragment replaced, or the run as it is when it is no URL. Nothing of
+ * what follows the censor is kept but the parenthesis of a stack frame: a frame's line and column
+ * and a value's own digits are the same bytes, and the first cannot be told from the second.
+ */
 function withoutQuery(run: string, censor: string): string {
   const start = run.search(/[?#]/)
   if (start === -1) return run
@@ -32,7 +33,7 @@ function withoutQuery(run: string, censor: string): string {
   const rest = run.slice(start + 1)
   // A question mark in prose is followed by nothing, or names no path and no parameter.
   if (rest === '' || !(before.includes('/') || rest.includes('='))) return run
-  return `${before}${censor}${rest.slice(rest.search(FRAME_END))}`
+  return `${before}${censor}${rest.endsWith(')') ? ')' : ''}`
 }
 
 /**
