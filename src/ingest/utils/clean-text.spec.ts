@@ -147,11 +147,12 @@ describe('a token whose header is not written compactly', () => {
     expect(scrubSecrets(value, C)).toBe(`id=${C}`)
   })
 
-  // The second header starts a whole group and the first one does not: the earlier one is the start.
-  it('censors from the first of two headers at different alignments', () => {
+  // In each layout the two headers start at different alignments: the second is found after the
+  // first in one and before it in the other, and the earlier one is the start in both.
+  it.each(['AAA', 'A'])('censors from the first of two headers %j apart', (between) => {
     const header = Buffer.from('{ "alg":0}').toString('base64url')
 
-    expect(scrubSecrets(`A${header}AAA${header}.e30.sig`, C)).toBe(`A${C}`)
+    expect(scrubSecrets(`A${header}${between}${header}.e30.sig`, C)).toBe(`A${C}`)
   })
 
   // Every JSON Web Token header names its algorithm, so what names none is not one.
