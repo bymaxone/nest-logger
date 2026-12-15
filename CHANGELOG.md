@@ -12,6 +12,8 @@ heading here.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-15
+
 ### Added
 
 - The `./ingest` subpath, `BymaxLoggerIngestModule`: takes batches of browser errors, contract violations and web vitals and writes them through the application's logger, with a per-client rate limit, sampling, repeat and process ceilings. Its route, mounted with `controller: true`, is anonymous and rate limited, and writes no access entry. A report older than 24 hours or more than 5 minutes ahead is dropped as `stale`. Report text keeps nothing after a censored query or fragment, so a stack frame whose URL carries a query loses its line, column and closing parenthesis.
@@ -32,6 +34,8 @@ heading here.
 - A full answer of the log store holding rows outside the range asked for could give `nextCursor: null` with more entries left. Such an answer now fails as `logger.store_unavailable`. A store that keeps the `query_range` contract never sends one.
 - A store row whose timestamp or line is not a string is dropped, and it now counts towards a full page: the page leads to the next one, or fails as `logger.store_unavailable` when it has no entry to continue from. `LOG_QUERY_ROWS_DROPPED count=<n>` is logged as a warning at most once a minute, with the rows dropped since the last one.
 - In any other row, a timestamp that is not 1 to 25 digits now fails as `logger.store_unavailable` before it is converted.
+
+**Apply to a derived backend:** nothing is required to upgrade. The new `./ingest` and `./browser` subpaths are opt-in. If an event of yours is named `BROWSER_ERROR_REPORTED`, `BROWSER_CONTRACT_VIOLATED`, `BROWSER_VITAL_MEASURED` or `BROWSER_INGEST_REFUSED`, rename it, since those names are now reserved.
 
 ## [1.6.2] - 2026-12-14
 
@@ -3813,7 +3817,8 @@ published `dist/` is identical — no runtime behaviour changes for consumers.
 - Professional CI suite: `ci.yml`, `bench.yml`, `codeql.yml`, `scorecard.yml`,
   `release.yml`, Dependabot, and issue templates
 
-[Unreleased]: https://github.com/bymaxone/nest-logger/compare/v1.6.2...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-logger/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/bymaxone/nest-logger/compare/v1.6.2...v1.7.0
 [1.6.2]: https://github.com/bymaxone/nest-logger/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/bymaxone/nest-logger/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/bymaxone/nest-logger/compare/v1.5.3...v1.6.0
