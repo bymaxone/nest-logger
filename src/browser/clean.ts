@@ -77,7 +77,8 @@ export function oneLine(value: string, max: number): string {
  * @returns The stack.
  */
 export function stack(value: string, lines: number, max: number): string {
-  const kept = scrub(value.slice(0, max * 4))
+  const head = value.slice(0, max * 4)
+  const kept = scrub(head.length < value.length ? `${head}..` : head)
     .split('\n')
     .slice(0, lines)
   return cut(kept.map(plain).join('\n'), max)

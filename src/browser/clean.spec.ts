@@ -105,6 +105,15 @@ describe('oneLine of a text longer than it looks at', () => {
 })
 
 describe('stack', () => {
+  it('censors a token whose second dot lies past the look-ahead', () => {
+    const token = `eyJa.${'b'.repeat(40_000)}.c`
+    expect(stack(`Error: ${token}\n    at f`, 50, 8192)).toBe('Error: [REDACTED]')
+  })
+
+  it('censors a token whose first dot lies past the look-ahead', () => {
+    expect(stack(`Error: eyJ${'a'.repeat(40_000)}.b.c`, 50, 8192)).toBe('Error: [REDACTED]')
+  })
+
   it('keeps the first lines, each cleaned', () => {
     const lines = Array.from({ length: 60 }, (_, at) => `at f${at} (https://x/y.js?v=${at}:1:1)`)
     const result = stack(lines.join('\n'), 50, 8192).split('\n')
