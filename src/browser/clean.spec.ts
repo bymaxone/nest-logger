@@ -77,6 +77,15 @@ describe('oneLine', () => {
   })
 })
 
+describe('oneLine of a text longer than it looks at', () => {
+  it('scrubs a token whose end lies beyond what it looks at', () => {
+    const token = `eyJhbGciOiJIUzI1NiJ9.${'p'.repeat(60)}.${'s'.repeat(40)}`
+
+    expect(oneLine(`${'x'.repeat(55)}${token}`, 20)).not.toContain('eyJ')
+    expect(oneLine(`${'x'.repeat(10)}${token}`, 20)).toBe(`${'x'.repeat(10)}[REDACTED]`)
+  })
+})
+
 describe('stack', () => {
   it('keeps the first lines, each cleaned', () => {
     const lines = Array.from({ length: 60 }, (_, at) => `at f${at} (https://x/y.js?v=${at}:1:1)`)

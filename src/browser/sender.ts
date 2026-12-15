@@ -140,11 +140,13 @@ export class Sender {
 
   /** Puts a failed batch back in front, and waits: full jitter from 1 s, the longer of that and `after`. */
   #retry(items: string[], after: number): void {
+    if (this.#stopped) return
     this.#failures += 1
     const ceiling = Math.min(BACKOFF_MAX_MS, 1000 * 2 ** this.#failures)
     this.#queue.unshift(...items)
     this.#queue.splice(0, this.#queue.length - this.#limits.maxQueue)
     this.#blocked = true
+    this.#disarm()
     this.#arm(Math.max(after, 1000 + Math.random() * (ceiling - 1000)))
   }
 }

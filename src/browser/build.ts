@@ -101,7 +101,7 @@ export function contractReport(
       Number.isInteger(status) && (status as number) >= 100 && (status as number) <= 599
         ? status
         : undefined,
-    pointer: pointer === undefined ? undefined : cut(pointer, 256),
+    pointer: pointer === undefined ? undefined : cut(pointer, 256).replace(/~$/, ''),
     expected: expected === undefined ? undefined : oneLine(expected, 64),
     received: received === undefined ? undefined : oneLine(received, 64),
     requestId: id(input.requestId),

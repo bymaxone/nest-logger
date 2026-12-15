@@ -63,7 +63,8 @@ export function cut(value: string, max: number): string {
  * @returns The text.
  */
 export function oneLine(value: string, max: number): string {
-  return cut(plain(scrub(value.slice(0, max * 4))), max)
+  const head = value.slice(0, max * 4)
+  return cut(plain(scrub(head.length < value.length ? `${head}..` : head)), max)
 }
 
 /**

@@ -230,6 +230,35 @@ describe('a failed request', () => {
     expect(page.fetch).toHaveBeenCalledTimes(2)
   })
 
+  it('keeps the wait of a 429 when a report was queued while the request was in flight', async () => {
+    let settle: (response: Response) => void = () => undefined
+    page.fetch.mockImplementationOnce(() => new Promise<Response>((resolve) => (settle = resolve)))
+    const reporter = make()
+    vital(reporter)
+    const sent = reporter.flush()
+    vital(reporter)
+    settle(answer(429, { 'retry-after': '60' }))
+    await sent
+    await jest.advanceTimersByTimeAsync(59_999)
+    expect(page.fetch).toHaveBeenCalledTimes(1)
+    await jest.advanceTimersByTimeAsync(1)
+    expect(page.fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not resend after stop when the request in flight fails', async () => {
+    let settle: (response: Response) => void = () => undefined
+    page.fetch.mockImplementationOnce(() => new Promise<Response>((resolve) => (settle = resolve)))
+    const reporter = make()
+    vital(reporter)
+    const sent = reporter.flush()
+    reporter.stop()
+    settle(answer(503))
+    await sent
+    await jest.advanceTimersByTimeAsync(600_000)
+    expect(page.fetch).toHaveBeenCalledTimes(1)
+    expect(jest.getTimerCount()).toBe(0)
+  })
+
   it.each([['soon'], ['']])('ignores a Retry-After of %j', async (value) => {
     page.fetch.mockResolvedValueOnce(answer(429, { 'retry-after': value }))
     const reporter = make()

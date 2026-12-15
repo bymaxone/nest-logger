@@ -312,6 +312,12 @@ describe('reportContractViolation', () => {
     expect((await reportsOf(reporter)).map((report) => report['status'])).toEqual([100, 599])
   })
 
+  it('cuts a pointer inside an escape to a valid pointer, so the batch is not refused for it', async () => {
+    const reporter = make()
+    reporter.reportContractViolation({ ...input, pointer: `/${'a'.repeat(254)}~0` })
+    expect((await reportsOf(reporter))[0]).toMatchObject({ pointer: `/${'a'.repeat(254)}` })
+  })
+
   it('drops the query of the endpoint and cuts the long parts', async () => {
     const reporter = make()
     reporter.reportContractViolation({
