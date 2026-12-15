@@ -22,7 +22,7 @@ heading here.
 
 ### Changed
 
-- URL path segments recognise the same JSON Web Token header forms as the text of a browser report.
+- URL path segments also recognise the JSON Web Token header forms of report text.
 
 ### Fixed
 
