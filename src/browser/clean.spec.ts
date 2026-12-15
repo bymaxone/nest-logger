@@ -134,6 +134,12 @@ describe('what the server would still recognise after a cut', () => {
     expect(stack(`${'x'.repeat(60)} a.b tail more`, 50, 64).length).toBeLessThanOrEqual(64)
   })
 
+  it('keeps a text that is exactly as long as the limit, though it ends in a dotted run', () => {
+    const text = `see ${'x'.repeat(10)}.${'y'.repeat(10)}`
+    expect(oneLine(text, text.length)).toBe(text)
+    expect(stack(text, 50, text.length)).toBe(text)
+  })
+
   it('censors the dotted run a cut leaves at the end, not a run that is whole', () => {
     expect(oneLine(`see ${'x'.repeat(20)}.${'y'.repeat(20)}`, 30)).toBe('see [REDACTED]')
     expect(oneLine(`see ${'x'.repeat(20)}.${'y'.repeat(20)} end`, 100)).toBe(

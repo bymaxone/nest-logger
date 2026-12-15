@@ -33,6 +33,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
+//   - 2026-12-15 — browser: 2,245 B real -> 2,275 B budget, measured + 30 (-3 B): the Retry-After
+//     date is read from `String(header)`, so no string literal is left to mutate on that line.
 //   - 2026-12-15 — browser: 2,248 B real -> 2,278 B budget, measured + 30 (+48 B): a Retry-After
 //     in the HTTP-date form is read, and a pointer the censor spoils is left out.
 //   - 2026-12-15 — browser: 2,200 B real -> 2,230 B budget, measured + 30. The cut that follows the
@@ -578,7 +580,7 @@ const BUDGETS = [
   { name: 'loki (destination)', path: 'dist/loki/index.mjs', brotli: 3_640 },
   { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 9_384 },
   { name: 'ingest (browser reports)', path: 'dist/ingest/index.mjs', brotli: 9_527 },
-  { name: 'browser (reporter)', path: 'dist/browser/index.mjs', brotli: 2_278 }
+  { name: 'browser (reporter)', path: 'dist/browser/index.mjs', brotli: 2_275 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

@@ -18,7 +18,7 @@ const BEACON_TYPE = 'text/plain;charset=UTF-8'
 
 /** How long a `Retry-After` asks to wait, in milliseconds: a number of seconds or an HTTP date. */
 function wait(header: string | null): number {
-  return Number(header) * 1000 || Date.parse(header ?? '') - Date.now() || 0
+  return Number(header) * 1000 || Date.parse(String(header)) - Date.now() || 0
 }
 
 /** Holds reports as JSON text and sends them in batches no larger than their bounds. */
