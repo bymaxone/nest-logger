@@ -7,7 +7,7 @@
 import { WEB_VITAL_NAMES } from '@bymax-one/nest-logger/shared'
 import type { ClientReportKind } from '@bymax-one/nest-logger/shared'
 
-import { cut, oneLine, stack } from './clean'
+import { oneLine, stack } from './clean'
 import type {
   BrowserContractViolationInput,
   BrowserErrorContext,
@@ -101,7 +101,7 @@ export function contractReport(
       Number.isInteger(status) && (status as number) >= 100 && (status as number) <= 599
         ? status
         : undefined,
-    pointer: pointer === undefined ? undefined : cut(pointer, 256).replace(/~$/, ''),
+    pointer: pointer === undefined ? undefined : oneLine(pointer, 256).replace(/~$/, ''),
     expected: expected === undefined ? undefined : oneLine(expected, 64),
     received: received === undefined ? undefined : oneLine(received, 64),
     requestId: id(input.requestId),

@@ -350,6 +350,19 @@ describe('reportContractViolation', () => {
     expect((await reportsOf(reporter))[0]).toMatchObject({ pointer: '/a~0b/c~1d' })
   })
 
+  it.each([
+    ['a token longer than the cut', `/eyJa.${'b'.repeat(400)}.c`, '/[REDACTED]'],
+    ['a token past a long prefix', `/${'a'.repeat(300)}/eyJa.${'b'.repeat(400)}.c`, undefined],
+    ['a token between escapes', '/x~0eyJa.b.c/y~1', '/x~0[REDACTED]~1']
+  ])('censors %s in a pointer', async (_name, pointer, expected) => {
+    const reporter = make()
+    reporter.reportContractViolation({ ...input, pointer })
+    const sent = (await reportsOf(reporter))[0]!.pointer as string
+    expect(sent).not.toMatch(/eyJ/)
+    expect(sent).toMatch(/^(\/([^/~]|~[01])*)*$/)
+    if (expected !== undefined) expect(sent).toBe(expected)
+  })
+
   it('drops the query of the endpoint and cuts the long parts', async () => {
     const reporter = make()
     reporter.reportContractViolation({
