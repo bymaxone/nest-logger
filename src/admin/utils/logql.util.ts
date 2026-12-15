@@ -119,8 +119,9 @@ export interface BucketGrid {
  * A range query is evaluated at instants the store may round to the millisecond and move to a
  * multiple of the step, so the instants are made multiples of the step and the range of each is moved
  * back with `offset`: a bucket ends one millisecond before the next starts, and an entry on that
- * millisecond is in the next one. An entry stamped inside the last millisecond before an edge is
- * counted with the bucket after it, where a count of the whole window would keep it in its own.
+ * millisecond is in the next one. The store works in milliseconds (its step alignment and
+ * `model.ParseDuration` stop there), so a stamp inside a millisecond may differ from a count of the
+ * whole window by one at the two ends of the window.
  */
 export function bucketGrid(fromMs: number, toMs: number, stepMs: number): BucketGrid {
   const offsetMs = (((1 - fromMs) % stepMs) + stepMs) % stepMs

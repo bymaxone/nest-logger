@@ -154,8 +154,8 @@ export class LogQueryService {
    *
    * One range query evaluates every bucket, so the buckets tile the window and sum to what
    * `countByLevel` returns for it. The edges are exact to the millisecond, which is the resolution of
-   * the entries the logger writes; an entry stamped inside the last millisecond before an edge counts
-   * with the bucket after it.
+   * the entries the logger writes; a stamp inside a millisecond may differ from `countByLevel` by one
+   * at the two ends of the window.
    *
    * @param params - The window, the filters of a count and the width of a bucket.
    * @returns Every bucket, zero-filled, and the entries with no level label apart.

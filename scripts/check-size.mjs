@@ -59,7 +59,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //     review cost 35 B: the backoff timer replaces the interval timer, a retry after `stop` is
 //     not armed, and a pointer cut inside an escape and a token cut by the look-ahead are both
 //     kept valid or censored.
-//   - 2026-12-15 — admin: 9,437 B -> 11,387 B budget, 11,357 B measured + 30, to be approved by the
+//   - 2026-12-15 — admin: 9,437 B -> 11,387 B budget, 11,357 B measured + 30, approved by the
 //     project manager. The bytes are the count over time (the bucket grid, the series reader and the
 //     range request), the count by event (the name grammar, the parser and the three queries), the
 //     tenant filter, the event name on entries and the option that turns names off.
