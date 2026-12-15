@@ -138,6 +138,13 @@ describe('a token whose header is not written compactly', () => {
     expect(scrubSecrets(`keyAgent-${JWT}`, C)).toBe('keyAgent-[X]')
   })
 
+  // The second header starts a whole group and the first one does not: the earlier one is the start.
+  it('censors from the first of two headers at different alignments', () => {
+    const header = Buffer.from('{"alg":0}').toString('base64url')
+
+    expect(scrubSecrets(`A${header}AAA${header}.e30.sig`, C)).toBe(`A${C}`)
+  })
+
   // Every JSON Web Token header names its algorithm, so what names none is not one.
   it.each(['{"typ":"x"}', '{ "algo":1}', 'alg {"a":1}'])(
     'leaves three parts whose first decodes to %j',
