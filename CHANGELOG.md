@@ -12,6 +12,10 @@ heading here.
 
 ## [Unreleased]
 
+### Added
+
+- `LoggerCapabilitiesContributor`, `BYMAX_LOGGER_CAPABILITIES`, `ILoggerCapabilityContribution` and `ILoggerCapabilityEntry`: the logger describes itself to the capability registry of `@bymax-one/nest-core` 1.8.3 or later, with eight fixed names (`logger`, `logger.http`, `logger.exceptions`, `logger.otel`, `logger.destinations`, `logger.ingest`, `logger.admin`, `logger.metrics`); only `logger.ingest` is public. The contract is restated locally, and nothing from `@bymax-one/nest-core` enters the server bundle. Measured brotli sizes: server 55,166 B, observability 1,986 B, admin 9,407 B, ingest 9,528 B.
+
 ## [1.7.0] - 2026-12-15
 
 ### Added
@@ -23,8 +27,6 @@ heading here.
 - The `bymax_logger_browser_batches_total`, `bymax_logger_browser_reports_total` and `bymax_logger_browser_web_vitals_total` counters of `LoggerMetricsContributor`.
 - `RESERVED_LOG_KEYS.BROWSER_ERROR_REPORTED`, `BROWSER_CONTRACT_VIOLATED`, `BROWSER_VITAL_MEASURED` and `BROWSER_INGEST_REFUSED`: the names are now reserved.
 - `LOGGER_ACCESS_LOG_EXCLUSIONS_TOKEN` and `isAcceptableCorrelationId`; in `./shared`, `LOGGER_BROWSER_INGEST_TALLY_TOKEN` and `IBrowserIngestTally`.
-
-- `LoggerCapabilitiesContributor`, `BYMAX_LOGGER_CAPABILITIES`, `ILoggerCapabilityContribution` and `ILoggerCapabilityEntry`: the logger describes itself to the capability registry of `@bymax-one/nest-core` 1.8.3 or later, with eight fixed names (`logger`, `logger.http`, `logger.exceptions`, `logger.otel`, `logger.destinations`, `logger.ingest`, `logger.admin`, `logger.metrics`); only `logger.ingest` is public. The contract is restated locally, and nothing from `@bymax-one/nest-core` enters the server bundle. Measured brotli sizes: server 55,166 B, observability 1,986 B, admin 9,407 B, ingest 9,528 B.
 
 ### Changed
 
