@@ -3,6 +3,7 @@
  *
  * Layer: server, tests. The ingest subpath.
  */
+import { GROWTH_LIMIT, growth } from '../../server/__tests__/growth'
 import { cleanLine, cleanStack, scrubSecrets } from './clean-text'
 
 const C = '[X]'
@@ -41,11 +42,7 @@ describe('scrubSecrets', () => {
   it.each(['?', 'a/?', '.eyJ', 'eyJ.', 'ey', 'ewog.', 'Bearer ', ':1'])(
     'takes a long run of %j in linear time',
     (part) => {
-      const started = performance.now()
-
-      scrubSecrets(part.repeat(100_000), C)
-
-      expect(performance.now() - started).toBeLessThan(500)
+      expect(growth((size) => scrubSecrets(part.repeat(size), C), 2_500)).toBeLessThan(GROWTH_LIMIT)
     }
   )
 })
@@ -188,12 +185,10 @@ describe('a token whose header is not written compactly', () => {
   it.each(['ey', 'e3t7', 'ICAg', 'eyAg', 'a='])(
     'looks for a header in 262,144 characters of %j in time',
     (part) => {
-      const value = `${part.repeat(Math.ceil(262_144 / part.length))}..`
-      const started = performance.now()
+      const value = (size: number): string => `${part.repeat(Math.ceil(size / part.length))}..`
 
-      expect(scrubSecrets(value, C)).toBe(value)
-
-      expect(performance.now() - started).toBeLessThan(500)
+      expect(scrubSecrets(value(262_144), C)).toBe(value(262_144))
+      expect(growth((size) => scrubSecrets(value(size), C), 6_554)).toBeLessThan(GROWTH_LIMIT)
     }
   )
 })

@@ -5,6 +5,7 @@
  *
  * Layer: server/utils, tests.
  */
+import { GROWTH_LIMIT, growth } from '../__tests__/growth'
 import {
   normalizeUrl,
   scrubSecretSegments,
@@ -12,78 +13,6 @@ import {
   withoutRequestSecrets,
   withoutRequestSecretsIfText
 } from './normalize-url.util'
-
-/** The input grows by this factor between the two sizes a growth check compares. */
-const SIZE_FACTOR = 40
-
-/**
- * The most the time may grow when the input grows by {@link SIZE_FACTOR}. Linear work grows by that
- * factor and quadratic work by its square (1600); the limit is the geometric middle of the two, so a
- * linear function can be several times slower than ideal and a quadratic one cannot pass.
- */
-const GROWTH_LIMIT = 253
-
-/** The shortest time a growth check divides by: a run this fast says nothing about the ratio. */
-const MIN_MEASURABLE_MS = 0.05
-
-/** Runs discarded at each size so the code has been compiled before it is timed. */
-const WARM_UP_RUNS = 2
-
-/** Timed runs at the two sizes; the least of them is the run the machine disturbed least. */
-const GROWTH_RUNS = 7
-
-/**
- * A quadratic function would take 1600 times as long at the large size, which hangs the test instead
- * of failing it, so a probe at this factor ends the check first.
- */
-const PROBE_FACTOR = 4
-
-/** Timed runs of the probe. */
-const PROBE_RUNS = 3
-
-/** The most the probe may grow: linear work grows by the probe factor (4) and quadratic work by 16. */
-const PROBE_LIMIT = 12
-
-/**
- * The least CPU time of `runs` timed runs of `work`, in milliseconds, after the warm-up runs. It is
- * the user plus system time this process spent, so time the scheduler gave to other processes while
- * the run waited is not counted, as it is in a wall-clock reading.
- */
-function leastCpuMs(work: () => void, runs: number): number {
-  for (let run = 0; run < WARM_UP_RUNS; run += 1) work()
-  let least = Number.POSITIVE_INFINITY
-  for (let run = 0; run < runs; run += 1) {
-    const started = process.cpuUsage()
-    work()
-    const spent = process.cpuUsage(started)
-    least = Math.min(least, (spent.user + spent.system) / 1000)
-  }
-  return least
-}
-
-/**
- * How many times more CPU time `work` takes on an input `SIZE_FACTOR` times larger, by the least of
- * several runs at each size. A ratio does not depend on how fast the machine is, which an absolute
- * time bound does, and CPU time, unlike a wall-clock reading, does not count the time other
- * processes took while the run waited. The small size is large enough that one run takes about 2 ms,
- * well above the clock's resolution.
- *
- * @param work - Does the work for an input of the given size.
- * @param size - The smaller size.
- * @returns The time at the larger size over the time at the smaller one.
- * @throws When the probe at `PROBE_FACTOR` times the smaller size already grows like quadratic work.
- */
-function growth(work: (size: number) => void, size: number): number {
-  const small = Math.max(
-    leastCpuMs(() => work(size), GROWTH_RUNS),
-    MIN_MEASURABLE_MS
-  )
-  const probe = leastCpuMs(() => work(size * PROBE_FACTOR), PROBE_RUNS) / small
-  if (probe > PROBE_LIMIT) {
-    throw new Error(`The work grew ${probe.toFixed(1)} times for ${PROBE_FACTOR} times the input`)
-  }
-  return leastCpuMs(() => work(size * SIZE_FACTOR), GROWTH_RUNS) / small
-}
 
 describe('normalizeUrl', () => {
   /*

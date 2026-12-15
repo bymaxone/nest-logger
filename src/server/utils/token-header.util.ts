@@ -33,16 +33,16 @@ function startAt(text: string, alignment: number): number {
  * @returns The index of the first character of the header.
  */
 export function tokenHeaderStart(part: string): number {
-  let offset = 0
-  // The decoder stops at a `=`, so what follows one is read on its own.
-  for (const piece of part.split('=')) {
+  // The decoder stops at a `=`, so what follows one is read on its own. Seven bytes, `{"alg":`,
+  // are the least that name an algorithm, and take ten characters.
+  const pieces = /[^=]{10,}/g
+  for (let piece = pieces.exec(part); piece !== null; piece = pieces.exec(part)) {
     let first = Infinity
     // A base64 group is four characters, so a header starts at one of four alignments.
     for (let alignment = 0; alignment !== 4; alignment++) {
-      first = Math.min(first, startAt(piece, alignment))
+      first = Math.min(first, startAt(piece[0], alignment))
     }
-    if (first !== Infinity) return offset + first
-    offset += piece.length + 1
+    if (first !== Infinity) return piece.index + first
   }
   return -1
 }
