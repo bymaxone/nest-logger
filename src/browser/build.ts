@@ -7,7 +7,7 @@
 import { WEB_VITAL_NAMES } from '@bymax-one/nest-logger/shared'
 import type { ClientReportKind } from '@bymax-one/nest-logger/shared'
 
-import { oneLine, stack } from './clean'
+import { oneLine, scrub, stack } from './clean'
 import type {
   BrowserContractViolationInput,
   BrowserErrorContext,
@@ -38,9 +38,9 @@ export function read(value: () => unknown): string {
   }
 }
 
-/** The text when it is one and fits, else nothing. */
+/** The text, scrubbed, when it is one and fits, else nothing. */
 function id(value: unknown): string | undefined {
-  return typeof value === 'string' && value.length <= 128 ? value : undefined
+  return typeof value === 'string' && value.length <= 128 ? scrub(value) : undefined
 }
 
 /** A path without its query and fragment, on one line and cut. */
