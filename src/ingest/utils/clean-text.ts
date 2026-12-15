@@ -23,8 +23,8 @@ const BEARER = /(bearer\s+)[^\s"'`<>]+/gi
 
 /**
  * The URL with its query and fragment replaced, or the run as it is when it is no URL. Nothing of
- * what follows the censor is kept but the parenthesis of a stack frame: a frame's line and column
- * and a value's own digits are the same bytes, and the first cannot be told from the second.
+ * what follows the censor is kept: a frame's line, column and parenthesis are the same bytes as a
+ * value's own tail, and the first cannot be told from the second.
  */
 function withoutQuery(run: string, censor: string): string {
   const start = run.search(/[?#]/)
@@ -33,7 +33,7 @@ function withoutQuery(run: string, censor: string): string {
   const rest = run.slice(start + 1)
   // A question mark in prose is followed by nothing, or names no path and no parameter.
   if (rest === '' || !(before.includes('/') || rest.includes('='))) return run
-  return `${before}${censor}${rest.endsWith(')') ? ')' : ''}`
+  return `${before}${censor}`
 }
 
 /**

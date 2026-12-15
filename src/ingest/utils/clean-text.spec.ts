@@ -28,7 +28,7 @@ describe('scrubSecrets', () => {
     ['https://a.example/p#frag', 'https://a.example/p[X]'],
     ['/reset?abc', '/reset[X]'],
     ['q?key=1', 'q[X]'],
-    ['at run (https://a.example/a.js?v=9:12:34)', 'at run (https://a.example/a.js[X])'],
+    ['at run (https://a.example/a.js?v=9:12:34)', 'at run (https://a.example/a.js[X]'],
     ['"/a?b=1"<>/c?d=2', '"/a[X]"<>/c[X]'],
     [`token ${JWT} end`, 'token [X] end'],
     [`Token=${JWT}`, 'Token=[X]'],
@@ -219,7 +219,7 @@ describe('what follows a censored query', () => {
     expect(scrubSecrets(input, C)).toBe(output)
   })
 
-  it('keeps no run of three characters of a value, whatever follows it', () => {
+  it('keeps nothing of a value, and what follows the censor is a constant', () => {
     const alphabet = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', ':', ')', '#', 'k', 'z']
     let seed = 20_260_615
     const next = (): number => {
@@ -227,11 +227,26 @@ describe('what follows a censored query', () => {
 
       return seed
     }
-    for (let round = 0; round < 3000; round += 1) {
+    const value = (): string => {
       const length = 3 + (next() % 12)
       let secret = ''
       for (let at = 0; at < length; at += 1) secret += alphabet[next() % alphabet.length]
+
+      return secret
+    }
+    for (let round = 0; round < 3000; round += 1) {
+      const secret = value()
+      const other = value()
       const shapes = [`?p=${secret}`, `?${secret}=1`, `#${secret}`, `?a=1&p=${secret}`]
+      const otherShapes = [`?p=${other}`, `?${other}=1`, `#${other}`, `?a=1&p=${other}`]
+      for (const [at, shape] of shapes.entries()) {
+        // What follows the censor is a constant: two values of one shape leave the same text.
+        for (const tail of ['', ')', ':12:34)', `${other})`]) {
+          expect(scrubSecrets(`at f (https://a.example/a.js${shape}${tail}`, C)).toBe(
+            scrubSecrets(`at f (https://a.example/a.js${otherShapes[at]}${tail}`, C)
+          )
+        }
+      }
       for (const shape of shapes) {
         const out = scrubSecrets(`at f (https://a.example/a.js${shape}:12:34)`, C)
         for (let at = 0; at + 3 <= secret.length; at += 1) {
