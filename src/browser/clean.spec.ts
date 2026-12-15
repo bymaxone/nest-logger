@@ -104,6 +104,39 @@ describe('oneLine of a text longer than it looks at', () => {
   })
 })
 
+describe('what the server would still recognise after a cut', () => {
+  // A header written with a space or a line break in it does not start with `eyJ`, and a control
+  // inside `eyJ` hides it until the control is gone; the server finds both, and the cut must not
+  // leave it a header and a payload with no second dot.
+  const payload = 'b'.repeat(1_600)
+  const spaced = `${Buffer.from('{\n"alg":"HS256"}').toString('base64url')}.${payload}.c2ln`
+  const split = `eyJ\u0000hbGciOiJIUzI1NiJ9.${payload}.c2ln`
+
+  // The header with a break in it is cut by the look-ahead, so the stack ends there; the token with a
+  // control in it ends inside the look-ahead, so the next line is read and kept.
+  it.each([
+    ['a header with a line break in it', spaced, 'Error: [REDACTED]'],
+    ['a control inside eyJ', split, 'Error: [REDACTED]\n    at f']
+  ])('censors a token cut before its second dot: %s', (_case, token, lines) => {
+    expect(oneLine(`Error: ${token}`, 1_024)).toBe('Error: [REDACTED]')
+    expect(stack(`Error: ${token}\n    at f`, 50, 1_024)).toBe(lines)
+  })
+
+  it('censors a token whose control is removed before the scrub looks for it', () => {
+    expect(oneLine(`t=eyJ\u0000hbGciOiJIUzI1NiJ9.${'p'.repeat(20)}.${'s'.repeat(20)}`, 200)).toBe(
+      't=[REDACTED]'
+    )
+  })
+
+  it('censors the dotted run a cut leaves at the end, not a run that is whole', () => {
+    expect(oneLine(`see ${'x'.repeat(20)}.${'y'.repeat(20)}`, 30)).toBe('see [REDACTED]')
+    expect(oneLine(`see ${'x'.repeat(20)}.${'y'.repeat(20)} end`, 100)).toBe(
+      `see ${'x'.repeat(20)}.${'y'.repeat(20)} end`
+    )
+    expect(oneLine(`see ${'x'.repeat(40)}`, 30)).toBe(`see ${'x'.repeat(26)}`)
+  })
+})
+
 describe('stack', () => {
   it('censors a token whose second dot lies past the look-ahead', () => {
     const token = `eyJa.${'b'.repeat(40_000)}.c`

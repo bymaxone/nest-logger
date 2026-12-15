@@ -55,8 +55,28 @@ export function cut(value: string, max: number): string {
 }
 
 /**
- * One line of text: scrubbed, then freed of controls, then cut. The order matters: a cut first could
- * split a secret past its pattern, and a control removed first could join two words into one.
+ * Cuts to a length and, when it cut, censors the dotted run the cut left at the end. A token whose
+ * header the scrub does not know, such as one with a space in it, is still a header and a payload
+ * with no second dot once cut, and the server cannot tell it from a file name; a run of this
+ * shape at the end of a cut text is lost, which costs a word and not a secret.
+ *
+ * @param value - The text, after the scrub.
+ * @param max - The most characters kept.
+ * @param open - Whether the text already ends where the original went on.
+ * @returns The text, at most `max` long.
+ */
+function close(value: string, max: number, open: boolean): string {
+  const kept = cut(value, max)
+  return open || value.length > max
+    ? kept.replace(/[\w.+/=-]+/g, (run, at: number) =>
+        at + run.length === kept.length && run.includes('.') ? CENSOR : run
+      )
+    : kept
+}
+
+/**
+ * One line of text: freed of controls, then scrubbed, then cut. The order is the server's: a secret
+ * a control split is seen once the control is gone, and a cut first could split one past its pattern.
  *
  * @param value - The text.
  * @param max - The most characters kept.
@@ -64,11 +84,12 @@ export function cut(value: string, max: number): string {
  */
 export function oneLine(value: string, max: number): string {
   const head = value.slice(0, max * 4)
-  return cut(plain(scrub(head.length < value.length ? `${head}..` : head)), max)
+  const open = head.length < value.length
+  return close(scrub(plain(open ? `${head}..` : head)), max, open)
 }
 
 /**
- * A stack: its lines kept, each cleaned as {@link line} is, at most `lines` of them and `max`
+ * A stack: its lines kept, each cleaned as {@link oneLine} is, at most `lines` of them and `max`
  * characters in all.
  *
  * @param value - The stack.
@@ -78,8 +99,11 @@ export function oneLine(value: string, max: number): string {
  */
 export function stack(value: string, lines: number, max: number): string {
   const head = value.slice(0, max * 4)
-  const kept = scrub(head.length < value.length ? `${head}..` : head)
+  const open = head.length < value.length
+  const kept = (open ? `${head}..` : head)
     .split('\n')
     .slice(0, lines)
-  return cut(kept.map(plain).join('\n'), max)
+    .map((line) => scrub(plain(line)))
+    .join('\n')
+  return close(kept, max, open)
 }

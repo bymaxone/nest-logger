@@ -1070,7 +1070,7 @@ A client is the address your framework reports (for IPv6, its /64), hashed with 
 | `BROWSER_VITAL_MEASURED`    | info          | `Browser web vital measured`                         |
 | `BROWSER_INGEST_REFUSED`    | warn          | `Browser report batch refused`, at most one a second |
 
-Messages and keys are constants. Text from the browser appears only as values under `browser`, on one line (a stack keeps its lines), with bearer tokens, JSON Web Tokens and URL queries and fragments replaced by the censor. **This is not a guarantee that no secret or personal data arrives**: an error message is free text. A JSON Web Token is recognised by a header that starts `eyJ` or names `alg`, so one that spells `alg` with an escape (`\u0061lg`) and does not start `eyJ` is missed. An identifier that does not pass its rule is left out.
+Messages and keys are constants. Text from the browser appears only as values under `browser`, on one line (a stack keeps its lines), with bearer tokens, JSON Web Tokens and URL queries and fragments replaced by the censor. **This is not a guarantee that no secret or personal data arrives**: an error message is free text. A JSON Web Token is recognised by a header that starts `eyJ` or names `alg`, so one that spells `alg` with an escape (`\u0061lg`) and does not start `eyJ` is missed on the page, and the server still finds it unless the page cut it; so when the page cuts a text, it also censors the dotted run the cut leaves at the end, which can take a file name with it. An identifier that does not pass its rule is left out.
 
 `userId` and `tenantId` are the ones of `caller`, and absent without one. Those of the request context, such as a tenant taken from `x-tenant-id`, are not written on these entries.
 
@@ -1119,7 +1119,7 @@ Also exported: `IBrowserIngestLimiter` with `BrowserIngestLimitRequest` and `Bro
 
 ### In the page
 
-`@bymax-one/nest-logger/browser` is the client of the route above. It has no dependency, imports nothing from Node and from NestJS, and weighs 2,139 B minified and brotli-compressed, above the 2 KB target. The checks that keep a malformed report from getting its whole batch refused stay, because the server refuses a batch for one bad field and the page never resends a refused batch.
+`@bymax-one/nest-logger/browser` is the client of the route above. It has no dependency, imports nothing from Node and from NestJS, and weighs 2,215 B minified and brotli-compressed, above the 2 KB target. The checks that keep a malformed report from getting its whole batch refused stay, because the server refuses a batch for one bad field and the page never resends a refused batch.
 
 ```typescript
 import { createBrowserReporter } from '@bymax-one/nest-logger/browser'
