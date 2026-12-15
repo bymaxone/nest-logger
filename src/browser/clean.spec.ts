@@ -128,6 +128,12 @@ describe('what the server would still recognise after a cut', () => {
     )
   })
 
+  it('never returns more than the limit, though the censor is longer than the run it replaces', () => {
+    expect(oneLine(`${'m'.repeat(1_019)} a.bx tail`, 1_024)).toHaveLength(1_024)
+    expect(oneLine(`${'x'.repeat(60)} a.b tail more`, 64).length).toBeLessThanOrEqual(64)
+    expect(stack(`${'x'.repeat(60)} a.b tail more`, 50, 64).length).toBeLessThanOrEqual(64)
+  })
+
   it('censors the dotted run a cut leaves at the end, not a run that is whole', () => {
     expect(oneLine(`see ${'x'.repeat(20)}.${'y'.repeat(20)}`, 30)).toBe('see [REDACTED]')
     expect(oneLine(`see ${'x'.repeat(20)}.${'y'.repeat(20)} end`, 100)).toBe(

@@ -33,6 +33,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
+//   - 2026-12-15 — browser: 2,200 B real -> 2,230 B budget, measured + 30. The cut that follows the
+//     censor of a trailing run keeps a text within its limit (the encoder found 15 B back).
 //   - 2026-12-15 — browser: 2,215 B real -> 2,245 B budget, measured + 30. The page cleans a text in
 //     the server's order (controls, then the scrub) and censors the dotted run a cut leaves at the
 //     end, so a token the scrub does not know is not left a header and a payload with no second dot
@@ -574,7 +576,7 @@ const BUDGETS = [
   { name: 'loki (destination)', path: 'dist/loki/index.mjs', brotli: 3_640 },
   { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 9_384 },
   { name: 'ingest (browser reports)', path: 'dist/ingest/index.mjs', brotli: 9_527 },
-  { name: 'browser (reporter)', path: 'dist/browser/index.mjs', brotli: 2_245 }
+  { name: 'browser (reporter)', path: 'dist/browser/index.mjs', brotli: 2_230 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

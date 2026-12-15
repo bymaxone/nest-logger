@@ -63,13 +63,16 @@ export function cut(value: string, max: number): string {
  * @param value - The text, after the scrub.
  * @param max - The most characters kept.
  * @param open - Whether the text already ends where the original went on.
- * @returns The text, at most `max` long.
+ * @returns The text, at most `max` long: the censor can be longer than the run it replaces.
  */
 function close(value: string, max: number, open: boolean): string {
   const kept = cut(value, max)
   return open || value.length > max
-    ? kept.replace(/[\w.+/=-]+/g, (run, at: number) =>
-        at + run.length === kept.length && run.includes('.') ? CENSOR : run
+    ? cut(
+        kept.replace(/[\w.+/=-]+/g, (run, at: number) =>
+          at + run.length === kept.length && run.includes('.') ? CENSOR : run
+        ),
+        max
       )
     : kept
 }

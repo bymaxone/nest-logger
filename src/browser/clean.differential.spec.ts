@@ -77,6 +77,8 @@ describe('the page cleans text so that the server leaves no token prefix of it',
       const { given, header, payload } = token(random)
       const cap = CAPS[Math.floor(random() * CAPS.length)] ?? 64
       const value = around(random, given, cap)
+      const sent = [oneLine(value, cap), stack(`${value}\n    at f`, 50, cap)]
+      if (sent.some((out) => out.length > cap)) leaks.push(`over cap=${cap} case=${each}`)
       const seen = [
         ['oneLine', cleanLine(oneLine(value, cap), '[REDACTED]')],
         ['stack', cleanLine(stack(`${value}\n    at f`, 50, cap), '[REDACTED]')]
@@ -88,5 +90,17 @@ describe('the page cleans text so that the server leaves no token prefix of it',
       }
     }
     expect(leaks).toEqual([])
+  })
+
+  it('never sends more than the limit, wherever the cut lands on a short dotted run', () => {
+    const over: string[] = []
+    for (const cap of CAPS) {
+      for (let offset = 0; offset <= 14; offset++) {
+        const value = `${'m'.repeat(cap - offset)} a.bxy.z tail`
+        const sent = [oneLine(value, cap), stack(`${value}\n    at f`, 50, cap)]
+        if (sent.some((out) => out.length > cap)) over.push(`cap=${cap} offset=${offset}`)
+      }
+    }
+    expect(over).toEqual([])
   })
 })
