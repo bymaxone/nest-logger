@@ -45,6 +45,10 @@
       "types": "./dist/ingest/index.d.ts",
       "default": "./dist/ingest/index.mjs"
     },
+    "./browser": {
+      "types": "./dist/browser/index.d.ts",
+      "default": "./dist/browser/index.mjs"
+    },
     "./package.json": "./package.json"
   },
   "main": "./dist/server/index.mjs",
@@ -53,6 +57,7 @@
     "bench": "node --expose-gc --import tsx bench/throughput.bench.ts",
     "build": "pnpm clean && tsup",
     "check:exports": "attw --pack . --profile esm-only",
+    "check:browser": "node scripts/check-browser-bundle.mjs",
     "check:api": "node scripts/check-api-surface.mjs",
     "check:docs": "node scripts/check-doc-snippets.mjs",
     "check:mutants": "node scripts/check-mutation-directives.mjs",
@@ -83,7 +88,7 @@
     "test:cov:all": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.coverage.config.ts --coverage",
     "test:e2e": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.e2e.config.ts",
     "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json && tsc --noEmit -p tsconfig.bench.json"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json && tsc --noEmit -p tsconfig.browser.json && tsc --noEmit -p tsconfig.bench.json"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs,cjs}": [

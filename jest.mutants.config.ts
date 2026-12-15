@@ -24,7 +24,8 @@ const config: Config = {
     '^@bymax-one/nest-logger/observability$': '<rootDir>/observability/index.ts',
     '^@bymax-one/nest-logger/loki$': '<rootDir>/loki/index.ts',
     '^@bymax-one/nest-logger/admin$': '<rootDir>/admin/index.ts',
-    '^@bymax-one/nest-logger/ingest$': '<rootDir>/ingest/index.ts'
+    '^@bymax-one/nest-logger/ingest$': '<rootDir>/ingest/index.ts',
+    '^@bymax-one/nest-logger/browser$': '<rootDir>/browser/index.ts'
   },
   transform: {
     '^.+\\.ts$': ['ts-jest', { tsconfig: '<rootDir>/../tsconfig.jest.json', diagnostics: false }]

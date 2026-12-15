@@ -24,7 +24,8 @@ const BARRELS: Readonly<Record<string, string>> = {
   './observability': 'src/observability/index.ts',
   './loki': 'src/loki/index.ts',
   './admin': 'src/admin/index.ts',
-  './ingest': 'src/ingest/index.ts'
+  './ingest': 'src/ingest/index.ts',
+  './browser': 'src/browser/index.ts'
 }
 
 /** The public subpaths named by `package.json`, apart from the manifest itself. */

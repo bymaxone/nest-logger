@@ -33,6 +33,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
+//   - 2026-12-15 — browser (new): 2,123 B real -> 2,151 B budget, 2,121 measured + 30, as ruled by the
+//     project manager (DEC-403). The issue's target was 2 KB; the input checks that keep a
+//     malformed report from getting its whole batch refused cost the difference. The subpath is
+//     minified, since it is the only one that reaches a page.
 //   - 2026-12-15 — ingest: 9,497 B real -> 9,527 B budget, measured + 30. A long part is cut at its
 //     `=` with `indexOf` and not with a pattern, which a regex cannot do on millions of characters.
 //   - 2026-12-15 — ingest: 9,463 B real -> 9,493 B budget, and server: 54,615 B real ->
@@ -552,7 +556,8 @@ const BUDGETS = [
   },
   { name: 'loki (destination)', path: 'dist/loki/index.mjs', brotli: 3_640 },
   { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 9_384 },
-  { name: 'ingest (browser reports)', path: 'dist/ingest/index.mjs', brotli: 9_527 }
+  { name: 'ingest (browser reports)', path: 'dist/ingest/index.mjs', brotli: 9_527 },
+  { name: 'browser (reporter)', path: 'dist/browser/index.mjs', brotli: 2_151 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

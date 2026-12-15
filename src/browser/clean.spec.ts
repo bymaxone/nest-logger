@@ -1,0 +1,95 @@
+/**
+ * What the browser text cleaning removes and keeps, in what order, and that it stays linear.
+ *
+ * Layer: browser, tests.
+ */
+import { cut, oneLine, plain, scrub, stack } from './clean'
+
+const JWT = ['eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiJ1In0', 'c2lnbmF0dXJl'].join('.')
+
+describe('scrub', () => {
+  it.each([
+    ['GET https://a.example/p?token=1 failed', 'GET https://a.example/p[REDACTED] failed'],
+    ['see /reset#frag', 'see /reset[REDACTED]'],
+    ['Authorization: Bearer abc.def', 'Authorization: Bearer [REDACTED]'],
+    ['authorization: BEARER   abc', 'authorization: BEARER   [REDACTED]'],
+    [`token ${JWT} sent`, 'token [REDACTED] sent'],
+    [`value=${JWT}`, 'value=[REDACTED]'],
+    ['plain text stays', 'plain text stays'],
+    ['two eyJ parts.only', 'two eyJ parts.only']
+  ])('%j becomes %j', (input, output) => {
+    expect(scrub(input)).toBe(output)
+  })
+
+  it('treats a token that follows a dotless eyJ run as one token', () => {
+    expect(scrub(`eyJx ${JWT}`)).toBe('eyJx [REDACTED]')
+  })
+
+  it.each([
+    ['eyJ'.repeat(90_000)],
+    [`${'eyJ.'.repeat(60_000)}x`],
+    ['bearer '.repeat(40_000)],
+    ['?'.repeat(250_000)],
+    ['a?'.repeat(125_000)]
+  ])('scans %# of 250,000 characters in linear time', (text) => {
+    const started = process.hrtime.bigint()
+    scrub(text)
+    expect(Number(process.hrtime.bigint() - started) / 1e6).toBeLessThan(1000)
+  })
+})
+
+describe('plain', () => {
+  it('makes a break a space and removes the other controls', () => {
+    expect(plain('a\nb\rc\td e\u0085f\u0000g‮h\u007fi')).toBe('a b c d e fghi')
+  })
+})
+
+describe('cut', () => {
+  it('keeps at most max units', () => {
+    expect(cut('abcdef', 3)).toBe('abc')
+  })
+
+  it('never leaves half of a surrogate pair', () => {
+    expect(cut('ab\u{1F600}', 3)).toBe('ab')
+    expect(cut('ab\u{1F600}', 4)).toBe('ab\u{1F600}')
+  })
+})
+
+describe('oneLine', () => {
+  it('scrubs before it cuts, so a cut cannot split a secret past its pattern', () => {
+    const text = `${'x'.repeat(2)} Bearer ${'s'.repeat(500)}`
+    expect(oneLine(text, 20)).toBe('xx Bearer [REDACTED]'.slice(0, 20))
+    expect(oneLine(text, 20)).not.toContain('sss')
+  })
+
+  it('scrubs a token whose second dot lies beyond the cut, which the cut part alone would not show', () => {
+    const token = `eyJhbGciOiJIUzI1NiJ9.${'p'.repeat(40)}.${'s'.repeat(40)}`
+
+    expect(oneLine(`t=${token}`, 30)).toBe('t=[REDACTED]')
+  })
+
+  it('removes controls after the scrub, so a break cannot hide a secret from it', () => {
+    expect(oneLine('a\nhttps://x/p?t=1', 100)).toBe('a https://x/p[REDACTED]')
+  })
+
+  it('looks at no more than four times the limit of a long text', () => {
+    expect(oneLine('é'.repeat(1_000_000), 10)).toBe('é'.repeat(10))
+  })
+})
+
+describe('stack', () => {
+  it('keeps the first lines, each cleaned', () => {
+    const lines = Array.from({ length: 60 }, (_, at) => `at f${at} (https://x/y.js?v=${at}:1:1)`)
+    const result = stack(lines.join('\n'), 50, 8192).split('\n')
+    expect(result).toHaveLength(50)
+    expect(result[0]).toBe('at f0 (https://x/y.js[REDACTED]')
+  })
+
+  it('cuts to the character limit after the scrub', () => {
+    expect(stack(`${'a'.repeat(100)}\nb`, 50, 10)).toBe('a'.repeat(10))
+  })
+
+  it('removes a control inside a line and keeps the line break itself', () => {
+    expect(stack('a\u0000b\nc\r', 50, 100)).toBe('ab\nc ')
+  })
+})
