@@ -102,4 +102,12 @@ describe('readBody', () => {
 
     await expect(read).resolves.toEqual({ body: undefined, bytes: Number.NaN })
   })
+
+  it('reads a body whose declared length is exactly the limit', async () => {
+    const req = incoming({ 'content-length': '4' })
+    const read = readBody(req, 4)
+    req.end('abcd')
+
+    await expect(read).resolves.toEqual({ body: Buffer.from('abcd'), bytes: 4 })
+  })
 })

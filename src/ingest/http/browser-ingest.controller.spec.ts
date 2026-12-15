@@ -124,4 +124,20 @@ describe('BrowserIngestController', () => {
     expect(res.statusCode).toBe(500)
     expect(end).toHaveBeenCalledWith()
   })
+
+  it.each([
+    ['too_large', 413, { Connection: 'close' }],
+    ['invalid', 400, {}]
+  ])(
+    'closes the connection of a %s answer only when its body is left',
+    async (outcome, status, sent) => {
+      admit.mockResolvedValue({ outcome, accepted: 0, dropped: 0 })
+      const { res, headers } = answer()
+
+      await controller.receive(incoming({}), res)
+
+      expect(res.statusCode).toBe(status)
+      expect(headers).toEqual(sent)
+    }
+  )
 })

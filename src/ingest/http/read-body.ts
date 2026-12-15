@@ -20,11 +20,6 @@ export interface ReadBody {
   readonly bytes: number
 }
 
-function declaredLength(req: IngestRequest): number {
-  const header = req.headers['content-length']
-  return header === undefined ? Number.NaN : Number(header)
-}
-
 function readStream(req: IngestRequest, limit: number): Promise<ReadBody> {
   return new Promise((resolve) => {
     const chunks: Buffer[] = []
@@ -35,9 +30,8 @@ function readStream(req: IngestRequest, limit: number): Promise<ReadBody> {
         chunks.push(chunk)
         return
       }
-      // The rest is discarded as it arrives.
+      // The rest is discarded as it arrives: without the listener the stream stays flowing.
       req.off('data', onData)
-      req.resume()
       resolve({ body: undefined, bytes })
     }
     const unreadable = (): void => {
@@ -65,7 +59,7 @@ function parsedSize(req: IngestRequest, declared: number): number {
  * @param limit - The most bytes read.
  */
 export async function readBody(req: IngestRequest, limit: number): Promise<ReadBody> {
-  const declared = declaredLength(req)
+  const declared = Number(req.headers['content-length'])
   if (declared > limit) {
     req.resume()
     return { body: undefined, bytes: declared }

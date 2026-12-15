@@ -17,7 +17,7 @@ interface Seen {
 
 /** What makes two error reports the same error. */
 function fingerprint(release: string, report: ClientErrorReport): string {
-  const frame = (report.stack ?? '').split('\n', 1).join('')
+  const frame = report.stack?.split('\n', 1)
   return createHash('sha256')
     .update(JSON.stringify([release, report.name, report.message, frame]))
     .digest('base64')

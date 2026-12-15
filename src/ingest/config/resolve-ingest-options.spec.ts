@@ -123,4 +123,12 @@ describe('resolveIngestOptions', () => {
     expect(Object.isFrozen(resolved)).toBe(true)
     expect(resolved).toMatchObject({ controller: true, path: 'telemetry/browser' })
   })
+
+  it('refuses a list of origins with one that is none, under the name of its error', () => {
+    const resolve = () => resolveIngestOptions({ allowedOrigins: ['https://a.example', 'nope'] })
+
+    expect(resolve).toThrow(
+      expect.objectContaining({ name: 'InvalidLoggerIngestOptionError' }) as Error
+    )
+  })
 })

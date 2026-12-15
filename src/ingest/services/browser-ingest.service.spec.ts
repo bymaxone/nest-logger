@@ -619,3 +619,35 @@ describe('what is dropped from an accepted batch', () => {
     expect(tally.batchTotal('accepted')).toBe(1)
   })
 })
+
+describe('the edges of the budgets', () => {
+  it('reads a body of exactly the most bytes', async () => {
+    const { service } = await start({ maxBodyBytes: 1024 })
+    const input = request(batch(errorReport()))
+    const padded = `${input.body as string}${' '.repeat(1024 - input.bodyBytes)}`
+
+    await expect(service.ingest(request(padded))).resolves.toMatchObject({ outcome: 'accepted' })
+  })
+
+  it('6: names a wait of one second as the limiter gave it', async () => {
+    const { service } = await start({
+      clientKeySecret: SECRET_KEY,
+      limiter: { consume: () => ({ allowed: false, retryAfterSeconds: 1 }) }
+    })
+
+    await expect(service.ingest(request(batch(errorReport())))).resolves.toMatchObject({
+      retryAfterSeconds: 1
+    })
+  })
+
+  it('stays silent about one client for a minute after warning of it', async () => {
+    const { service, capture } = await start()
+    const refused = () => service.ingest(request('{'))
+
+    await refused()
+    jest.advanceTimersByTime(2000)
+    await refused()
+
+    expect(capture.entries(REFUSED)).toHaveLength(1)
+  })
+})

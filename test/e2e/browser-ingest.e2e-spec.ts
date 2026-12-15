@@ -173,6 +173,12 @@ describe.each<[string, Wiring, string, string]>([
     { accessLogMiddleware: true, prefix: 'api', versioning: true },
     '/api/client-reports',
     '/api/v1/ping'
+  ],
+  [
+    'the interceptor under a prefix with doubled slashes',
+    { accessLogMiddleware: false, prefix: '//api//' },
+    '//api//client-reports',
+    '//api//ping'
   ]
 ])('the ingest route with %s', (_name, wiring, route, other) => {
   let running: Running

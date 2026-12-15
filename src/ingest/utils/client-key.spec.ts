@@ -3,6 +3,8 @@
  *
  * Layer: server, tests. The ingest subpath.
  */
+import { createHmac } from 'node:crypto'
+
 import { clientKey } from './client-key'
 
 const secret = Buffer.alloc(32, 7)
@@ -45,5 +47,24 @@ describe('clientKey', () => {
 
   it.each(['', 'not-an-address', undefined, 7])('gives %j the key of the unreadable', (ip) => {
     expect(key(ip)).toBe(key('unknown'))
+  })
+
+  it.each([
+    ['::1', '0:0:0:0:0:0:0:1'],
+    ['1::4:5:6:7:8', '1:0:0:4::'],
+    ['1::5:6:7:192.0.2.1', '1:0:0:5::'],
+    ['fe80::1%en0', 'fe80::1']
+  ])('places the groups of %s as those of %s', (first, second) => {
+    expect(key(first)).toBe(key(second))
+  })
+
+  it('keeps the groups of the /64 apart from one another', () => {
+    expect(key('1:23::')).not.toBe(key('12:3::'))
+  })
+
+  it('hashes one word for every unreadable address', () => {
+    const expected = createHmac('sha256', secret).update('unknown').digest('hex').slice(0, 32)
+
+    expect(key('not-an-address')).toBe(expected)
   })
 })

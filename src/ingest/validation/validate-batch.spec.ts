@@ -126,4 +126,8 @@ describe('readBatch', () => {
   ])('takes %s', (_case, report) => {
     expect(one(report)).toBe(true)
   })
+
+  it('takes the first day of the first month', () => {
+    expect(one(errorReport({ occurredAt: '2026-01-01T00:00:00.000Z' }))).toBe(true)
+  })
 })

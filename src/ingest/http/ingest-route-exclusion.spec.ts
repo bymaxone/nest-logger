@@ -107,4 +107,24 @@ describe('IngestRouteExclusion', () => {
 
     expect(() => exclusion.onModuleInit()).toThrow('registered twice with different paths')
   })
+
+  it.each([
+    ['//api/v1//', '//api/v1//client-reports', '/api/v1/client-reports'],
+    ['api//', '/api//client-reports', '/api/client-reports'],
+    ['//api', '//api/client-reports', '/api/client-reports'],
+    ['/', '/client-reports', '//client-reports']
+  ])('17: joins the prefix "%s" as NestJS does', (prefix, served, other) => {
+    const application = new ApplicationConfig()
+    const exclusion = registered(application)
+
+    application.setGlobalPrefix(prefix)
+
+    expect(exclusion.excludes('POST', served)).toBe(true)
+    expect(exclusion.excludes('POST', other)).toBe(false)
+  })
+
+  // Express folds no other letter onto an ASCII one: a long s is not an s.
+  it('17: does not take a long s for the s of the route', () => {
+    expect(registered(new ApplicationConfig()).excludes('POST', '/client-reportſ')).toBe(false)
+  })
 })

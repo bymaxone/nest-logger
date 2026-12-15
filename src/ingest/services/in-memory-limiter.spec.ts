@@ -59,4 +59,14 @@ describe('InMemoryIngestLimiter', () => {
 
     expect(spend(limiter, 'first', 3)).toEqual({ allowed: true })
   })
+
+  it('18: holds two budgets for each of 10000 clients', () => {
+    const limiter = new InMemoryIngestLimiter()
+    spend(limiter, 'first', 3)
+    for (let index = 1; index < INGEST_LIMITS.clientKeys * 2; index += 1) {
+      spend(limiter, `client-${index}`, 1)
+    }
+
+    expect(spend(limiter, 'first', 1)).toMatchObject({ allowed: false })
+  })
 })

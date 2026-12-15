@@ -87,3 +87,17 @@ describe('cleanStack', () => {
     expect(cleanStack(stack, C, limits).stack).toBe(`${'a'.repeat(30)} [X]`)
   })
 })
+
+describe('what only looks like a secret', () => {
+  it.each(['key=value?yes', 'a=?x', 'see a/b?', 'a.eyJ.b'])('leaves %s', (input) => {
+    expect(scrubSecrets(input, C)).toBe(input)
+  })
+
+  it('keeps what stands before a token in its own segment', () => {
+    expect(scrubSecrets(`sess-${JWT}`, C)).toBe('sess-[X]')
+  })
+
+  it('makes a space of a carriage return inside a line of a stack', () => {
+    expect(cleanStack('a\rb\r\nc', C, { stackLines: 9, stackLength: 99 }).stack).toBe('a b\nc')
+  })
+})

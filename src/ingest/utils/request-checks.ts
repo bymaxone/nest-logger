@@ -17,7 +17,7 @@ const HOST = /^[A-Za-z0-9.\-_[\]:]+$/
  * @returns `true` for JSON and plain text, with or without parameters.
  */
 export function isReadableMediaType(contentType: string | undefined): boolean {
-  const type = (contentType ?? '').split(';', 1).join('')
+  const type = String(contentType?.split(';', 1))
   return MEDIA_TYPES.includes(type.trim().toLowerCase())
 }
 

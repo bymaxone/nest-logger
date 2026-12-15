@@ -594,4 +594,26 @@ describe('HttpLoggingInterceptor unit', () => {
     expect(recorded).toBeInstanceOf(Error)
     expect(recorded?.message).toBe('plain string')
   })
+
+  it.each([
+    [true, 0],
+    [false, 2]
+  ])('logs a route that is excluded=%s by the service %i times', async (excluded, times) => {
+    const info = jest.fn()
+    const excludes = jest.fn(() => excluded)
+    const interceptor = new HttpLoggingInterceptor(
+      { info, warnStructured: jest.fn(), errorStructured: jest.fn() } as never,
+      { http: { excludePaths: [] } } as never,
+      { excludes } as never
+    )
+
+    await new Promise<void>((resolve) => {
+      interceptor.intercept(makeCtx(200), tracked(() => of(undefined)).handler).subscribe({
+        complete: resolve
+      })
+    })
+
+    expect(excludes).toHaveBeenCalledWith('GET', '/probe')
+    expect(info).toHaveBeenCalledTimes(times)
+  })
 })

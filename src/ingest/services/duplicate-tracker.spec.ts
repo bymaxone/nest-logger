@@ -68,4 +68,15 @@ describe('DuplicateTracker', () => {
 
     expect(tracker.isExcess('c', '1', report())).toBe(false)
   })
+
+  it('tells apart two stacks whose first lines differ past their first character', () => {
+    const tracker = new DuplicateTracker(10, 1)
+    tracker.isExcess('c', '1', report({ stack: 'Error: one\n    at a' }))
+
+    expect(tracker.isExcess('c', '1', report({ stack: 'Error: two\n    at a' }))).toBe(false)
+  })
+
+  it('counts nothing with a window of zero', () => {
+    expect(new DuplicateTracker(0, 0).isExcess('c', '1', report())).toBe(false)
+  })
 })

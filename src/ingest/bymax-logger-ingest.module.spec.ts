@@ -140,4 +140,22 @@ describe('BymaxLoggerIngestModule', () => {
     })
     await ref.close()
   })
+
+  it('moves no route when it mounts none', () => {
+    BymaxLoggerIngestModule.forRoot({ controller: true, path: 'kept' })
+    BymaxLoggerIngestModule.forRoot({ path: 'other' })
+
+    expect(BrowserIngestController.mountedAt).toBe('kept')
+  })
+
+  it('mounts the route asked of the async registration, before its factory runs', () => {
+    const registered = BymaxLoggerIngestModule.forRootAsync({
+      controller: true,
+      path: 'later',
+      useFactory: () => ({})
+    })
+
+    expect(registered.controllers).toEqual([BrowserIngestController])
+    expect(BrowserIngestController.mountedAt).toBe('later')
+  })
 })

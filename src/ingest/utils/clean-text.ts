@@ -22,9 +22,6 @@ const BEARER = /(bearer\s+)[^\s"'`<>]+/gi
 /** A trailing line and column, and the parenthesis of a stack frame. */
 const FRAME_END = /(:\d{1,9}){0,2}\)?$/
 
-/** The longest tail {@link FRAME_END} can match. */
-const FRAME_END_LENGTH = 21
-
 /** The URL with its query and fragment replaced, or the run as it is when it is no URL. */
 function withoutQuery(run: string, censor: string): string {
   const start = run.search(/[?#]/)
@@ -33,8 +30,7 @@ function withoutQuery(run: string, censor: string): string {
   const rest = run.slice(start + 1)
   // A question mark in prose is followed by nothing, or names no path and no parameter.
   if (rest === '' || !(before.includes('/') || rest.includes('='))) return run
-  const tail = rest.slice(-FRAME_END_LENGTH)
-  return `${before}${censor}${tail.slice(tail.search(FRAME_END))}`
+  return `${before}${censor}${rest.slice(rest.search(FRAME_END))}`
 }
 
 /** The run with what follows the first `eyJ` segment replaced, when three segments make a token. */
@@ -43,7 +39,7 @@ function withoutToken(run: string, censor: string): string {
   const first = segments.findIndex((segment) => segment.includes('eyJ'))
   if (first === -1 || segments.length - first < 3) return run
   const head = segments.slice(0, first + 1).join('.')
-  return `${head.slice(0, head.indexOf('eyJ', head.lastIndexOf('.') + 1))}${censor}`
+  return `${head.slice(0, head.indexOf('eyJ'))}${censor}`
 }
 
 /**

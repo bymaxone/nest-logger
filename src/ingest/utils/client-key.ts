@@ -6,12 +6,15 @@
 import { createHmac } from 'node:crypto'
 import { isIPv4, isIPv6 } from 'node:net'
 
+/** What every unreadable address is hashed as. */
+const UNREADABLE = 'unknown'
+
 /** The eight groups of an IPv6 address written with `::` or with a dotted tail. */
 function groups(address: string): string[] {
   const side = (part: string): string[] =>
     part === ''
       ? []
-      : part.split(':').flatMap((group) => (group.includes('.') ? ['0', '0'] : [group]))
+      : part.split(':').flatMap((group) => (group.includes('.') ? [group, group] : [group]))
   const gap = address.indexOf('::')
   if (gap === -1) return side(address)
   const first = side(address.slice(0, gap))
@@ -21,9 +24,9 @@ function groups(address: string): string[] {
 
 /** What of an address identifies one client. */
 function clientPart(ip: string): string {
-  const address = ip.split('%', 1).join('')
+  const address = ip.split('%', 1).toString()
   if (isIPv4(address)) return address
-  if (!isIPv6(address)) return 'unknown'
+  if (!isIPv6(address)) return UNREADABLE
   const mapped = address.slice(address.lastIndexOf(':') + 1)
   if (address.toLowerCase().startsWith('::ffff:') && isIPv4(mapped)) return mapped
   return groups(address)
@@ -41,7 +44,7 @@ function clientPart(ip: string): string {
  */
 export function clientKey(ip: unknown, secret: Uint8Array): string {
   return createHmac('sha256', secret)
-    .update(clientPart(typeof ip === 'string' ? ip : ''))
+    .update(typeof ip === 'string' ? clientPart(ip) : UNREADABLE)
     .digest('hex')
     .slice(0, 32)
 }

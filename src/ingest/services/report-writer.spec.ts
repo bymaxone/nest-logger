@@ -10,6 +10,7 @@ import type {
   ClientReportBatch,
   ClientWebVitalReport
 } from '@bymax-one/nest-logger'
+import type { PinoLoggerService } from '@bymax-one/nest-logger'
 
 import {
   batch,
@@ -20,6 +21,7 @@ import {
   vitalReport
 } from '../__tests__/ingest.fixtures'
 import { INGEST_LIMITS } from '../ingest.constants'
+import { ReportWriter } from './report-writer'
 
 const HEADER = 'eyJhbGciOiJIUzI1NiJ9'
 const PAYLOAD = 'eyJzdWIiOiJ1c2VyIn0'
@@ -135,4 +137,24 @@ describe('what a destination receives of a token in a report', () => {
       expect(bytes).toContain('[REDACTED]')
     }
   )
+})
+
+describe('what a report does not carry', () => {
+  it('names no status and no tenant, and words a handled error as an unhandled one', () => {
+    const warnStructured = jest.fn()
+    const writer = new ReportWriter({ warnStructured } as unknown as PinoLoggerService, '[X]')
+    const context = {
+      batch: { v: 1 as const, release: '1', reports: [] },
+      userAgent: undefined,
+      caller: undefined
+    }
+
+    writer.write(violationReport() as unknown as ClientContractViolationReport, context)
+    writer.write(errorReport({ handled: true }) as unknown as ClientErrorReport, context)
+
+    const [violation, handled] = warnStructured.mock.calls as [unknown, string, unknown, object][]
+    expect(Object.keys(violation?.[3] ?? {})).toEqual(['browser'])
+    expect((violation?.[3] as { browser: object }).browser).not.toHaveProperty('status')
+    expect(handled?.[1]).toBe('Browser error reported')
+  })
 })

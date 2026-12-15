@@ -17,8 +17,7 @@ import { BrowserIngestController } from './browser-ingest.controller'
 
 /** A path as Express matches it by default: without regard to case or to a trailing slash. */
 function comparable(path: string): string {
-  const lower = path.toLowerCase()
-  return lower.length > 1 && lower.endsWith('/') ? lower.slice(0, -1) : lower
+  return path.toLowerCase().replace(/\/$/, '')
 }
 
 /** Registers the exclusion of the ingest route. */
@@ -45,10 +44,12 @@ export class IngestRouteExclusion implements OnModuleInit {
   /** The path the route is served at: under the global prefix, unless the prefix leaves it out. */
   private served(): string {
     const own = `/${this.options.path}`
-    const prefix = this.application.getGlobalPrefix().replace(/^\/+|\/+$/g, '')
+    // As NestJS joins it: one trailing slash goes and every other slash stays.
+    const prefix = this.application.getGlobalPrefix().replace(/\/$/, '')
     // NestJS tests the exclusions before it strips the slash of the handler's `/`.
     if (prefix === '' || this.isOutsidePrefix(`${own}/`)) return comparable(own)
-    return comparable(`/${prefix}${own}`)
+    const joined = `${prefix}${own}`
+    return comparable(joined.startsWith('/') ? joined : `/${joined}`)
   }
 
   /** As NestJS decides it for the `POST` handler of the route. */

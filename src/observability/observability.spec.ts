@@ -272,3 +272,13 @@ describe('the markers and the module', () => {
     expect(exported).toEqual([LoggerMetricsContributor, LoggerHealthIndicator])
   })
 })
+
+describe('where the tallies are looked up', () => {
+  it('asks every module of the application for them', () => {
+    const moduleRef = finding([new BrowserIngestTally()])
+
+    new LoggerMetricsContributor(new FakeObservability(), moduleRef).registerMetrics(new Registry())
+
+    expect(moduleRef.get).toHaveBeenCalledWith(expect.any(Symbol), { strict: false, each: true })
+  })
+})
