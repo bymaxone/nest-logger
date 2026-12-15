@@ -24,7 +24,7 @@ type Listen = (target: EventTarget, type: string, handler: (event: never) => voi
 /** The batch up to its first report, after the options that go in it are checked. */
 function headOf({ endpoint, release, app }: BrowserReporterOptions): string {
   if (
-    !/^\/(?![/\\])/.test(endpoint) ||
+    !/^\/(?![/\\])\S*$/.test(endpoint) ||
     !NAME.test(release) ||
     (app !== undefined && !NAME.test(app))
   ) {

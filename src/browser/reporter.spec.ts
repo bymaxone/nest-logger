@@ -47,7 +47,11 @@ describe('createBrowserReporter options', () => {
     '/\\evil.example',
     '',
     'api/ingest',
-    '?x'
+    '?x',
+    '/\t/collector.example/ingest',
+    '/\n/collector.example/ingest',
+    '/\r/collector.example/ingest',
+    '/a b'
   ])('refuses the endpoint %j', (endpoint) => {
     expect(() => make({ endpoint })).toThrow(TypeError)
   })
