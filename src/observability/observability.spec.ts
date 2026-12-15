@@ -7,8 +7,10 @@
  * Layer: server, tests. Reads a real `@prometheus-io/client` registry.
  */
 import 'reflect-metadata'
+import type { ModuleRef } from '@nestjs/core'
 import { BYMAX_HEALTH_INDICATOR_METADATA } from '@bymax-one/nest-core/health'
 import { BYMAX_METRICS_CONTRIBUTOR_METADATA } from '@bymax-one/nest-core/metrics'
+import { BrowserIngestTally } from '../ingest/services/browser-ingest-tally.service'
 import type { DeliveryState, ILoggerObservability, TruncationReason } from '@bymax-one/nest-logger'
 import { Registry } from '@prometheus-io/client'
 
@@ -62,12 +64,26 @@ function sample(text: string, line: string): number | undefined {
   return match === undefined ? undefined : Number(match.slice(line.length + 1))
 }
 
+/** A `ModuleRef` that finds these tallies, and throws as Nest does when there is none. */
+function finding(tallies: BrowserIngestTally[]): ModuleRef {
+  const get = jest.fn(() => {
+    if (tallies.length === 0) throw new Error('unknown element')
+    return tallies
+  })
+  return { get } as unknown as ModuleRef
+}
+
 describe('LoggerMetricsContributor', () => {
-  const create = (): { observability: FakeObservability; registry: Registry } => {
+  const create = (): {
+    observability: FakeObservability
+    registry: Registry
+    browser: BrowserIngestTally
+  } => {
     const observability = new FakeObservability()
     const registry = new Registry()
-    new LoggerMetricsContributor(observability).registerMetrics(registry)
-    return { observability, registry }
+    const browser = new BrowserIngestTally()
+    new LoggerMetricsContributor(observability, finding([browser])).registerMetrics(registry)
+    return { observability, registry, browser }
   }
 
   it('publishes both counters with their help text, as counters', async () => {
@@ -131,11 +147,55 @@ describe('LoggerMetricsContributor', () => {
     expect(text).not.toMatch(new RegExp(`${ERRORS}\\{`))
   })
 
+  it('has every browser series at zero before the ingest has seen anything', async () => {
+    const { registry } = create()
+
+    const text = await scrape(registry)
+
+    const series = text.split('\n').filter((row) => row.startsWith('bymax_logger_browser_'))
+    expect(series).toHaveLength(6 + 3 * 5 + 5 * 3)
+    expect(series.every((row) => row.endsWith(' 0'))).toBe(true)
+  })
+
+  it('has the browser series at zero without the ingest, and adds up several ingests', async () => {
+    const bare = new Registry()
+    new LoggerMetricsContributor(new FakeObservability(), finding([])).registerMetrics(bare)
+    const first = new BrowserIngestTally()
+    const second = new BrowserIngestTally()
+    const two = new Registry()
+    new LoggerMetricsContributor(new FakeObservability(), finding([first, second])).registerMetrics(
+      two
+    )
+    first.countBatch('accepted')
+    second.countBatch('accepted')
+
+    const series = 'bymax_logger_browser_batches_total{outcome="accepted"}'
+    expect(sample(await scrape(bare), series)).toBe(0)
+    expect(sample(await scrape(two), series)).toBe(2)
+  })
+
+  it('adds only the growth of the browser counts, under their labels', async () => {
+    const { registry, browser } = create()
+    browser.countBatch('rate_limited')
+    browser.countReport('error', 'duplicate')
+    browser.countVital('LCP', 'poor')
+    await scrape(registry)
+    browser.countBatch('rate_limited')
+
+    const text = await scrape(registry)
+
+    expect(sample(text, 'bymax_logger_browser_batches_total{outcome="rate_limited"}')).toBe(2)
+    expect(
+      sample(text, 'bymax_logger_browser_reports_total{kind="error",outcome="duplicate"}')
+    ).toBe(1)
+    expect(sample(text, 'bymax_logger_browser_web_vitals_total{name="LCP",rating="poor"}')).toBe(1)
+  })
+
   it('refuses to register the same names twice on one registry', () => {
     const { registry } = create()
 
     expect(() =>
-      new LoggerMetricsContributor(new FakeObservability()).registerMetrics(registry)
+      new LoggerMetricsContributor(new FakeObservability(), finding([])).registerMetrics(registry)
     ).toThrow(/already been registered/)
   })
 })
@@ -210,5 +270,15 @@ describe('the markers and the module', () => {
 
     expect(providers).toEqual([LoggerMetricsContributor, LoggerHealthIndicator])
     expect(exported).toEqual([LoggerMetricsContributor, LoggerHealthIndicator])
+  })
+})
+
+describe('where the tallies are looked up', () => {
+  it('asks every module of the application for them', () => {
+    const moduleRef = finding([new BrowserIngestTally()])
+
+    new LoggerMetricsContributor(new FakeObservability(), moduleRef).registerMetrics(new Registry())
+
+    expect(moduleRef.get).toHaveBeenCalledWith(expect.any(Symbol), { strict: false, each: true })
   })
 })

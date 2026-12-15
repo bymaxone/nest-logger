@@ -67,7 +67,9 @@ const EXPECTED_DIST_FILES = [
   'dist/loki/index.mjs',
   'dist/loki/index.d.ts',
   'dist/admin/index.mjs',
-  'dist/admin/index.d.ts'
+  'dist/admin/index.d.ts',
+  'dist/ingest/index.mjs',
+  'dist/ingest/index.d.ts'
 ]
 
 const EXPECTED_SERVER_EXPORTS = [
@@ -216,7 +218,8 @@ for (const specifier of [
   '@bymax-one/nest-logger/shared',
   '@bymax-one/nest-logger/observability',
   '@bymax-one/nest-logger/loki',
-  '@bymax-one/nest-logger/admin'
+  '@bymax-one/nest-logger/admin',
+  '@bymax-one/nest-logger/ingest'
 ]) {
   const quoted = JSON.stringify(specifier)
   for (const [how, type, code] of [

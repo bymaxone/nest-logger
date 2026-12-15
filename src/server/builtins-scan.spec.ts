@@ -17,6 +17,7 @@ import { GUARDED_BUILTINS } from './utils/captured-builtins.util'
 const FILES = [
   'utils/fold-key.util.ts',
   'utils/normalize-url.util.ts',
+  'utils/token-header.util.ts',
   'utils/matches-exclude-path.util.ts',
   'utils/sanitize-error.util.ts',
   'utils/redact-by-name.util.ts',

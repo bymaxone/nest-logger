@@ -214,6 +214,7 @@ export const GUARDED_BUILTINS: ReadonlyArray<readonly [object, ReadonlyArray<Mem
   [Array, ['from', 'isArray']],
   [ArrayBuffer, ['isView']],
   [Buffer, ['byteLength', 'from']],
+  [Buffer.prototype, ['toString']],
   [
     Array.prototype,
     ['at', 'filter', 'flatMap', 'forEach', 'join', 'map', 'push', 'reduce', 'shift', 'some', 'sort']
@@ -241,7 +242,7 @@ export const GUARDED_BUILTINS: ReadonlyArray<readonly [object, ReadonlyArray<Mem
     Reflect,
     ['defineProperty', 'deleteProperty', 'get', 'getOwnPropertyDescriptor', 'ownKeys', 'set']
   ],
-  [Math, ['max']],
+  [Math, ['floor', 'max', 'min']],
   [Number, ['isInteger']],
   [JSON, ['stringify']],
   [nextOf(guardedHolders[Symbol.iterator]()), ['next']],

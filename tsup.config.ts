@@ -98,5 +98,19 @@ export default defineConfig([
     splitting: false,
     treeshake: true,
     sourcemap: false
+  },
+  {
+    entry: { 'ingest/index': 'src/ingest/index.ts' },
+    format: ['esm'],
+    dts: true,
+    tsconfig: 'tsconfig.build.json',
+    outDir: 'dist',
+    outExtension: () => ({ js: '.mjs' }),
+    external: [/^@nestjs\//, 'reflect-metadata', 'rxjs', '@bymax-one/nest-logger'],
+    target: 'node26',
+    clean: false,
+    splitting: false,
+    treeshake: true,
+    sourcemap: false
   }
 ])

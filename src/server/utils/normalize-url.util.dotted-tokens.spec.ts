@@ -37,6 +37,18 @@ describe('a dotted credential in a path segment', () => {
   })
 })
 
+describe('a header cut by a dot', () => {
+  it('is not a JWT, whose header is the whole first part', () => {
+    // `{ "alg":"HS256"}` as base64url is `eyAiYWxnIjoiSFMyNTYifQ`, which does not begin as the compact
+    // form does. A decoder that skips the dot reads it across the cut, but the first part holds eight
+    // of its twenty-two characters.
+    const segment = 'eyAiYWxn.IjoiSFMyNTYifQ.sig'
+
+    expect(scrubSecretSegments(`/auth/reset/${segment}`)).toBe(`/auth/reset/${segment}`)
+    expect(secretPathSegments(`/auth/reset/${segment}`)).toEqual([])
+  })
+})
+
 describe('an ordinary dotted value in a path segment', () => {
   it.each([
     'john.doe',

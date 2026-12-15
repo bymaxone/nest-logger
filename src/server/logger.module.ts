@@ -15,6 +15,7 @@ import { guardOptions } from './config/options-refusal.util'
 import { resolveOptions } from './config/resolve-options'
 import {
   LOG_CONTEXT_TOKEN,
+  LOGGER_ACCESS_LOG_EXCLUSIONS_TOKEN,
   LOGGER_DESTINATIONS_TOKEN,
   LOGGER_OPTIONS_TOKEN,
   LOGGER_PINO_INSTANCE_TOKEN,
@@ -29,6 +30,7 @@ import { DefaultStdoutDestination } from './destinations/default-stdout.destinat
 import { HttpExceptionFilter } from './filters/http-exception.filter'
 import { HttpLoggingInterceptor } from './interceptors/http-logging.interceptor'
 import { PassThroughInterceptor } from './interceptors/passthrough.interceptor'
+import type { IAccessLogExclusions } from './interfaces/access-log-exclusion.interface'
 import type { ILogDestination } from './interfaces/log-destination.interface'
 import type {
   BymaxLoggerModuleOptions,
@@ -38,6 +40,7 @@ import { BymaxLoggerModuleBase, BUILDER_OPTIONS_TOKEN } from './logger.module.bu
 import type { ASYNC_OPTIONS_TYPE, OPTIONS_TYPE } from './logger.module.builder'
 import { applyRequestContext } from './middlewares/apply-request-context'
 import { buildPinoInstance, resolveNameRedactor } from './pino-factory'
+import { AccessLogExclusions } from './services/access-log-exclusions.service'
 import { DestinationHealth } from './services/destination-health.service'
 import { DestinationRegistry } from './services/destination-registry.service'
 import { LogContextService } from './services/log-context.service'
@@ -62,6 +65,12 @@ function resolveDestinations(
   return options.destinations.length > 0 ? options.destinations : [new DefaultStdoutDestination()]
 }
 
+/** Where a subpath names a route of its own to the access log, without the core importing it. */
+const ACCESS_LOG_EXCLUSIONS: Provider = {
+  provide: LOGGER_ACCESS_LOG_EXCLUSIONS_TOKEN,
+  useClass: AccessLogExclusions
+}
+
 /**
  * Providers shared by both registration paths. Every factory reads the resolved
  * options from `LOGGER_OPTIONS_TOKEN` (supplied per-path), so the Pino instance,
@@ -82,6 +91,7 @@ function buildCommonProviders(): Provider[] {
     DestinationHealth,
     // The counters and the delivery state of the logger, for the `/observability` subpath.
     { provide: LOGGER_OBSERVABILITY_TOKEN, useExisting: DestinationHealth },
+    ACCESS_LOG_EXCLUSIONS,
     {
       // The DEFAULT-coverage redactor, shared by the Pino factory's hooks and by
       // `PinoLoggerService.child()`. The latter needs it as a provider because
@@ -140,12 +150,13 @@ export function asyncHttpInterceptorProvider(): Provider {
     provide: APP_INTERCEPTOR,
     useFactory: (
       options: ResolvedBymaxLoggerModuleOptions,
-      logger: PinoLoggerService
+      logger: PinoLoggerService,
+      exclusions: IAccessLogExclusions
     ): NestInterceptor =>
       options.http.isEnabled
-        ? new HttpLoggingInterceptor(logger, options)
+        ? new HttpLoggingInterceptor(logger, options, exclusions)
         : new PassThroughInterceptor(),
-    inject: [LOGGER_OPTIONS_TOKEN, PinoLoggerService]
+    inject: [LOGGER_OPTIONS_TOKEN, PinoLoggerService, LOGGER_ACCESS_LOG_EXCLUSIONS_TOKEN]
   }
 }
 
@@ -171,6 +182,7 @@ export function augmentLoggerModule(base: DynamicModule, providers: Provider[]):
       LOGGER_DESTINATIONS_TOKEN,
       LOGGER_REDACTOR_TOKEN,
       LOGGER_OBSERVABILITY_TOKEN,
+      LOGGER_ACCESS_LOG_EXCLUSIONS_TOKEN,
       LOG_CONTEXT_TOKEN,
       LogContextService,
       PinoLoggerService,

@@ -15,7 +15,10 @@ import type { INestApplication } from '@nestjs/common'
 import { applyAccessLog } from './apply-access-log'
 import { RESERVED_LOG_KEYS } from '../../shared/constants/reserved-log-keys.constants'
 import { applyDefaults } from '../config/default-options'
-import { LOGGER_OPTIONS_TOKEN } from '../constants/injection-tokens.constants'
+import {
+  LOGGER_ACCESS_LOG_EXCLUSIONS_TOKEN,
+  LOGGER_OPTIONS_TOKEN
+} from '../constants/injection-tokens.constants'
 import type {
   LoggableRequest,
   LoggableResponse,
@@ -23,6 +26,7 @@ import type {
 } from '../interfaces/http-context.interface'
 import type { BymaxLoggerModuleOptions } from '../interfaces/logger-module-options.interface'
 import { LogContextService } from '../services/log-context.service'
+import { AccessLogExclusions } from '../services/access-log-exclusions.service'
 import { PinoLoggerService } from '../services/pino-logger.service'
 
 type Handler = (req: LoggableRequest, res: LoggableResponse, next: NextHandler) => void
@@ -34,21 +38,24 @@ function appWith(http: BymaxLoggerModuleOptions['http'] = { isEnabled: true }): 
   get: jest.Mock
   logger: { info: jest.Mock; warnStructured: jest.Mock; errorStructured: jest.Mock }
   logContext: LogContextService
+  exclusions: AccessLogExclusions
 } {
   const options = applyDefaults({ service: { name: 'app', version: '1.0.0' }, http })
   const logContext = new LogContextService()
   const logger = { info: jest.fn(), warnStructured: jest.fn(), errorStructured: jest.fn() }
+  const exclusions = new AccessLogExclusions()
   const mounted: Handler[] = []
   const get = jest.fn((token: unknown) => {
     if (token === PinoLoggerService) return logger
     if (token === LOGGER_OPTIONS_TOKEN) return options
+    if (token === LOGGER_ACCESS_LOG_EXCLUSIONS_TOKEN) return exclusions
     return logContext
   })
   const app = {
     get,
     use: (handler: Handler) => void mounted.push(handler)
   } as unknown as INestApplication
-  return { app, mounted, get, logger, logContext }
+  return { app, mounted, get, logger, logContext, exclusions }
 }
 
 const request = (headers: Record<string, string> = {}): LoggableRequest =>
@@ -82,6 +89,20 @@ describe('applyAccessLog', () => {
     applyAccessLog(app)
 
     expect(mounted).toHaveLength(1)
+  })
+
+  it('writes no entry for a route added to the exclusions after it was mounted', () => {
+    const { app, mounted, logger, exclusions } = appWith()
+    applyAccessLog(app)
+    exclusions.add({ excludes: (method, path) => method === 'POST' && path === '/examples' })
+    const { res, close } = response()
+    const next = jest.fn()
+
+    mounted[0]?.(request(), res, next)
+    close()
+
+    expect(next).toHaveBeenCalledTimes(1)
+    expect(logger.info).not.toHaveBeenCalled()
   })
 
   it('looks its dependencies up without a strict qualifier', () => {

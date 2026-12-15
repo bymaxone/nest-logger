@@ -12,6 +12,18 @@ heading here.
 
 ## [Unreleased]
 
+### Added
+
+- The `./ingest` subpath, `BymaxLoggerIngestModule`: takes batches of browser errors, contract violations and web vitals and writes them through the application's logger, with a per-client rate limit, sampling, repeat and process ceilings. Its route, mounted with `controller: true`, is anonymous and rate limited, and writes no access entry. A report older than 24 hours or more than 5 minutes ahead is dropped as `stale`. Report text keeps nothing after a censored query or fragment, so a stack frame whose URL carries a query loses its line, column and closing parenthesis.
+- `/shared`: the browser report types and value lists.
+- The `bymax_logger_browser_batches_total`, `bymax_logger_browser_reports_total` and `bymax_logger_browser_web_vitals_total` counters of `LoggerMetricsContributor`.
+- `RESERVED_LOG_KEYS.BROWSER_ERROR_REPORTED`, `BROWSER_CONTRACT_VIOLATED`, `BROWSER_VITAL_MEASURED` and `BROWSER_INGEST_REFUSED`: the names are now reserved.
+- `LOGGER_ACCESS_LOG_EXCLUSIONS_TOKEN` and `isAcceptableCorrelationId`; in `./shared`, `LOGGER_BROWSER_INGEST_TALLY_TOKEN` and `IBrowserIngestTally`.
+
+### Changed
+
+- URL path segments also recognise the JSON Web Token header forms of report text.
+
 ### Fixed
 
 - A `storeUrl` of the admin module with a bare `?` or `#`, or with a trailing space, was accepted and every read then failed. The URL is now stored from its parsed origin and path.

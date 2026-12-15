@@ -14,13 +14,17 @@
  *
  * Registered as `APP_INTERCEPTOR` by `BymaxLoggerModule` when `http.isEnabled`.
  */
-import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common'
+import { HttpException, HttpStatus, Inject, Injectable, Optional } from '@nestjs/common'
 import type { CallHandler, ExecutionContext, NestInterceptor } from '@nestjs/common'
 import { catchError, tap, throwError } from 'rxjs'
 import type { Observable } from 'rxjs'
 
 import { RESERVED_LOG_KEYS } from '../../shared/constants/reserved-log-keys.constants'
-import { LOGGER_OPTIONS_TOKEN } from '../constants/injection-tokens.constants'
+import {
+  LOGGER_ACCESS_LOG_EXCLUSIONS_TOKEN,
+  LOGGER_OPTIONS_TOKEN
+} from '../constants/injection-tokens.constants'
+import type { IAccessLogExclusions } from '../interfaces/access-log-exclusion.interface'
 import type { LoggableRequest, LoggableResponse } from '../interfaces/http-context.interface'
 import type { ResolvedBymaxLoggerModuleOptions } from '../interfaces/logger-module-options.interface'
 import { PinoLoggerService } from '../services/pino-logger.service'
@@ -67,7 +71,10 @@ export class HttpLoggingInterceptor implements NestInterceptor {
    */
   constructor(
     @Inject(PinoLoggerService) private readonly logger: PinoLoggerService,
-    @Inject(LOGGER_OPTIONS_TOKEN) options: ResolvedBymaxLoggerModuleOptions
+    @Inject(LOGGER_OPTIONS_TOKEN) options: ResolvedBymaxLoggerModuleOptions,
+    @Optional()
+    @Inject(LOGGER_ACCESS_LOG_EXCLUSIONS_TOKEN)
+    private readonly exclusions?: IAccessLogExclusions
   ) {
     this.excludePaths = options.http.excludePaths
     this.secretPathSegments = options.http.secretPathSegments
@@ -79,8 +86,11 @@ export class HttpLoggingInterceptor implements NestInterceptor {
    * @param path - The query-stripped request path.
    * @returns `true` when the path matches a configured exclude pattern.
    */
-  private isExcluded(path: string): boolean {
-    return matchesExcludePath(this.excludePaths, path)
+  private isExcluded(method: string | undefined, path: string): boolean {
+    return (
+      matchesExcludePath(this.excludePaths, path) ||
+      this.exclusions?.excludes(method, path) === true
+    )
   }
 
   /**
@@ -109,7 +119,7 @@ export class HttpLoggingInterceptor implements NestInterceptor {
     const { method, url, ip } = req
 
     // Excluded paths (health checks, metrics) get no access entry.
-    if (this.isExcluded(redactUrlTarget(url))) {
+    if (this.isExcluded(method, redactUrlTarget(url))) {
       return next.handle()
     }
 

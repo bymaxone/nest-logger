@@ -36,11 +36,15 @@
  */
 import { AsyncResource } from 'node:async_hooks'
 
-import { Inject, Injectable } from '@nestjs/common'
+import { Inject, Injectable, Optional } from '@nestjs/common'
 import type { NestMiddleware } from '@nestjs/common'
 
 import { RESERVED_LOG_KEYS } from '../../shared/constants/reserved-log-keys.constants'
-import { LOGGER_OPTIONS_TOKEN } from '../constants/injection-tokens.constants'
+import {
+  LOGGER_ACCESS_LOG_EXCLUSIONS_TOKEN,
+  LOGGER_OPTIONS_TOKEN
+} from '../constants/injection-tokens.constants'
+import type { IAccessLogExclusions } from '../interfaces/access-log-exclusion.interface'
 import type {
   LoggableRequest,
   LoggableResponse,
@@ -90,11 +94,21 @@ export class HttpAccessLogMiddleware implements NestMiddleware {
   constructor(
     @Inject(PinoLoggerService) private readonly logger: PinoLoggerService,
     @Inject(LogContextService) private readonly logContext: LogContextService,
-    @Inject(LOGGER_OPTIONS_TOKEN) options: ResolvedBymaxLoggerModuleOptions
+    @Inject(LOGGER_OPTIONS_TOKEN) options: ResolvedBymaxLoggerModuleOptions,
+    @Optional()
+    @Inject(LOGGER_ACCESS_LOG_EXCLUSIONS_TOKEN)
+    private readonly exclusions?: IAccessLogExclusions
   ) {
     this.isEnabled = options.http.isEnabled
     this.excludePaths = options.http.excludePaths
     this.secretPathSegments = options.http.secretPathSegments
+  }
+
+  private isExcluded(method: string | undefined, path: string): boolean {
+    return (
+      matchesExcludePath(this.excludePaths, path) ||
+      this.exclusions?.excludes(method, path) === true
+    )
   }
 
   /**
@@ -137,7 +151,7 @@ export class HttpAccessLogMiddleware implements NestMiddleware {
     // health-check and metrics traffic does not flood the sink. The recorder is
     // NOT marked active here, so the interceptor keeps its own exclude handling
     // and the two agree on what is skipped.
-    if (matchesExcludePath(this.excludePaths, path)) {
+    if (this.isExcluded(req.method, path)) {
       next()
       return
     }

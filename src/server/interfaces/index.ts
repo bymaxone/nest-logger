@@ -21,3 +21,4 @@ export type {
   HttpOptions,
   OtelOptions
 } from './logger-module-options.interface'
+export type { IAccessLogExclusion, IAccessLogExclusions } from './access-log-exclusion.interface'

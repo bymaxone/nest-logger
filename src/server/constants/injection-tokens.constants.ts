@@ -40,3 +40,8 @@ export const LOGGER_OBSERVABILITY_TOKEN: unique symbol = Symbol.for('BYMAX_LOGGE
 
 /** Injection token for the per-request AsyncLocalStorage-backed log context. */
 export const LOG_CONTEXT_TOKEN: unique symbol = Symbol('BYMAX_LOGGER_LOG_CONTEXT')
+
+/** DI token of the {@link IAccessLogExclusions} of the application, provided by the logger module. */
+export const LOGGER_ACCESS_LOG_EXCLUSIONS_TOKEN: unique symbol = Symbol.for(
+  'BYMAX_LOGGER_ACCESS_LOG_EXCLUSIONS'
+)

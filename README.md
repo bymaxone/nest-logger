@@ -73,6 +73,7 @@ One package, separate entry points — import only what your app needs:
 | **Observability** | `@bymax-one/nest-logger/observability` | The Prometheus counters and the readiness check of the logger, for `@bymax-one/nest-core` (see [Metrics and health](#-metrics-and-health))                        | `@bymax-one/nest-core` and `@prometheus-io/client`, both optional peers |
 | **Loki**          | `@bymax-one/nest-logger/loki`          | `LokiDestination`: ships entries to Grafana Loki in batches (see [Shipping to Loki](#-shipping-to-loki-and-reading-it-back))                                      |                                  None                                   |
 | **Admin**         | `@bymax-one/nest-logger/admin`         | `BymaxLoggerAdminModule`, `LogQueryService` and `describeLoggingPolicy`: read-only queries over the Loki store                                                    |                                NestJS 12                                |
+| **Ingest**        | `@bymax-one/nest-logger/ingest`        | `BymaxLoggerIngestModule`: takes the reports of a browser application into the log (see [Reports from the browser](#-reports-from-the-browser))                   |                                NestJS 12                                |
 
 ```
 shared (zero deps)
@@ -991,6 +992,132 @@ Types: `BymaxLoggerAdminModuleOptions`, `ResolvedLoggerAdminOptions`, `LogQueryF
 
 ---
 
+## 🧭 Reports from the browser
+
+The optional subpath `@bymax-one/nest-logger/ingest` takes what a browser application reports (errors, responses that do not match the contract, web vitals) and writes it through your logger, so it is redacted, bounded and delivered like any other entry. It adds no dependency.
+
+```typescript
+import { Module } from '@nestjs/common'
+import { BymaxLoggerModule } from '@bymax-one/nest-logger'
+import { BymaxLoggerIngestModule } from '@bymax-one/nest-logger/ingest'
+
+@Module({
+  imports: [
+    BymaxLoggerModule.forRoot({ service: { name: 'api', version: '1.0.0' } }),
+    BymaxLoggerIngestModule.forRoot({ controller: true })
+  ]
+})
+export class AppModule {}
+```
+
+`BymaxLoggerModule` must be registered globally (its default). Without `controller: true` no route is mounted and you call `BrowserIngestService` from your own.
+
+> [!WARNING]
+> The mounted route is **anonymous**: it is rate limited, not authenticated. Anyone who can reach it can write entries that look like reports of your application. To tie reports to a signed-in user, keep `controller` off and put your own controller and guard in front of the service.
+
+### The route
+
+`POST /client-reports` (`path` changes it; a global prefix applies, a version does not). It reads `application/json` or `text/plain`, so `navigator.sendBeacon` needs no preflight. It answers with a status and no body:
+
+| Status | Outcome                  | When                                                      |
+| :----: | ------------------------ | --------------------------------------------------------- |
+|  204   | `accepted`               | The batch is valid; single reports may still be dropped   |
+|  400   | `invalid`                | Not the schema: an unknown key, a wrong type, a bad value |
+|  403   | `origin_refused`         | `Origin` or `Sec-Fetch-Site` refused; body is not read    |
+|  413   | `too_large`              | Over `maxBodyBytes`, or parsed with no size to check      |
+|  415   | `unsupported_media_type` | Another content type                                      |
+|  429   | `rate_limited`           | The limiter refused; `Retry-After` says how long          |
+
+An origin listed in `allowedOrigins` is accepted even when the browser says `cross-site`; the CORS headers such a frontend may need are your application's. Without the list, a sent `Origin` must name the `Host`; a `cross-site` or `none` request is refused.
+
+The route writes no access entry, matched without regard to case or to a trailing slash, as Express routes by default; with case-sensitive or strict routing, a `POST` that differs only in those is a 404 with no access entry. When your application parses bodies before the route (the default of NestJS for `application/json`), that parser's limit and errors apply first, and a parsed body that came compressed or with no `Content-Length` is answered 413, since its size cannot be checked.
+
+Mounting the route twice with different paths stops the application at boot.
+
+A batch is `{ v: 1, release, app?, reports: ClientReport[] }`; the types are `ClientReportBatch`, `ClientErrorReport`, `ClientContractViolationReport` and `ClientWebVitalReport` from `/shared`.
+
+### Options
+
+| Option                       | Default                          | Bound                                                          |
+| ---------------------------- | -------------------------------- | -------------------------------------------------------------- |
+| `controller`                 | `false`                          | mounts the route                                               |
+| `path`                       | `client-reports`                 | literal segments                                               |
+| `allowedOrigins`             | the origin naming its `Host`     | exact origins, such as `https://app.example.com`               |
+| `maxBodyBytes`               | 65536                            | 1024 to 262144                                                 |
+| `maxReportsPerBatch`         | 20                               | 1 to 50                                                        |
+| `sampleRates`                | errors 1, contract 1, vitals 0.1 | 0 to 1 per kind                                                |
+| `rateLimit.batchesPerMinute` | 12                               | per client, 1 to 600                                           |
+| `rateLimit.reportsPerMinute` | 60                               | per client, 1 to 6000                                          |
+| `maxReportsPerSecond`        | 10                               | the whole process, 1 to 10000                                  |
+| `duplicateWindowSeconds`     | 60                               | 0 to 3600; 0 keeps every repeat                                |
+| `maxDuplicatesPerWindow`     | 3                                | 1 to 1000 of one error per client                              |
+| `limiter`                    | in memory                        | an `IBrowserIngestLimiter`, to share budgets between processes |
+| `clientKeySecret`            | random per process               | at least 16 bytes; required with `limiter`                     |
+| `random`                     | `Math.random`                    | the source of the sampling                                     |
+| `isGlobal`                   | `false`                          | registers the module as global                                 |
+
+`forRootAsync` (`BymaxLoggerIngestModuleAsyncOptions`) takes a factory; `controller`, `path` and `isGlobal` are decided before it runs. An option of `BymaxLoggerIngestModuleOptions` that is not acceptable throws `InvalidLoggerIngestOptionError`.
+
+A client is the address your framework reports (for IPv6, its /64), hashed with `clientKeySecret`; the address is never logged. **Behind a proxy, set `trust proxy`**, or every browser shares one budget. If the proxy rewrites `Host`, set `allowedOrigins`.
+
+### What is logged
+
+| Log key                     | Level         | Message                                              |
+| --------------------------- | ------------- | ---------------------------------------------------- |
+| `BROWSER_ERROR_REPORTED`    | error or warn | `Browser error reported` (warn when handled)         |
+| `BROWSER_CONTRACT_VIOLATED` | warn          | `Browser reported a response outside its contract`   |
+| `BROWSER_VITAL_MEASURED`    | info          | `Browser web vital measured`                         |
+| `BROWSER_INGEST_REFUSED`    | warn          | `Browser report batch refused`, at most one a second |
+
+Messages and keys are constants. Text from the browser appears only as values under `browser`, on one line (a stack keeps its lines), with bearer tokens, JSON Web Tokens and URL queries and fragments replaced by the censor. **This is not a guarantee that no secret or personal data arrives**: an error message is free text. A JSON Web Token is recognised by a header that starts `eyJ` or names `alg`, so one that spells `alg` with an escape (`\u0061lg`) and does not start `eyJ` is missed. An identifier that does not pass its rule is left out.
+
+`userId` and `tenantId` are the ones of `caller`, and absent without one. Those of the request context, such as a tenant taken from `x-tenant-id`, are not written on these entries.
+
+A report older than 24 hours or more than 5 minutes in the future is dropped (`stale`). A report then passes sampling, the repeat check and the ceiling of the process (`overloaded`), in that order.
+
+### Using the service directly
+
+`BrowserIngestService.ingest(input)` takes a `BrowserIngestInput` (with `client: BrowserIngestClient`, and `caller?: BrowserIngestCaller` with the `userId` and `tenantId` from **your** session) and returns a `BrowserIngestResult`; `toHttpAnswer` turns it into the status and headers. It refuses and drops rather than throw. `admit` and `receive` are its two halves, for a route that reads the body only after the headers pass (`BrowserIngestAdmission` passes between them). `BrowserIngestController` is the mounted route. `BrowserIngestConfigReader.describeConfig()` returns a `BrowserIngestConfigView`, the limits in force with no secret.
+
+`body` is what your application read. NestJS parses no `text/plain` body, the one `navigator.sendBeacon` sends, so without a text parser (`app.useBodyParser('text')`) such a batch is `invalid`.
+
+```typescript
+import { Controller, Post, Req, Res } from '@nestjs/common'
+import { BrowserIngestService, toHttpAnswer } from '@bymax-one/nest-logger/ingest'
+import type { Request, Response } from 'express'
+
+@Controller('reports')
+export class ReportsController {
+  constructor(private readonly ingest: BrowserIngestService) {}
+
+  // Put your guard here, and pass the user and tenant it verified as `caller`.
+  @Post()
+  async receive(@Req() req: Request, @Res() res: Response): Promise<void> {
+    const result = await this.ingest.ingest({
+      body: req.body,
+      // The length of a compressed request is not the size of its parsed body.
+      bodyBytes: req.headers['content-encoding']
+        ? Number.NaN
+        : Number(req.headers['content-length']),
+      contentType: req.headers['content-type'],
+      client: {
+        ip: req.ip ?? '',
+        userAgent: req.headers['user-agent'],
+        origin: req.headers.origin,
+        secFetchSite: req.headers['sec-fetch-site'] as string | undefined,
+        host: req.host
+      }
+    })
+    const { status, headers } = toHttpAnswer(result)
+    res.status(status).set(headers).end()
+  }
+}
+```
+
+Also exported: `IBrowserIngestLimiter` with `BrowserIngestLimitRequest` and `BrowserIngestLimitDecision`, `BrowserIngestOutcome` and `BROWSER_INGEST_OUTCOMES`.
+
+---
+
 ## 📊 Metrics and health
 
 The `@bymax-one/nest-logger/observability` subpath publishes what the logger counts as Prometheus counters and as a readiness check, for an application that runs `@bymax-one/nest-core`. It needs the optional peers `@bymax-one/nest-core` (`^1.8.0`) and `@prometheus-io/client` (`^0.16.1`); the main entry imports neither, and nothing is created unless you import the subpath.
@@ -1013,11 +1140,14 @@ export class AppModule {}
 
 ### Metrics
 
-| Name                                     | Type    | Labels                                          | Meaning                                                                                                                              |
-| ---------------------------------------- | ------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `bymax_logger_entries_truncated_total`   | counter | `reason`: `max_entry_size`, `max_string_length` | Fields of a log entry cut or replaced for a size bound; one field counts once (see `truncatedTotal`)                                 |
-| `bymax_logger_destination_errors_total`  | counter | none                                            | Writes to a log destination that threw or rejected; an entry dropped for want of queue room is not one                               |
-| `bymax_logger_destination_dropped_total` | counter | none                                            | Entries a destination dropped, over its buffer or refused by its store; only a destination that defines `droppedTotal()` contributes |
+| Name                                     | Type    | Labels                                                     | Meaning                                                                                                                              |
+| ---------------------------------------- | ------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `bymax_logger_entries_truncated_total`   | counter | `reason`: `max_entry_size`, `max_string_length`            | Fields of a log entry cut or replaced for a size bound; one field counts once (see `truncatedTotal`)                                 |
+| `bymax_logger_destination_errors_total`  | counter | none                                                       | Writes to a log destination that threw or rejected; an entry dropped for want of queue room is not one                               |
+| `bymax_logger_destination_dropped_total` | counter | none                                                       | Entries a destination dropped, over its buffer or refused by its store; only a destination that defines `droppedTotal()` contributes |
+| `bymax_logger_browser_batches_total`     | counter | `outcome`: the values of `BROWSER_INGEST_OUTCOMES`         | Batches of the [browser ingest](#-reports-from-the-browser)                                                                          |
+| `bymax_logger_browser_reports_total`     | counter | `kind`; `outcome`: the values of `BROWSER_REPORT_OUTCOMES` | Reports of accepted batches                                                                                                          |
+| `bymax_logger_browser_web_vitals_total`  | counter | `name`; `rating`: the values of `WEB_VITAL_RATINGS`        | Web vitals received, before sampling                                                                                                 |
 
 The counters read the logger's own counts at scrape time, so a log call costs no more than before and each scrape adds the growth since the previous one. Both `reason` series exist from the first scrape, at zero. The label values are a closed set; no destination name, field name or message is ever a label.
 
@@ -1310,6 +1440,8 @@ Every token is a `Symbol`, never a string, so it cannot collide with one of your
 | `applyAccessLog(app)`                         | before `app.init()` (or before `app.listen()` when `init()` is not called by you); it mounts the correlation scope and the access log together, ahead of the body parser | throws when the module was not imported. With `http.isEnabled` off it still opens the scope and writes no access entries. A mount after `init()` is not rejected: it mounts behind the parser and the router, and a request the parser refuses or no route matches gets no access entry, with no error |
 | `applyRequestIdMiddleware(consumer, routes?)` | in `configure(consumer)` of a module                                                                                                                                     | mounts the request-id scope and the access log through the Nest middleware consumer, on `routes` (default `/`, every route)                                                                                                                                                                            |
 
+`LOGGER_ACCESS_LOG_EXCLUSIONS_TOKEN` (`IAccessLogExclusions`, made of `IAccessLogExclusion`) holds the routes a module keeps out of the access log. `isAcceptableCorrelationId` is the rule an inbound `x-request-id` passes.
+
 ### Option and context types (from `@bymax-one/nest-logger`)
 
 | Type                            | What it is                                                                                                   |
@@ -1392,6 +1524,8 @@ type LogEntry = {
 }
 ```
 
+The browser report contract is here too, so a front-end can share it: `ClientReport`, `ClientReportBase`, `ClientReportBatch`, `ClientReportCorrelation`, `ClientErrorReport`, `ClientContractViolationReport`, `ClientWebVitalReport`, `ClientReportKind`, `ClientHttpMethod`, `ClientNavigationType`, `ContractProblem`, `WebVitalName`, `WebVitalRating`, `BrowserIngestOutcome` and `BrowserReportOutcome`, with the value lists `CLIENT_REPORT_KINDS`, `WEB_VITAL_NAMES`, `WEB_VITAL_RATINGS`, `BROWSER_INGEST_OUTCOMES` and `BROWSER_REPORT_OUTCOMES`. `LOGGER_BROWSER_INGEST_TALLY_TOKEN` (`IBrowserIngestTally`) names the counts `BymaxLoggerIngestModule` holds and the [metrics](#metrics) read.
+
 `ReservedLogKey` (also from `/shared`) is the union of every value of `RESERVED_LOG_KEYS`, for constraining a log-key argument.
 
 Under `resourceFormat: 'flat'` there is no `service` object: the values arrive as dotted top-level keys (`"service.instance.id"`), which the index signature admits.
@@ -1433,6 +1567,7 @@ Two kinds of failure, and they surface differently. A **thrown `Error`** carries
 | `[BymaxLoggerModule] useNestLogger(app) called but`      | `BymaxLoggerModule.useNestLogger`                        | the module was never imported into the application                                                                                                                                                                  | Import `BymaxLoggerModule` before calling it                     |
 | `[BymaxLoggerModule] applyAccessLog(app) called but`     | `applyAccessLog`                                         | the module was never imported into the application                                                                                                                                                                  | Import `BymaxLoggerModule` before calling it                     |
 | `[BymaxLoggerModule] useRequestContext(app) called but`  | `useRequestContext`                                      | the module was never imported into the application                                                                                                                                                                  | Import `BymaxLoggerModule` before calling it                     |
+| `[BymaxLoggerIngestModule] registered twice`             | application init                                         | the route is mounted at two different paths                                                                                                                                                                         | Mount the route once                                             |
 | `[LogPerformance] thresholdMs must be`                   | `@LogPerformance`, at class definition                   | the threshold is not a finite number of zero or more (a `TypeError`)                                                                                                                                                | Pass a finite number of milliseconds                             |
 | `[PrettyDevDestination] pino-pretty is not installed`    | `PrettyDevDestination.onInit`                            | the destination is registered and resolving `pino-pretty` itself fails                                                                                                                                              | Install `pino-pretty` or drop the destination                    |
 | `[PrettyDevDestination] pino-pretty failed to start`     | `PrettyDevDestination.onInit`                            | `pino-pretty` is found but importing it or building the transform throws                                                                                                                                            | Read the message and the error's `cause`: it is the real failure |

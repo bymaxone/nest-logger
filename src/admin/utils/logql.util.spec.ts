@@ -6,7 +6,12 @@
 import { resolveAdminOptions } from '../config/resolve-admin-options'
 import { buildQuery, checkValue, checkWindow, quote, toMillis } from './logql.util'
 
-const options = resolveAdminOptions({})
+// Resolved inside a hook: a mutant that makes the resolver throw then fails a test, not the import.
+let options: ReturnType<typeof resolveAdminOptions>
+
+beforeAll(() => {
+  options = resolveAdminOptions({})
+})
 
 const naming = (parameter: string): unknown =>
   expect.objectContaining({

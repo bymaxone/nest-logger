@@ -33,6 +33,23 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
+//   - 2026-12-15 — ingest: 9,497 B real -> 9,527 B budget, measured + 30. A long part is cut at its
+//     `=` with `indexOf` and not with a pattern, which a regex cannot do on millions of characters.
+//   - 2026-12-15 — ingest: 9,463 B real -> 9,493 B budget, and server: 54,615 B real ->
+//     54,645 B budget, each measured + 30. A token header is told by decoding the part, in the
+//     text of a browser report and in a URL path segment alike.
+//   - 2026-12-15 — ingest: 9,151 B real -> 9,181 B budget, measured + 30. Code with no effect of
+//     its own left the subpath, and the access-log exclusion joins the global prefix as NestJS does.
+//   - 2026-12-14 — ingest: 9,201 B real -> 9,231 B budget, measured + 30. Every browser text,
+//     `release` and `app` included, is scrubbed before it is cut or written.
+//   - 2026-12-14 — ingest: 9,198 B real -> 9,228 B budget, measured + 30. A listed origin passes a
+//     cross-site fetch, an oversized body closes the connection, the access log leaves out only
+//     the served path, and two mounts at different paths stop the boot.
+//   - 2026-12-14 — server: 54,265 B real -> 54,295 B budget, observability: 1,902 B real ->
+//     1,932 B, ingest (new): 9,002 B real -> 9,032 B, shared: 1,048 B real -> 1,078 B, measured
+//     + 30, with `./ingest`. The server part is the access-log exclusion registry, the correlation
+//     id rule and the four reserved browser keys; shared gained the report value lists and the
+//     tally token.
 //   - 2026-12-14 — admin: 9,354 B real -> 9,384 B budget, measured + 30, as approved by the
 //     project manager. The bytes store the store URL from its parsed parts, fail a full answer
 //     that holds rows outside the range asked for, count unreadable rows into a full page, limit
@@ -526,15 +543,16 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //     headroom defeats bloat detection; 1.0 KiB still absorbs years of
 //     constant/type growth while catching a real regression).
 const BUDGETS = [
-  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 54_035 },
-  { name: 'shared (types + constants)', path: 'dist/shared/index.mjs', brotli: 1.0 * 1024 },
+  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 54_645 },
+  { name: 'shared (types + constants)', path: 'dist/shared/index.mjs', brotli: 1_078 },
   {
     name: 'observability (metrics + health)',
     path: 'dist/observability/index.mjs',
-    brotli: 1_390
+    brotli: 1_932
   },
   { name: 'loki (destination)', path: 'dist/loki/index.mjs', brotli: 3_640 },
-  { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 9_384 }
+  { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 9_384 },
+  { name: 'ingest (browser reports)', path: 'dist/ingest/index.mjs', brotli: 9_527 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`
