@@ -74,6 +74,7 @@ One package, separate entry points — import only what your app needs:
 | **Loki**          | `@bymax-one/nest-logger/loki`          | `LokiDestination`: ships entries to Grafana Loki in batches (see [Shipping to Loki](#-shipping-to-loki-and-reading-it-back))                                      |                                  None                                   |
 | **Admin**         | `@bymax-one/nest-logger/admin`         | `BymaxLoggerAdminModule`, `LogQueryService` and `describeLoggingPolicy`: read-only queries over the Loki store                                                    |                                NestJS 12                                |
 | **Ingest**        | `@bymax-one/nest-logger/ingest`        | `BymaxLoggerIngestModule`: takes the reports of a browser application into the log (see [Reports from the browser](#-reports-from-the-browser))                   |                                NestJS 12                                |
+| **Browser**       | `@bymax-one/nest-logger/browser`       | `createBrowserReporter`: the helper a page uses to send its errors, contract violations and web vitals to the ingest route (see [In the page](#in-the-page))      |                                  None                                   |
 
 ```
 shared (zero deps)
@@ -1069,7 +1070,7 @@ A client is the address your framework reports (for IPv6, its /64), hashed with 
 | `BROWSER_VITAL_MEASURED`    | info          | `Browser web vital measured`                         |
 | `BROWSER_INGEST_REFUSED`    | warn          | `Browser report batch refused`, at most one a second |
 
-Messages and keys are constants. Text from the browser appears only as values under `browser`, on one line (a stack keeps its lines), with bearer tokens, JSON Web Tokens and URL queries and fragments replaced by the censor. **This is not a guarantee that no secret or personal data arrives**: an error message is free text. A JSON Web Token is recognised by a header that starts `eyJ` or names `alg`, so one that spells `alg` with an escape (`\u0061lg`) and does not start `eyJ` is missed. An identifier that does not pass its rule is left out.
+Messages and keys are constants. Text from the browser appears only as values under `browser`, on one line (a stack keeps its lines), with bearer tokens, JSON Web Tokens and URL queries and fragments replaced by the censor. **This is not a guarantee that no secret or personal data arrives**: an error message is free text. A JSON Web Token is recognised on the page by a header that starts `eyJ`, so one that does not is missed there, and the server still finds it by decoding the header unless the page cut it. The server's own blind spot is a header that spells `alg` with an escape sequence and does not start with `eyJ`: neither reads it. When the page cuts a text, it also censors the dotted run the cut leaves at the end, which can take a file name with it. An identifier that does not pass its rule is left out.
 
 `userId` and `tenantId` are the ones of `caller`, and absent without one. Those of the request context, such as a tenant taken from `x-tenant-id`, are not written on these entries.
 
@@ -1115,6 +1116,59 @@ export class ReportsController {
 ```
 
 Also exported: `IBrowserIngestLimiter` with `BrowserIngestLimitRequest` and `BrowserIngestLimitDecision`, `BrowserIngestOutcome` and `BROWSER_INGEST_OUTCOMES`.
+
+### In the page
+
+`@bymax-one/nest-logger/browser` is the client of the route above. It has no dependency, imports nothing from Node and from NestJS, and weighs 2,300 B minified and brotli-compressed, above the 2 KB target. The checks that keep a malformed report from getting its whole batch refused stay, because the page never resends a refused batch.
+
+```typescript
+import { createBrowserReporter } from '@bymax-one/nest-logger/browser'
+
+const reporter = createBrowserReporter({
+  endpoint: '/client-reports',
+  release: '2.4.0',
+  getRoute: () => '/orders/:id'
+})
+
+reporter.captureGlobalErrors()
+reporter.reportError(new Error('checkout failed'), { handled: true })
+reporter.reportContractViolation({
+  method: 'GET',
+  endpoint: '/orders/:id',
+  problem: 'missing_field',
+  status: 200,
+  pointer: '/items/0/price'
+})
+reporter.reportWebVital({ name: 'LCP', value: 2300, navigationType: 'navigate' })
+```
+
+`endpoint` is a path on your own origin, with your global prefix if you set one. `getRoute` answers the **template** of the page (`/orders/:id`), never its address: anything after a `?` or a `#` is removed from it, and a route that does not start with `/` is sent as `/`. `captureGlobalErrors()` listens for `error` and `unhandledrejection` and returns the function that stops it.
+
+| Option            | Default | Meaning                                                      |
+| ----------------- | ------- | ------------------------------------------------------------ |
+| `app`             | none    | the name of the front end, 1 to 64 of `A-Za-z0-9._+-`        |
+| `sampleRates`     | all `1` | a rate from 0 to 1 per kind, decided in the page             |
+| `maxQueue`        | 50      | reports held; the oldest goes first                          |
+| `maxBatch`        | 20      | reports in one request (keep it within what the route takes) |
+| `maxBodyBytes`    | 60000   | a request is split before it passes this, in UTF-8 bytes     |
+| `flushIntervalMs` | 5000    | how long a report waits for company                          |
+
+A request carries `keepalive` and `credentials: 'same-origin'`. When the page is hidden (`visibilitychange` or `pagehide`) the queue is sent with `navigator.sendBeacon` as `text/plain`, which needs no preflight; a beacon the browser does not take falls back to `fetch`. A `429` or a `5xx` is tried again after a backoff that grows with each failure, and not before `Retry-After`, even when the page is hidden (a hidden page still sends at once what only its own backoff holds); any other refusal drops the batch.
+
+What is cleaned in the page, in this order: control characters are removed, bearer tokens, JSON Web Tokens and URL queries are replaced by `[REDACTED]`, then the text is cut to the length the route accepts. The server does the same again and is the guarantee; the page is a second line of defence, so a secret that reaches the endpoint is not the page's doing alone. An identifier or text that cannot be made valid is left out, and a report that cannot be made valid is dropped rather than sent: the route refuses a whole batch for one bad field and the page never sends it a second time.
+
+The route applies a sampling of its own, so a `sampleRates` entry below `1` in the page **multiplies** with the route's: for `web_vital`, `0.5` in the page and `0.1` on the server keep one vital in twenty.
+
+The types are `BrowserReporter`, `BrowserReporterOptions`, `BrowserErrorContext`, `BrowserContractViolationInput` and `BrowserWebVitalInput`.
+
+**Known limits.**
+
+- A batch that is dropped (a `4xx`, a queue that overflowed, a page closed before it flushed) is dropped silently. There is no hook for it in this version.
+- Beacons and `keepalive` requests share a quota of 64 KiB for the page, and the browser decides when it is spent; `maxBodyBytes` stays under it.
+- The helper is tested with a stubbed page and a real server, and was not run in a real browser.
+- It reports from one tab. Two tabs of a page are two reporters, each with its own budget on the server.
+
+To tie reports to a signed-in user, keep `controller` off, mount your own controller behind your own guard and call `BrowserIngestService` from it with the `caller` that guard verified (the example above), then give the page that controller's path as `endpoint`. NestJS parses `application/json` for you, and a body-parser limit lower than the helper's `maxBodyBytes` makes a batch a `413`; for the beacon's `text/plain`, add `app.useBodyParser('text')`.
 
 ---
 

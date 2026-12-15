@@ -112,5 +112,22 @@ export default defineConfig([
     splitting: false,
     treeshake: true,
     sourcemap: false
+  },
+  // Browser entry — the reporter a page runs. It must not need Node: no externals, nothing injected,
+  // and a gate fails the build when the file imports anything or names a Node global.
+  {
+    entry: { 'browser/index': 'src/browser/index.ts' },
+    format: ['esm'],
+    platform: 'browser',
+    dts: true,
+    tsconfig: 'tsconfig.build.json',
+    outDir: 'dist',
+    outExtension: () => ({ js: '.mjs' }),
+    target: 'es2022',
+    minify: true,
+    clean: false,
+    splitting: false,
+    treeshake: true,
+    sourcemap: false
   }
 ])

@@ -18,7 +18,16 @@ describe('readBatch', () => {
     expect(readBatch(body, 3)).toBe(body)
   })
 
-  it.each([null, undefined, 7, 'x', [], [batch(errorReport())]])('refuses %j', (body) => {
+  // A fixed label, not %j: the batch holds the instant of the run, and a title that changes
+  // between runs is a test the mutation inventory cannot find again.
+  it.each<[string, unknown]>([
+    ['null', null],
+    ['undefined', undefined],
+    ['a number', 7],
+    ['a text', 'x'],
+    ['an array with no members', []],
+    ['an array holding a batch', [batch(errorReport())]]
+  ])('refuses %s', (_case, body) => {
     expect(read(body)).toBe(false)
   })
 
