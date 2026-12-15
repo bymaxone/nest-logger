@@ -52,6 +52,12 @@ describe('createBrowserReporter options', () => {
     expect(() => make({ endpoint })).toThrow(TypeError)
   })
 
+  it('says what is invalid', () => {
+    expect(() => make({ endpoint: '' })).toThrow(
+      'createBrowserReporter: invalid endpoint, release or app'
+    )
+  })
+
   it.each(['', 'a b', 'x'.repeat(65), 'rel/ease', 'é'])('refuses the release %j', (release) => {
     expect(() => make({ release })).toThrow(TypeError)
   })
@@ -103,6 +109,12 @@ describe('reportError', () => {
     const reporter = make()
     reporter.reportError(new Error('x'), { handled: false })
     expect((await reportsOf(reporter))[0]).toMatchObject({ handled: false })
+  })
+
+  it('keeps a correlation id of exactly 128 characters', async () => {
+    const reporter = make()
+    reporter.reportError(new Error('x'), { requestId: 'r'.repeat(128) })
+    expect((await reportsOf(reporter))[0]).toMatchObject({ requestId: 'r'.repeat(128) })
   })
 
   it('drops a correlation id that is not a short string', async () => {
@@ -316,6 +328,12 @@ describe('reportContractViolation', () => {
     const reporter = make()
     reporter.reportContractViolation({ ...input, pointer: `/${'a'.repeat(254)}~0` })
     expect((await reportsOf(reporter))[0]).toMatchObject({ pointer: `/${'a'.repeat(254)}` })
+  })
+
+  it('keeps an escape inside a pointer that is not cut', async () => {
+    const reporter = make()
+    reporter.reportContractViolation({ ...input, pointer: '/a~0b/c~1d' })
+    expect((await reportsOf(reporter))[0]).toMatchObject({ pointer: '/a~0b/c~1d' })
   })
 
   it('drops the query of the endpoint and cuts the long parts', async () => {

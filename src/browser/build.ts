@@ -66,13 +66,13 @@ export function errorReport(
   base: Base
 ): Report {
   const fault = error as { name?: unknown; message?: unknown; stack?: unknown }
-  const trace = read(() => fault?.stack)
+  const trace = read(() => fault.stack)
   return {
     kind: 'error',
     ...base,
-    name: oneLine(read(() => fault?.name) || 'Error', 128),
+    name: oneLine(read(() => fault.name) || 'Error', 128),
     message: oneLine(
-      read(() => fault?.message ?? error),
+      read(() => fault.message ?? error),
       1024
     ),
     stack: trace === '' ? undefined : stack(trace, 50, 8192),

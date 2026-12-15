@@ -21,6 +21,20 @@ describe('scrub', () => {
     expect(scrub(input)).toBe(output)
   })
 
+  it.each([
+    ['xeyJa.b.c', 'x[REDACTED]'],
+    ['id=abc eyJa.b.c', 'id=abc [REDACTED]'],
+    ['eyJa.b', 'eyJa.b'],
+    ['abc.d.e', 'abc.d.e'],
+    ['a.b.c.', 'a.b.c.'],
+    ['...', '...']
+  ])(
+    '%j becomes %j, a token cut where its eyJ begins and only when it has two dots',
+    (input, output) => {
+      expect(scrub(input)).toBe(output)
+    }
+  )
+
   it('treats a token that follows a dotless eyJ run as one token', () => {
     expect(scrub(`eyJx ${JWT}`)).toBe('eyJx [REDACTED]')
   })
@@ -84,6 +98,10 @@ describe('oneLine of a text longer than it looks at', () => {
     expect(oneLine(`${'x'.repeat(55)}${token}`, 20)).not.toContain('eyJ')
     expect(oneLine(`${'x'.repeat(10)}${token}`, 20)).toBe(`${'x'.repeat(10)}[REDACTED]`)
   })
+
+  it('does not look past four times the limit, so what follows a censored run is not seen', () => {
+    expect(oneLine(`Bearer ${'x'.repeat(200)} tail`, 30)).toBe('Bearer [REDACTED]')
+  })
 })
 
 describe('stack', () => {
@@ -92,6 +110,10 @@ describe('stack', () => {
     const result = stack(lines.join('\n'), 50, 8192).split('\n')
     expect(result).toHaveLength(50)
     expect(result[0]).toBe('at f0 (https://x/y.js[REDACTED]')
+  })
+
+  it('does not look past four times the limit, so a line after a censored run is not seen', () => {
+    expect(stack(`Bearer ${'x'.repeat(100)}\nnext`, 50, 20)).toBe('Bearer [REDACTED]')
   })
 
   it('cuts to the character limit after the scrub', () => {

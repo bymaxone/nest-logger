@@ -64,7 +64,7 @@ export class Sender {
       this.#retry(items, 0)
     }
     this.#busy = false
-    if (this.#queue.length > 0 && !this.#blocked) await this.flush()
+    await this.flush()
   }
 
   /** Sends the whole queue now, as beacons that outlive the page. */

@@ -28,7 +28,7 @@ export function scrub(value: string): string {
     .replace(/(bearer\s+)\S+/gi, `$1${CENSOR}`)
     .replace(/[\w.+/=-]+/g, (run) => {
       const at = run.indexOf('eyJ')
-      return at !== -1 && run.slice(at).split('.').length > 2 ? run.slice(0, at) + CENSOR : run
+      return run.slice(at).split('.').length > 2 ? run.slice(0, at) + CENSOR : run
     })
     .replace(/[?#]\S*/g, CENSOR)
 }
