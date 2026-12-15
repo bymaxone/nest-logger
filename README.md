@@ -1119,7 +1119,7 @@ Also exported: `IBrowserIngestLimiter` with `BrowserIngestLimitRequest` and `Bro
 
 ### In the page
 
-`@bymax-one/nest-logger/browser` is the client of the route above. It has no dependency, imports nothing from Node and from NestJS, and weighs 2,200 B minified and brotli-compressed, above the 2 KB target. The checks that keep a malformed report from getting its whole batch refused stay, because the page never resends a refused batch.
+`@bymax-one/nest-logger/browser` is the client of the route above. It has no dependency, imports nothing from Node and from NestJS, and weighs 2,248 B minified and brotli-compressed, above the 2 KB target. The checks that keep a malformed report from getting its whole batch refused stay, because the page never resends a refused batch.
 
 ```typescript
 import { createBrowserReporter } from '@bymax-one/nest-logger/browser'

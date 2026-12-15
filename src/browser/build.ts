@@ -91,6 +91,7 @@ export function contractReport(
   const endpoint = path(input.endpoint)
   if (!METHODS.includes(method) || !PROBLEMS.includes(problem) || endpoint === '') return undefined
   if (pointer !== undefined && !POINTER.test(pointer)) return undefined
+  const clean = pointer === undefined ? undefined : oneLine(pointer, 256).replace(/~$/, '')
   return {
     kind: 'contract_violation',
     ...base,
@@ -101,7 +102,7 @@ export function contractReport(
       Number.isInteger(status) && (status as number) >= 100 && (status as number) <= 599
         ? status
         : undefined,
-    pointer: pointer === undefined ? undefined : oneLine(pointer, 256).replace(/~$/, ''),
+    pointer: clean !== undefined && POINTER.test(clean) ? clean : undefined,
     expected: expected === undefined ? undefined : oneLine(expected, 64),
     received: received === undefined ? undefined : oneLine(received, 64),
     requestId: id(input.requestId),

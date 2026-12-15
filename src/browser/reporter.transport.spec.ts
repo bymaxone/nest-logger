@@ -227,6 +227,32 @@ describe('a failed request', () => {
     expect(page.fetch).toHaveBeenCalledTimes(2)
   })
 
+  it('waits until the date a Retry-After in the HTTP-date form names', async () => {
+    jest.setSystemTime(new Date('2026-12-15T12:00:00Z'))
+    page.fetch.mockResolvedValueOnce(
+      answer(429, { 'retry-after': new Date('2026-12-15T12:02:00Z').toUTCString() })
+    )
+    const reporter = make()
+    vital(reporter)
+    await reporter.flush()
+    await jest.advanceTimersByTimeAsync(119_999)
+    expect(page.fetch).toHaveBeenCalledTimes(1)
+    await jest.advanceTimersByTimeAsync(1)
+    expect(page.fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not wait for a Retry-After date that has passed', async () => {
+    jest.setSystemTime(new Date('2026-12-15T12:00:00Z'))
+    page.fetch.mockResolvedValueOnce(
+      answer(429, { 'retry-after': new Date('2026-12-15T11:00:00Z').toUTCString() })
+    )
+    const reporter = make()
+    vital(reporter)
+    await reporter.flush()
+    await jest.advanceTimersByTimeAsync(2000)
+    expect(page.fetch).toHaveBeenCalledTimes(2)
+  })
+
   it('keeps the wait of a 429 when a report was queued while the request was in flight', async () => {
     let settle: (response: Response) => void = () => undefined
     page.fetch.mockImplementationOnce(() => new Promise<Response>((resolve) => (settle = resolve)))

@@ -251,7 +251,8 @@ describe('the route of a report', () => {
     ['orders', '/'],
     ['', '/'],
     ['/a\nb', '/a b'],
-    [`/${'r'.repeat(400)}`, `/${'r'.repeat(255)}`]
+    [`/${'r'.repeat(400)}`, `/${'r'.repeat(255)}`],
+    [`/a.b${'a'.repeat(300)}`, '/']
   ])('turns %j into %j', async (route, expected) => {
     const reporter = make({ getRoute: () => route })
     reporter.reportWebVital({ name: 'CLS', value: 0.1 })
@@ -342,6 +343,14 @@ describe('reportContractViolation', () => {
     const reporter = make()
     reporter.reportContractViolation({ ...input, pointer: `/${'a'.repeat(254)}~0` })
     expect((await reportsOf(reporter))[0]).toMatchObject({ pointer: `/${'a'.repeat(254)}` })
+  })
+
+  it('leaves out a pointer the censor turns into a non-pointer, so the batch is not refused for it', async () => {
+    const reporter = make()
+    reporter.reportContractViolation({ ...input, pointer: `/a.b${'a'.repeat(300)}` })
+    const [report] = await reportsOf(reporter)
+    expect(report).toMatchObject({ kind: 'contract_violation' })
+    expect(report).not.toHaveProperty('pointer')
   })
 
   it('keeps an escape inside a pointer that is not cut', async () => {

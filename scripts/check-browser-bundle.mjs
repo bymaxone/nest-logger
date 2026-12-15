@@ -14,7 +14,7 @@ const FORBIDDEN = [
   [/\bimport\s*[({"'\w{*]/, 'an import'],
   [/\brequire\s*\(/, 'require('],
   [/\bnode:/, 'a node: specifier'],
-  [/\bprocess\./, 'process'],
+  [/\bprocess\b/, 'process'],
   [/\bBuffer\b/, 'Buffer'],
   [/\b__dirname\b|\b__filename\b/, '__dirname or __filename'],
   [/\bnest-core\b|@nestjs\//, 'a NestJS reference']

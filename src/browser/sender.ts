@@ -16,6 +16,11 @@ export interface SenderLimits {
 const BACKOFF_MAX_MS = 300_000
 const BEACON_TYPE = 'text/plain;charset=UTF-8'
 
+/** How long a `Retry-After` asks to wait, in milliseconds: a number of seconds or an HTTP date. */
+function wait(header: string | null): number {
+  return Number(header) * 1000 || Date.parse(header ?? '') - Date.now() || 0
+}
+
 /** Holds reports as JSON text and sends them in batches no larger than their bounds. */
 export class Sender {
   readonly #queue: string[] = []
@@ -58,7 +63,7 @@ export class Sender {
       const response = await this.#post(body)
       if (response.ok) this.#failures = 0
       else if (response.status === 429 || response.status >= 500) {
-        this.#retry(items, Number(response.headers.get('retry-after')) * 1000 || 0)
+        this.#retry(items, wait(response.headers.get('retry-after')))
       }
     } catch {
       this.#retry(items, 0)
