@@ -51,7 +51,9 @@ describe('createBrowserReporter options', () => {
     '/\t/collector.example/ingest',
     '/\n/collector.example/ingest',
     '/\r/collector.example/ingest',
-    '/a b'
+    '/a b',
+    ' /x',
+    '/\\host'
   ])('refuses the endpoint %j', (endpoint) => {
     expect(() => make({ endpoint })).toThrow(TypeError)
   })
