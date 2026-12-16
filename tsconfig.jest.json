@@ -4,6 +4,7 @@
     "module": "CommonJS",
     "moduleResolution": "bundler",
     "isolatedModules": false,
+    "lib": ["ES2022", "DOM"],
     "types": ["jest", "node"]
   },
   "include": ["src/**/*"],

@@ -5,8 +5,6 @@
  * page and takes nothing as an option. It never throws after it is created and never reports its own
  * failures, so a failing endpoint cannot make a page noisier than it was.
  */
-/// <reference lib="dom" />
-
 import type { ClientReportKind } from '@bymax-one/nest-logger/shared'
 
 import { contractReport, errorReport, routeOf, vitalReport } from './build'

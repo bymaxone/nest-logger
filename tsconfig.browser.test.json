@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.browser.json",
+  "compilerOptions": {
+    "types": ["node", "jest"]
+  },
+  "include": ["src/browser/**/*", "src/shared/**/*"],
+  "exclude": ["node_modules", "dist"]
+}
