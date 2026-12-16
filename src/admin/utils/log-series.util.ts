@@ -75,17 +75,12 @@ function zeroCells(slots: number): Map<string, number>[] {
   return Array.from({ length: slots }, () => new Map<string, number>())
 }
 
-/**
- * The series of a window the store would not answer: every bucket empty and the reading incomplete.
- *
- * @param grid - The window, the width of a bucket, how many buckets there are and the offset used.
- * @returns Every bucket with no counts, nothing unindexed, and `isComplete` false.
- */
+/** The series of a window the store refused: every bucket empty, the reading incomplete. */
 export function emptyLevelSeries(grid: Grid): LogLevelSeries {
   const { fromMs, stepMs, slots } = grid
   return {
     stepMs,
-    buckets: toBuckets(zeroCells(slots), new Set<string>(), fromMs, stepMs),
+    buckets: toBuckets(zeroCells(slots), new Set(), fromMs, stepMs),
     unindexed: 0,
     isComplete: false
   }
