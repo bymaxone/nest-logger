@@ -29,6 +29,60 @@ describe('toLevelSeries', () => {
     expect(series.isComplete).toBe(true)
   })
 
+  // Protects the offset: a bucket is evaluated `offsetMs` after the last millisecond it holds, and the
+  // offset is half a step here, so a point read with the wrong sign of it lands in another bucket.
+  it('places a point by the offset the query used', () => {
+    const offsetMs = STEP / 2
+    const at = (FROM + 2 * STEP - 1 + offsetMs) / 1000
+    const series = toLevelSeries(
+      matrix({ metric: { level: 'info' }, values: [[at, '4']] }),
+      grid(3, offsetMs)
+    )
+
+    expect(series.buckets.map((bucket) => bucket.counts)).toEqual([
+      { info: 0 },
+      { info: 4 },
+      { info: 0 }
+    ])
+    expect(series.isComplete).toBe(true)
+  })
+
+  // Protects the series with no list of points: it adds nothing and the reading is incomplete.
+  it('reads a series without points as incomplete', () => {
+    const at = (FROM + STEP) / 1000
+    const series = toLevelSeries(
+      matrix({ metric: { level: 'warn' } }, { metric: { level: 'info' }, values: [[at, '1']] }),
+      grid(1)
+    )
+
+    expect(series.buckets[0]?.counts).toEqual({ info: 1 })
+    expect(series.isComplete).toBe(false)
+  })
+
+  // Protects the entries with no level: an empty label is no label, so the count is kept apart.
+  it('counts a series with an empty level label apart', () => {
+    const at = (FROM + STEP) / 1000
+    const series = toLevelSeries(matrix({ metric: { level: '' }, values: [[at, '2']] }), grid(1))
+
+    expect(series.unindexed).toBe(2)
+    expect(series.buckets[0]?.counts).toEqual({})
+  })
+
+  // Protects the order of the levels in a bucket, whichever order the store sent the series in.
+  it('lists the levels of a bucket in alphabetical order', () => {
+    const at = (FROM + STEP) / 1000
+    const series = toLevelSeries(
+      matrix(
+        { metric: { level: 'warn' }, values: [[at, '1']] },
+        { metric: { level: 'debug' }, values: [[at, '1']] },
+        { metric: { level: 'info' }, values: [[at, '1']] }
+      ),
+      grid(1)
+    )
+
+    expect(Object.keys(series.buckets[0]?.counts ?? {})).toEqual(['debug', 'info', 'warn'])
+  })
+
   // Protects the sum of two points that fall in one bucket.
   it('adds two points of one level in one bucket', () => {
     const at = (FROM + STEP) / 1000

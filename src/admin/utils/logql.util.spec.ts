@@ -102,6 +102,12 @@ describe('checkStep', () => {
     )
   })
 
+  // Protects the minimum on its own: half the minimum tiles a window of 200 buckets exactly, so only
+  // the minimum itself can refuse it.
+  it('refuses a step under the minimum that tiles the window', () => {
+    expect(() => checkStep(500, 100_000)).toThrow(naming('stepMs') as Error)
+  })
+
   // Protects the refusal of a width that cannot tile the window, by one millisecond either way.
   it.each([[999], [1001], [1.5], [Number.NaN], [Number.POSITIVE_INFINITY], ['1000'], [null]])(
     'refuses a step of %p',

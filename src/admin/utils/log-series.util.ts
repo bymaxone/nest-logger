@@ -37,13 +37,14 @@ interface Grid {
 
 /**
  * The bucket a point of a range answer belongs to. A bucket is evaluated `offsetMs` after the last
- * millisecond it holds, so its point sits a whole number of steps after the start of the window, and
- * rounding to the nearest step names it whatever a float of seconds does to the last digits.
+ * millisecond it holds, so its point sits a whole number of steps, less that millisecond, after the
+ * start of the window, and rounding to the nearest step names it whatever a float of seconds does to
+ * the last digits.
  */
 function readPoint(raw: unknown, grid: Grid): Point | undefined {
   if (!Array.isArray(raw)) return undefined
   const { fromMs, stepMs, slots, offsetMs } = grid
-  const slot = Math.round((Number(raw[0]) * 1000 - offsetMs + 1 - fromMs) / stepMs) - 1
+  const slot = Math.round((Number(raw[0]) * 1000 - offsetMs - fromMs) / stepMs) - 1
   const amount = Number(raw[1])
   if (!Number.isInteger(slot) || slot < 0 || slot >= slots) return undefined
   return Number.isFinite(amount) ? { slot, amount } : undefined
@@ -85,9 +86,11 @@ export function toLevelSeries(body: unknown, grid: Grid): LogLevelSeries {
   let complete = isComplete
   for (const item of series as MatrixSeries[]) {
     const level = levelOf(item)
-    const rows = Array.isArray(item.values) ? (item.values as unknown[]) : []
-    if (!Array.isArray(item.values)) complete = false
-    for (const raw of rows) {
+    if (!Array.isArray(item.values)) {
+      complete = false
+      continue
+    }
+    for (const raw of item.values as unknown[]) {
       const point = readPoint(raw, grid)
       if (point === undefined) {
         complete = false
@@ -132,6 +135,7 @@ function toEvents(body: unknown, limit: number): { events: LogEventCount[]; isCo
     }
     events.push({ event, count })
   }
+  // Stryker disable next-line EqualityOperator: two names that compare equal are one name, so which of two identical entries comes first cannot be seen.
   events.sort((a, b) => b.count - a.count || (a.event < b.event ? -1 : 1))
   return { events: events.slice(0, limit), isComplete: complete }
 }

@@ -414,6 +414,41 @@ describe('LogQueryService.countByEvent', () => {
     expect(counts.events).toEqual([])
   })
 
+  // Protects the refusal of any one of the three queries: each alone makes the answer empty and
+  // incomplete, whichever of the three the store refused.
+  it.each([
+    ['the top names', (query: string) => query.startsWith('topk(')],
+    [
+      'the named total',
+      (query: string) => !query.startsWith('topk(') && !query.includes('q_event!=""')
+    ],
+    [
+      'the total of all names',
+      (query: string) => query.includes('q_event!=""') && !query.startsWith('topk(')
+    ]
+  ])('answers empty and incomplete when the store refuses %s', async (_name, refused) => {
+    const { service } = createByQuery({}, (query) =>
+      refused(query) ? 400 : answers(vector(), 0, 0)(query)
+    )
+
+    expect(await service.countByEvent({ from: FROM, to: TO })).toEqual({
+      events: [],
+      total: 0,
+      others: 0,
+      dropped: 0,
+      isComplete: false
+    })
+  })
+
+  // Protects the smallest legal limit.
+  it('accepts a limit of one name', async () => {
+    const { service, queries } = createByQuery({}, answers(vector(), 0, 0))
+
+    await service.countByEvent({ from: FROM, to: TO, limit: 1 })
+
+    expect(queries.some((query) => query.startsWith('topk(1, '))).toBe(true)
+  })
+
   // Protects the totals: a count that is not a number is not a total.
   it('is incomplete when a total is not a number', async () => {
     const { service } = createByQuery({}, (query) =>
