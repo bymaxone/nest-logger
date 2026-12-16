@@ -12,6 +12,8 @@ heading here.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-16
+
 ### Added
 
 - `LoggerCapabilitiesContributor`, `BYMAX_LOGGER_CAPABILITIES`, `ILoggerCapabilityContribution` and `ILoggerCapabilityEntry`: the logger describes itself to the capability registry of `@bymax-one/nest-core` 1.8.3 or later, with eight fixed names (`logger`, `logger.http`, `logger.exceptions`, `logger.otel`, `logger.destinations`, `logger.ingest`, `logger.admin`, `logger.metrics`); only `logger.ingest` is public. The contract is restated locally, and nothing from `@bymax-one/nest-core` enters the server bundle.
@@ -20,7 +22,13 @@ heading here.
 - `LogQueryService.countByEvent`: the most frequent event names of a window, with `total`, `others` and `dropped`. It throws `LogEventNamesNotEnabledException` when names are off.
 - `LogCountParams.tenantId`, a filter on the `tenantId` member of a line, and `LogQueryEntry.event`, the event name of an entry, absent when the line has none. The admin option `eventNameField` (`'event.name'` by default, `false` to turn names off) names the member read; `describeConfig` reports it with `maxBuckets` and `minStepMs`.
 
-**Apply to a derived backend:** nothing is required to upgrade. The new capability contributor is registered by `BymaxLoggerModule` itself.
+### Changed
+
+- The `./browser` sources are type-checked and built in their own TypeScript project, so the DOM types no longer reach the server program. It changes no emitted JavaScript; `dist/browser/index.d.ts` loses eight comment lines.
+
+There is no breaking change in this release.
+
+**Apply to a derived backend:** nothing is required to upgrade. The new capability contributor is registered by `BymaxLoggerModule` itself. A `LogQueryEntry` now carries `event` when the stored line holds a valid event name in the field named by `eventNameField` (`'event.name'` by default); a test that compares an entry to a fixed object with strict equality must add it, or set `eventNameField: false` to keep the old shape.
 
 ## [1.7.0] - 2026-12-15
 
@@ -3827,7 +3835,8 @@ published `dist/` is identical — no runtime behaviour changes for consumers.
 - Professional CI suite: `ci.yml`, `bench.yml`, `codeql.yml`, `scorecard.yml`,
   `release.yml`, Dependabot, and issue templates
 
-[Unreleased]: https://github.com/bymaxone/nest-logger/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-logger/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/bymaxone/nest-logger/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/bymaxone/nest-logger/compare/v1.6.2...v1.7.0
 [1.6.2]: https://github.com/bymaxone/nest-logger/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/bymaxone/nest-logger/compare/v1.6.0...v1.6.1
