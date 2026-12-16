@@ -41,7 +41,8 @@ export interface LogCountParams extends LogWindowParams {
 export interface LogOverTimeParams extends LogCountParams {
   /**
    * Width of one bucket in milliseconds: an integer of at least `minStepMs` that divides the window,
-   * so that the buckets tile it exactly and sum to what `countByLevel` returns.
+   * so that the buckets tile it exactly and sum to what `countByLevel` returns, except that a stamp
+   * inside a millisecond at either end of the window can differ by one (see the README).
    */
   stepMs: number
 }
