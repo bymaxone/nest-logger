@@ -11,7 +11,7 @@
     "enableFindRelatedTests": true
   },
   "checkers": ["typescript"],
-  "tsconfigFile": "tsconfig.json",
+  "tsconfigFile": "tsconfig.stryker.json",
   "typescriptChecker": {
     "prioritizePerformanceOverAccuracy": true
   },

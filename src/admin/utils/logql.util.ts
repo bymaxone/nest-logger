@@ -87,7 +87,10 @@ export function checkWindow(
   return { fromMs, toMs }
 }
 
-/** Whether the value is a number `Number.isSafeInteger` accepts, which the standard signature does not tell the compiler. */
+/**
+ * Whether the value is a number `Number.isSafeInteger` accepts; the standard signature returns a
+ * plain boolean, so it does not narrow.
+ */
 function isSafeInteger(value: unknown): value is number {
   return Number.isSafeInteger(value)
 }

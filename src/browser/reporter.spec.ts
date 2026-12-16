@@ -122,6 +122,8 @@ describe('reportError', () => {
     'sends a boolean for handled, whatever the caller passed (%j)',
     async (handled) => {
       const reporter = make()
+      // A caller outside the type system passes a number, a string or null; a single cast from
+      // `number | string | null` to `boolean` is TS2352, so the cast goes through `unknown`.
       reporter.reportError(new Error('x'), { handled: handled as unknown as boolean })
       await reporter.flush()
       const batch = readBatch(page.sent()[0], 20)

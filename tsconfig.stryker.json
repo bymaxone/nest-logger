@@ -1,0 +1,10 @@
+{
+  // Read by the Stryker typescript checker, nothing else. The checker must see every
+  // mutated file in the program that compiles it: src/browser is excluded from
+  // tsconfig.json, so a mutant there is only type-checked if the browser project is
+  // reachable from here. Each referenced project keeps its own `lib` and `types`, so
+  // the server program stays free of DOM globals inside the checker as well. The
+  // checker runs `tsc --build` when `references` is present.
+  "files": [],
+  "references": [{ "path": "./tsconfig.json" }, { "path": "./tsconfig.browser.test.json" }]
+}

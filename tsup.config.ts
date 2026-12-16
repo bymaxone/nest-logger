@@ -127,7 +127,7 @@ export default defineConfig([
     format: ['esm'],
     platform: 'browser',
     dts: true,
-    tsconfig: 'tsconfig.build.json',
+    tsconfig: 'tsconfig.browser.build.json',
     outDir: 'dist',
     outExtension: () => ({ js: '.mjs' }),
     target: 'es2022',
