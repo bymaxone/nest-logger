@@ -7,9 +7,12 @@
 import { LOKI_LEVEL_LABEL } from '../../shared/constants/loki-labels.constants'
 import type { LogLevelCounts } from '../types/log-query.types'
 
-interface Series {
+export interface Series {
   readonly metric?: Readonly<Record<string, unknown>>
+  /** The sample of an instant answer. */
   readonly value?: readonly unknown[]
+  /** The samples of a range answer. */
+  readonly values?: unknown
 }
 
 /** The series of an instant query, and whether the store warned that it limited the scan. */

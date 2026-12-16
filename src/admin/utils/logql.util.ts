@@ -87,6 +87,11 @@ export function checkWindow(
   return { fromMs, toMs }
 }
 
+/** Whether the value is a number `Number.isSafeInteger` accepts, which the standard signature does not tell the compiler. */
+function isSafeInteger(value: unknown): value is number {
+  return Number.isSafeInteger(value)
+}
+
 /**
  * The bucket width of a count over time, checked against the window it tiles.
  *
@@ -94,13 +99,14 @@ export function checkWindow(
  * and the buckets would no longer sum to what a count of the whole window returns.
  */
 export function checkStep(stepMs: unknown, windowMs: number): number {
-  if (!Number.isSafeInteger(stepMs) || (stepMs as number) < ADMIN_LIMITS.minStepMs) {
+  if (!isSafeInteger(stepMs) || stepMs < ADMIN_LIMITS.minStepMs) {
     throw new InvalidLogQueryException('stepMs')
   }
-  const step = stepMs as number
-  if (windowMs % step !== 0) throw new InvalidLogQueryException('stepMs')
-  if (windowMs / step > ADMIN_LIMITS.maxBuckets) throw new LogQueryLimitExceededException('stepMs')
-  return step
+  if (windowMs % stepMs !== 0) throw new InvalidLogQueryException('stepMs')
+  if (windowMs / stepMs > ADMIN_LIMITS.maxBuckets) {
+    throw new LogQueryLimitExceededException('stepMs')
+  }
+  return stepMs
 }
 
 /** Where a range query evaluates the buckets of a window. */
