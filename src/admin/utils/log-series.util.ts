@@ -70,6 +70,27 @@ function toBuckets(
   }))
 }
 
+/** One empty cell of per-level counts for each bucket of the window. */
+function zeroCells(slots: number): Map<string, number>[] {
+  return Array.from({ length: slots }, () => new Map<string, number>())
+}
+
+/**
+ * The series of a window the store would not answer: every bucket empty and the reading incomplete.
+ *
+ * @param grid - The window, the width of a bucket, how many buckets there are and the offset used.
+ * @returns Every bucket with no counts, nothing unindexed, and `isComplete` false.
+ */
+export function emptyLevelSeries(grid: Grid): LogLevelSeries {
+  const { fromMs, stepMs, slots } = grid
+  return {
+    stepMs,
+    buckets: toBuckets(zeroCells(slots), new Set<string>(), fromMs, stepMs),
+    unindexed: 0,
+    isComplete: false
+  }
+}
+
 /**
  * The per-level counts of a `sum by (level)` range answer, one bucket per step of the window.
  *
@@ -80,7 +101,7 @@ function toBuckets(
 export function toLevelSeries(body: unknown, grid: Grid): LogLevelSeries {
   const { fromMs, stepMs, slots } = grid
   const { series, isComplete } = readSeries(body)
-  const cells = Array.from({ length: slots }, () => new Map<string, number>())
+  const cells = zeroCells(slots)
   const levels = new Set<string>()
   let unindexed = 0
   let complete = isComplete
@@ -135,8 +156,8 @@ function toEvents(body: unknown, limit: number): { events: LogEventCount[]; isCo
     }
     events.push({ event, count })
   }
-  // Stryker disable next-line EqualityOperator: two names that compare equal are one name, so which of two identical entries comes first cannot be seen.
-  events.sort((a, b) => b.count - a.count || (a.event < b.event ? -1 : 1))
+  const names = events.map((item) => item.event).sort()
+  events.sort((a, b) => b.count - a.count || names.indexOf(a.event) - names.indexOf(b.event))
   return { events: events.slice(0, limit), isComplete: complete }
 }
 

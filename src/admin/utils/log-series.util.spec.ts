@@ -161,6 +161,26 @@ describe('toEventCounts', () => {
     })
   })
 
+  // Protects the order of the names themselves: by code unit, so a name comes before the longer name
+  // that starts with it and a digit comes before an underscore, which a locale order does not do.
+  it('orders equal counts by code unit, not by locale', () => {
+    const top = matrix(
+      ...['a_b', 'a.b', 'b', 'a', 'a1'].map((event) => ({
+        metric: { q_event: event },
+        value: [0, '1']
+      }))
+    )
+    const sample = matrix({ metric: {}, value: [0, '5'] })
+
+    expect(toEventCounts(top, sample, sample, 5).events.map((item) => item.event)).toEqual([
+      'a',
+      'a.b',
+      'a1',
+      'a_b',
+      'b'
+    ])
+  })
+
   // Protects the order of equal counts: by name, whichever order the store sent them in.
   it.each([
     ['b', 'a'],

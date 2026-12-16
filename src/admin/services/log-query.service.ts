@@ -32,7 +32,7 @@ import { EVENT_LABEL, eventGrammar, eventParser } from '../utils/event-name.util
 import { toLogEntry } from '../utils/log-entry.util'
 import { labelValues, metricValues, readSeries, toLevelCounts } from '../utils/log-metric.util'
 import { cutPage, readCursor, readRows, sortRows, type LogRow } from '../utils/log-page.util'
-import { toEventCounts, toLevelSeries } from '../utils/log-series.util'
+import { emptyLevelSeries, toEventCounts, toLevelSeries } from '../utils/log-series.util'
 import {
   buildQuery,
   buildSelector,
@@ -176,12 +176,8 @@ export class LogQueryService {
       stepMs,
       params.signal
     )
-    // Stryker disable next-line ArrayDeclaration: an answer with one value that has no points and an answer with none both leave every bucket at zero and the series incomplete.
-    const answer = body ?? { data: { result: [] } }
-    return reading(() => ({
-      ...toLevelSeries(answer, grid),
-      ...(body === undefined ? { isComplete: false } : {})
-    }))
+    if (body === undefined) return emptyLevelSeries(grid)
+    return reading(() => toLevelSeries(body, grid))
   }
 
   /**
