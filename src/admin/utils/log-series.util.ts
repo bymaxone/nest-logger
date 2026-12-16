@@ -12,18 +12,12 @@ import type {
   LogLevelSeries
 } from '../types/log-query.types'
 import { EVENT_LABEL, readEventName } from './event-name.util'
-import { readSeries } from './log-metric.util'
-
-interface MatrixSeries {
-  readonly metric?: Readonly<Record<string, unknown>>
-  readonly values?: unknown
-  readonly value?: readonly unknown[]
-}
+import { readSeries, type Series } from './log-metric.util'
 
 export type { Grid }
 
 interface Point {
-  readonly slot: number
+  readonly cell: Map<string, number>
   readonly amount: number
 }
 
@@ -41,17 +35,21 @@ interface Grid {
  * start of the window, and rounding to the nearest step names it whatever a float of seconds does to
  * the last digits.
  */
-function readPoint(raw: unknown, grid: Grid): Point | undefined {
+function readPoint(
+  raw: unknown,
+  grid: Grid,
+  cells: readonly Map<string, number>[]
+): Point | undefined {
   if (!Array.isArray(raw)) return undefined
-  const { fromMs, stepMs, slots, offsetMs } = grid
+  const { fromMs, stepMs, offsetMs } = grid
   const slot = Math.round((Number(raw[0]) * 1000 - offsetMs - fromMs) / stepMs) - 1
   const amount = Number(raw[1])
-  if (!Number.isInteger(slot) || slot < 0 || slot >= slots) return undefined
-  return Number.isFinite(amount) ? { slot, amount } : undefined
+  const cell = cells[slot]
+  return cell !== undefined && Number.isFinite(amount) ? { cell, amount } : undefined
 }
 
 /** The level a series counts, or `undefined` for the entries with no level label. */
-function levelOf(item: MatrixSeries): string | undefined {
+function levelOf(item: Series): string | undefined {
   const level = item.metric?.[LOKI_LEVEL_LABEL]
   return typeof level === 'string' && level !== '' ? level : undefined
 }
@@ -100,14 +98,15 @@ export function toLevelSeries(body: unknown, grid: Grid): LogLevelSeries {
   const levels = new Set<string>()
   let unindexed = 0
   let complete = isComplete
-  for (const item of series as MatrixSeries[]) {
+  for (const item of series) {
     const level = levelOf(item)
-    if (!Array.isArray(item.values)) {
+    const { values } = item
+    if (!Array.isArray(values)) {
       complete = false
       continue
     }
-    for (const raw of item.values as unknown[]) {
-      const point = readPoint(raw, grid)
+    for (const raw of values) {
+      const point = readPoint(raw, grid, cells)
       if (point === undefined) {
         complete = false
         continue
@@ -117,8 +116,7 @@ export function toLevelSeries(body: unknown, grid: Grid): LogLevelSeries {
         continue
       }
       levels.add(level)
-      const cell = cells[point.slot] as Map<string, number>
-      cell.set(level, (cell.get(level) ?? 0) + point.amount)
+      point.cell.set(level, (point.cell.get(level) ?? 0) + point.amount)
     }
   }
   return {

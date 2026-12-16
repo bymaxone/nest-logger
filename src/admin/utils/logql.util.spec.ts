@@ -117,6 +117,47 @@ describe('checkStep', () => {
   )
 })
 
+describe('checkStep refusals, exactly', () => {
+  const invalid = {
+    status: 400,
+    response: {
+      code: 'logger.invalid_query',
+      message: 'The log query is not valid.',
+      details: { parameter: 'stepMs' }
+    }
+  }
+  const tooMany = {
+    status: 400,
+    response: {
+      code: 'logger.limit_exceeded',
+      message: 'The log query is past a limit.',
+      details: { parameter: 'stepMs' }
+    }
+  }
+
+  // Protects each refusal's code, status, message and parameter, so a step that moves from one
+  // refusal to another, or from a refusal to an answer, is seen.
+  it.each([
+    ['a text', '1000', invalid],
+    ['null', null, invalid],
+    ['undefined', undefined, invalid],
+    ['a float', 1500.5, invalid],
+    ['not a number', Number.NaN, invalid],
+    ['infinite', Number.POSITIVE_INFINITY, invalid],
+    ['past the safe integers', 2 ** 53, invalid],
+    ['a bigint', 1000n, invalid],
+    ['under the minimum', 500, invalid],
+    ['zero', 0, invalid],
+    ['negative', -1000, invalid],
+    ['a width that does not tile the window', 1001, invalid],
+    ['one bucket too many', 1000, tooMany]
+  ])('refuses %s with its own code and text', (_name, step, expected) => {
+    const windowMs = step === 1000 ? 201_000 : 200_000
+
+    expect(() => checkStep(step, windowMs)).toThrow(expect.objectContaining(expected))
+  })
+})
+
 describe('buildQuery with a tenant', () => {
   // Protects the tenant filter: a parsed field compared to a quoted value, like the request id.
   it('adds the tenant as a parsed field and a condition', () => {

@@ -116,6 +116,91 @@ describe('toLevelSeries', () => {
   })
 })
 
+describe('toLevelSeries with a point outside the grid', () => {
+  const OK = (FROM + STEP) / 1000
+
+  // Protects the refusal of every point that names no bucket of the window: the reading drops it,
+  // counts nothing for it and says it is incomplete, whatever form its time or amount takes.
+  it.each([
+    ['not a number', 'abc'],
+    ['missing', undefined],
+    ['null, which is read as the epoch', null],
+    ['infinite', Number.POSITIVE_INFINITY],
+    ['negative infinite', Number.NEGATIVE_INFINITY],
+    ['not a number as a float', Number.NaN],
+    ['before the window', FROM / 1000],
+    ['one step past the window', (FROM + 4 * STEP) / 1000],
+    ['far past the window', 1e21],
+    ['a fraction of a bucket before the window', (FROM + 0.4 * STEP) / 1000 - 1]
+  ])('drops a point whose time is %s', (_name, time) => {
+    const series = toLevelSeries(
+      matrix({
+        metric: { level: 'info' },
+        values: [
+          [time, '9'],
+          [OK, '1']
+        ]
+      }),
+      grid(3)
+    )
+
+    expect(series.buckets.map((bucket) => bucket.counts)).toEqual([
+      { info: 1 },
+      { info: 0 },
+      { info: 0 }
+    ])
+    expect(series.unindexed).toBe(0)
+    expect(series.isComplete).toBe(false)
+  })
+
+  // Protects the same refusal for a point with no level, which would otherwise reach `unindexed`.
+  it('drops a point outside the window before it reaches the unindexed count', () => {
+    const series = toLevelSeries(
+      matrix({
+        metric: {},
+        values: [
+          [1e21, '9'],
+          [OK, '2']
+        ]
+      }),
+      grid(3)
+    )
+
+    expect(series.unindexed).toBe(2)
+    expect(series.isComplete).toBe(false)
+  })
+
+  // Protects the amount: one that is not a finite number is dropped, even at a valid time.
+  it.each([['x'], [undefined], [Number.POSITIVE_INFINITY]])('drops an amount of %p', (amount) => {
+    const series = toLevelSeries(
+      matrix({ metric: { level: 'info' }, values: [[OK, amount]] }),
+      grid(3)
+    )
+
+    expect(series.buckets.map((bucket) => bucket.counts)).toEqual([{}, {}, {}])
+    expect(series.isComplete).toBe(false)
+  })
+
+  // Protects what the store sends as text: a time and an amount in a string are read as numbers.
+  it('reads a time and an amount sent as text', () => {
+    const series = toLevelSeries(
+      matrix({ metric: { level: 'info' }, values: [[String(OK), '4']] }),
+      grid(3)
+    )
+
+    expect(series.buckets[0]?.counts).toEqual({ info: 4 })
+    expect(series.isComplete).toBe(true)
+  })
+
+  // Protects a value that is no pair: it is dropped, and the reading says so.
+  it.each([['text'], [7], [null]])('drops a point that is %p', (point) => {
+    const series = toLevelSeries(matrix({ metric: { level: 'info' }, values: [point] }), grid(3))
+
+    expect(series.buckets[0]?.counts).toEqual({})
+    expect(series.isComplete).toBe(false)
+  })
+})
+
 describe('toLevelSeries with an offset', () => {
   // Protects the offset: a point is named by where the evaluation sits, less the offset.
   it('places a point evaluated an offset after the last millisecond of a bucket', () => {
