@@ -48,7 +48,9 @@ export function rowsOf(text) {
     if (match === null) continue
     const key = `${match[1]}:${match[2]}`
     if (rows.has(key)) throw new Error(`${DOCUMENT} lists ${key} twice`)
-    rows.set(key, match[3] === undefined ? 1 : Number(match[3]))
+    const count = match[3] === undefined ? 1 : Number(match[3])
+    if (count < 1) throw new Error(`${DOCUMENT} counts no report for ${key}`)
+    rows.set(key, count)
   }
   if (rows.size === 0) throw new Error(`${DOCUMENT} has no rows under "${SECTION_START}"`)
   return rows

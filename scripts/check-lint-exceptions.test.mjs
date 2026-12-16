@@ -76,6 +76,14 @@ describe('rowsOf', () => {
     )
   })
 
+  /** A row counted as zero reports would pass without a report, which is the stale row the gate exists to fail. */
+  it('refuses a row that counts no report', () => {
+    assert.throws(
+      () => rowsOf(document('| `src/a.ts:3` (0) | `a[i]` | Bounded. |')),
+      /counts no report/
+    )
+  })
+
   /** A document that lost its section or its rows would pass for "no accesses", which is the failure it guards. */
   it('refuses a document without the section or without rows', () => {
     assert.throws(() => rowsOf('# Lint exceptions\n'), /has no section/)
