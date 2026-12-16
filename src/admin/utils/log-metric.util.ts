@@ -7,6 +7,7 @@
 import { LOKI_LEVEL_LABEL } from '../../shared/constants/loki-labels.constants'
 import type { LogLevelCounts } from '../types/log-query.types'
 
+/** One series of a metric answer: an instant query fills `value`, a range query fills `values`. */
 export interface Series {
   readonly metric?: Readonly<Record<string, unknown>>
   /** The sample of an instant answer. */
