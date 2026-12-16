@@ -30,6 +30,8 @@ const BANNED: ReadonlyArray<readonly [string, RegExp]> = [
 const EXEMPT: Readonly<Record<string, string>> = {
   'admin/services/log-query.service.ts|a static or bracket read of Promise|const [services, levels, errors] = await Promise.all([':
     'the three store reads of the facets: promises this service creates, each settled by the store client, no outcome of consumer code is adopted',
+  'admin/services/log-query.service.ts|a static or bracket read of Promise|const [top, valid, all] = await Promise.all([':
+    'the three store reads of the names: promises this service creates, each settled by the store client, no outcome of consumer code is adopted',
   'server/services/destination-registry.service.ts|a new Promise|await new Promise<void>((resolve) => {':
     'a wait for one event-loop turn (the first of two such lines): resolved by a timer callback, no outcome is read',
   'server/services/destination-registry.service.ts|a new Promise|await new Promise<void>((resolve) => { #2':

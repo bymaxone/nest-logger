@@ -10,31 +10,40 @@ import { LOKI_LEVEL_LABEL } from '../../shared/constants/loki-labels.constants'
 import { ADMIN_LIMITS, BYMAX_LOGGER_ADMIN_OPTIONS } from '../admin.constants'
 import {
   InvalidLogQueryException,
+  LogEventNamesNotEnabledException,
   LogQueryLimitExceededException,
   LogStoreUnavailableException
 } from '../errors/log-query.errors'
 import type { ResolvedLoggerAdminOptions } from '../interfaces/admin-options.interface'
 import type {
   LogCountParams,
+  LogEventCounts,
+  LogEventParams,
   LogFacets,
   LogLevelCounts,
+  LogLevelSeries,
+  LogOverTimeParams,
   LogQueryConfig,
   LogQueryPage,
   LogQueryParams,
   LogWindowParams
 } from '../types/log-query.types'
+import { EVENT_LABEL, eventGrammar, eventParser } from '../utils/event-name.util'
 import { toLogEntry } from '../utils/log-entry.util'
 import { labelValues, metricValues, readSeries, toLevelCounts } from '../utils/log-metric.util'
 import { cutPage, readCursor, readRows, sortRows, type LogRow } from '../utils/log-page.util'
+import { emptyLevelSeries, toEventCounts, toLevelSeries } from '../utils/log-series.util'
 import {
   buildQuery,
   buildSelector,
+  bucketGrid,
+  checkStep,
   checkWindow,
   ERROR_TYPE_FIELDS,
   nanos,
   type LogQueryFilters
 } from '../utils/logql.util'
-import { StoreClient, StoreStatusError } from './store-client'
+import { StoreClient, StoreStatusError, type StorePath } from './store-client'
 
 /** How far back the readiness probe looks. */
 const PROBE_WINDOW_MS = 60_000
@@ -53,6 +62,14 @@ interface RangeRows {
 function countRows(body: unknown): number {
   const { result } = (body as { data: { result: { values: unknown[] }[] } }).data
   return result.reduce((total, stream) => total + stream.values.length, 0)
+}
+
+/** The filters of a count; `levels` is not one, since a count is by level. */
+function countFilters(params: LogCountParams): LogQueryFilters {
+  const { services, contains, traceId, requestId, errorType, tenantId } = params
+  // Named one by one so that `levels` is never a filter of a count by level. The builder reads an
+  // `undefined` filter as an absent one, which is what the assertion states.
+  return { services, contains, traceId, requestId, errorType, tenantId } as LogQueryFilters
 }
 
 /** The answer read, or the typed failure when it does not have the expected shape. */
@@ -107,7 +124,9 @@ export class LogQueryService {
       throw new LogStoreUnavailableException(new Error('no entry to continue from'))
     }
     return {
-      entries: page.map((row) => toLogEntry(row.timestampNs, row.line, row.labels)),
+      entries: page.map((row) =>
+        toLogEntry(row.timestampNs, row.line, row.labels, this.options.eventNameField)
+      ),
       nextCursor
     }
   }
@@ -120,11 +139,7 @@ export class LogQueryService {
    */
   async countByLevel(params: LogCountParams): Promise<LogLevelCounts> {
     const { fromMs, toMs } = checkWindow(params.from, params.to, this.options.maxWindowMs)
-    const { services, contains, traceId, requestId, errorType } = params
-    // Named one by one so that `levels` is never a filter of a count by level. The builder reads an
-    // `undefined` filter as an absent one, which is what the assertion states.
-    const filters = { services, contains, traceId, requestId, errorType } as LogQueryFilters
-    const query = buildQuery(this.options, filters)
+    const query = buildQuery(this.options, countFilters(params))
     const body = await this.metric(
       `sum by (${LOKI_LEVEL_LABEL}) (count_over_time(${query} [${toMs - fromMs}ms]))`,
       toMs,
@@ -132,6 +147,72 @@ export class LogQueryService {
     )
     if (body === undefined) return { counts: {}, total: 0, unindexed: 0, isComplete: false }
     return reading(() => toLevelCounts(body))
+  }
+
+  /**
+   * The entries of a window per level, in buckets of `stepMs`.
+   *
+   * One range query evaluates every bucket, so the buckets tile the window and sum to what
+   * `countByLevel` returns for it. The edges are exact to the millisecond, which is the resolution of
+   * the entries the logger writes; a stamp inside a millisecond may differ from `countByLevel` by one
+   * at the two ends of the window.
+   *
+   * @param params - The window, the filters of a count and the width of a bucket.
+   * @returns Every bucket, zero-filled, and the entries with no level label apart.
+   * @throws {InvalidLogQueryException} For a `stepMs` that is not an integer of at least `minStepMs`
+   *   dividing the window.
+   * @throws {LogQueryLimitExceededException} For a window of more than `maxBuckets` buckets.
+   */
+  async countByLevelOverTime(params: LogOverTimeParams): Promise<LogLevelSeries> {
+    const { fromMs, toMs } = checkWindow(params.from, params.to, this.options.maxWindowMs)
+    const stepMs = checkStep(params.stepMs, toMs - fromMs)
+    const { startMs, endMs, offsetMs } = bucketGrid(fromMs, toMs, stepMs)
+    const grid = { fromMs, stepMs, slots: (toMs - fromMs) / stepMs, offsetMs }
+    const query = buildQuery(this.options, countFilters(params))
+    const shift = offsetMs === 0 ? '' : ` offset ${offsetMs}ms`
+    const body = await this.metricRange(
+      `sum by (${LOKI_LEVEL_LABEL}) (count_over_time(${query} [${stepMs}ms]${shift}))`,
+      [nanos(startMs), nanos(endMs)],
+      stepMs,
+      params.signal
+    )
+    if (body === undefined) return emptyLevelSeries(grid)
+    return reading(() => toLevelSeries(body, grid))
+  }
+
+  /**
+   * The most frequent event names of a window.
+   *
+   * @param params - The window, the filters of a count and how many names to return.
+   * @returns The names with their counts, what the rest add up to, and the entries whose name the
+   *   grammar left out.
+   * @throws {LogEventNamesNotEnabledException} When the surface was configured with no event field.
+   */
+  async countByEvent(params: LogEventParams): Promise<LogEventCounts> {
+    const field = this.options.eventNameField
+    if (field === undefined) throw new LogEventNamesNotEnabledException()
+    const { fromMs, toMs } = checkWindow(params.from, params.to, this.options.maxWindowMs)
+    const limit = this.checkEventLimit(params.limit)
+    const base = `${buildQuery(this.options, countFilters(params))} ${eventParser(field)}`
+    const named = `${base} ${eventGrammar()}`
+    const range = `[${toMs - fromMs}ms]`
+    const [top, valid, all] = await Promise.all([
+      this.metric(
+        `topk(${limit}, sum by (${EVENT_LABEL}) (count_over_time(${named} ${range})))`,
+        toMs,
+        params.signal
+      ),
+      this.metric(`sum(count_over_time(${named} ${range}))`, toMs, params.signal),
+      this.metric(
+        `sum(count_over_time(${base} | ${EVENT_LABEL}!="" ${range}))`,
+        toMs,
+        params.signal
+      )
+    ])
+    if (top === undefined || valid === undefined || all === undefined) {
+      return { events: [], total: 0, others: 0, dropped: 0, isComplete: false }
+    }
+    return reading(() => toEventCounts(top, valid, all, limit))
   }
 
   /**
@@ -174,7 +255,10 @@ export class LogQueryService {
       maxLimit: this.options.maxLimit,
       timeoutMs: this.options.timeoutMs,
       maxResponseBytes: this.options.maxResponseBytes,
-      maxFilterValueLength: ADMIN_LIMITS.maxFilterValueLength
+      maxFilterValueLength: ADMIN_LIMITS.maxFilterValueLength,
+      maxBuckets: ADMIN_LIMITS.maxBuckets,
+      minStepMs: ADMIN_LIMITS.minStepMs,
+      eventNameField: this.options.eventNameField ?? null
     }
   }
 
@@ -201,6 +285,13 @@ export class LogQueryService {
       throw new InvalidLogQueryException('limit')
     }
     if (limit > this.options.maxLimit) throw new LogQueryLimitExceededException('limit')
+    return limit
+  }
+
+  private checkEventLimit(limit: number | undefined): number {
+    if (limit === undefined) return ADMIN_LIMITS.defaultEventLimit
+    if (!Number.isInteger(limit) || limit < 1) throw new InvalidLogQueryException('limit')
+    if (limit > ADMIN_LIMITS.maxEventLimit) throw new LogQueryLimitExceededException('limit')
     return limit
   }
 
@@ -274,17 +365,43 @@ export class LogQueryService {
 
   /** The body of an instant query, or `undefined` when the store refused it as too large. */
   private async metric(query: string, toMs: number, signal?: AbortSignal): Promise<unknown> {
+    // The range of an instant query is open at its start and closed at `time`; one nanosecond
+    // before `to` makes it the half-open window of the other reads.
+    return this.metricGet(
+      '/loki/api/v1/query',
+      [
+        ['query', query],
+        ['time', String(nanos(toMs) - 1n)]
+      ],
+      signal
+    )
+  }
+
+  private async metricRange(
+    query: string,
+    [startNs, endNs]: readonly [bigint, bigint],
+    stepMs: number,
+    signal?: AbortSignal
+  ): Promise<unknown> {
+    return this.metricGet(
+      '/loki/api/v1/query_range',
+      [
+        ['query', query],
+        ['start', String(startNs)],
+        ['end', String(endNs)],
+        ['step', `${stepMs}ms`]
+      ],
+      signal
+    )
+  }
+
+  private async metricGet(
+    path: StorePath,
+    params: [string, string][],
+    signal?: AbortSignal
+  ): Promise<unknown> {
     try {
-      // The range of an instant query is open at its start and closed at `time`; one nanosecond
-      // before `to` makes it the half-open window of the other reads.
-      return await this.client.get(
-        '/loki/api/v1/query',
-        [
-          ['query', query],
-          ['time', String(nanos(toMs) - 1n)]
-        ],
-        signal
-      )
+      return await this.client.get(path, params, signal)
     } catch (error) {
       const cause = (error as LogStoreUnavailableException).cause
       if (cause instanceof StoreStatusError && cause.status === 400) return undefined

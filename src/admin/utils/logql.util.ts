@@ -17,7 +17,7 @@ import type { LogQueryParams, LogQueryTime } from '../types/log-query.types'
 /** The filters of a query, each already named in {@link LogQueryParams}. */
 export type LogQueryFilters = Pick<
   LogQueryParams,
-  'levels' | 'services' | 'contains' | 'traceId' | 'requestId' | 'errorType'
+  'levels' | 'services' | 'contains' | 'traceId' | 'requestId' | 'errorType' | 'tenantId'
 >
 
 const TRACE_ID = /^[0-9a-f]{32}$/
@@ -87,6 +87,47 @@ export function checkWindow(
   return { fromMs, toMs }
 }
 
+/**
+ * The bucket width of a count over time, checked against the window it tiles.
+ *
+ * A width that does not divide the window would leave the last bucket overlapping the one before,
+ * and the buckets would no longer sum to what a count of the whole window returns.
+ */
+export function checkStep(stepMs: unknown, windowMs: number): number {
+  if (!Number.isSafeInteger(stepMs) || (stepMs as number) < ADMIN_LIMITS.minStepMs) {
+    throw new InvalidLogQueryException('stepMs')
+  }
+  const step = stepMs as number
+  if (windowMs % step !== 0) throw new InvalidLogQueryException('stepMs')
+  if (windowMs / step > ADMIN_LIMITS.maxBuckets) throw new LogQueryLimitExceededException('stepMs')
+  return step
+}
+
+/** Where a range query evaluates the buckets of a window. */
+export interface BucketGrid {
+  /** Epoch milliseconds of the first evaluation. */
+  readonly startMs: number
+  /** Epoch milliseconds of the last evaluation. */
+  readonly endMs: number
+  /** How far back from an evaluation its range ends, in milliseconds. */
+  readonly offsetMs: number
+}
+
+/**
+ * The evaluations that make each bucket `[from + i * step, from + (i + 1) * step)` to the millisecond.
+ *
+ * A range query is evaluated at instants the store may round to the millisecond and move to a
+ * multiple of the step, so the instants are made multiples of the step and the range of each is moved
+ * back with `offset`: a bucket ends one millisecond before the next starts, and an entry on that
+ * millisecond is in the next one. The store works in milliseconds (its step alignment and
+ * `model.ParseDuration` stop there), so a stamp inside a millisecond may differ from a count of the
+ * whole window by one at the two ends of the window.
+ */
+export function bucketGrid(fromMs: number, toMs: number, stepMs: number): BucketGrid {
+  const offsetMs = (((1 - fromMs) % stepMs) + stepMs) % stepMs
+  return { startMs: fromMs + stepMs - 1 + offsetMs, endMs: toMs - 1 + offsetMs, offsetMs }
+}
+
 /** Nanoseconds since the epoch of epoch milliseconds. */
 export function nanos(ms: number): bigint {
   return BigInt(ms) * 1_000_000n
@@ -124,6 +165,10 @@ function fieldFilters(params: LogQueryFilters): { fields: string[]; conditions: 
   if (params.requestId !== undefined) {
     fields.push('q_request="requestId"')
     conditions.push(`q_request=${quote(checkValue(params.requestId, 'requestId'))}`)
+  }
+  if (params.tenantId !== undefined) {
+    fields.push('q_tenant="tenantId"')
+    conditions.push(`q_tenant=${quote(checkValue(params.tenantId, 'tenantId'))}`)
   }
   if (params.errorType !== undefined) {
     const value = quote(checkValue(params.errorType, 'errorType'))

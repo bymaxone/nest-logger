@@ -5,13 +5,16 @@
  * not reach a log line through the boot error.
  */
 import { trimTrailingSlashes } from '../../server/utils/trim-trailing-slashes.util'
-import { ADMIN_LIMITS } from '../admin.constants'
+import { ADMIN_LIMITS, DEFAULT_EVENT_NAME_FIELD } from '../admin.constants'
 import type {
   BymaxLoggerAdminModuleOptions,
   ResolvedLoggerAdminOptions
 } from '../interfaces/admin-options.interface'
 
 const LABEL_NAME = /^[a-zA-Z_][a-zA-Z0-9_]{0,63}$/
+
+/** A line field name the reader can address by key: no quote, no backslash, no control character. */
+const FIELD_NAME = /^[a-zA-Z_][a-zA-Z0-9_.]{0,63}$/
 
 /** The error of an option that is not acceptable. */
 export class InvalidLoggerAdminOptionError extends Error {
@@ -99,6 +102,16 @@ function checkRetention(value: number | undefined): number | undefined {
   return bounded(value, value, ADMIN_LIMITS.maxRetentionHours, 'retentionHours')
 }
 
+/** The line field that holds the event name, or `undefined` when the logger writes none. */
+function checkEventNameField(value: string | false | undefined): string | undefined {
+  if (value === undefined) return DEFAULT_EVENT_NAME_FIELD
+  if (value === false) return undefined
+  if (typeof value !== 'string' || !FIELD_NAME.test(value)) {
+    throw new InvalidLoggerAdminOptionError('eventNameField')
+  }
+  return value
+}
+
 /**
  * Validates the options and fills every bound.
  *
@@ -138,6 +151,7 @@ export function resolveAdminOptions(
       'maxResponseBytes'
     ),
     retentionHours: checkRetention(options.retentionHours),
+    eventNameField: checkEventNameField(options.eventNameField),
     fetch: options.fetch,
     isGlobal: options.isGlobal === true
   })

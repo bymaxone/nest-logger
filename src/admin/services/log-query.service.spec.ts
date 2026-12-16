@@ -617,11 +617,20 @@ describe('LogQueryService.describeConfig', () => {
       maxLimit: 500,
       timeoutMs: 10_000,
       maxResponseBytes: 8_388_608,
-      maxFilterValueLength: 256
+      maxFilterValueLength: 256,
+      maxBuckets: 200,
+      minStepMs: 1000,
+      eventNameField: 'event.name'
     })
     expect(seen[0]?.url.pathname).toBe('/loki/api/v1/labels')
     expect(JSON.stringify(config)).not.toContain('s3cret')
     expect(JSON.stringify(config)).not.toContain('loki.local')
+  })
+
+  it('reports no event name field when names are off', async () => {
+    const { service } = create({ eventNameField: false }, { status: 'success', data: ['level'] })
+
+    expect(await service.describeConfig()).toMatchObject({ eventNameField: null })
   })
 
   it('reports a store that does not answer, and an unconfigured service, without failing', async () => {

@@ -14,6 +14,7 @@ import {
   LOKI_SERVICE_LABEL
 } from '../../shared/constants/loki-labels.constants'
 import type { LogQueryEntry } from '../types/log-query.types'
+import { readEventName } from './event-name.util'
 import { maskAddress } from './mask-ip.util'
 
 type Fields = Readonly<Record<string, unknown>>
@@ -53,7 +54,10 @@ function parseLine(line: string): Fields | undefined {
 }
 
 /** The members of the request and of the error a line describes. */
-function details(line: Fields): Record<string, string | number | undefined> {
+function details(
+  line: Fields,
+  eventField: string | undefined
+): Record<string, string | number | undefined> {
   const req = record(own(line, 'req'))
   const error = record(own(line, 'err'))
   const url = text(own(line, 'url'), own(req, 'url'))
@@ -71,7 +75,8 @@ function details(line: Fields): Record<string, string | number | undefined> {
     ip: ip === undefined ? undefined : maskAddress(ip),
     userAgent: text(own(line, 'userAgent')),
     errorType: text(own(line, 'error.type'), own(error, 'type'), own(line, 'exception.type')),
-    errorMessage: text(own(error, 'message'), own(line, 'exception.message'))
+    errorMessage: text(own(error, 'message'), own(line, 'exception.message')),
+    event: eventField === undefined ? undefined : readEventName(own(line, eventField))
   }
 }
 
@@ -99,19 +104,21 @@ function resource(
  * @param timestampNs - The store's timestamp, in nanoseconds.
  * @param line - The line as stored.
  * @param labels - The labels of its stream.
+ * @param eventField - The line field that holds the event name; none when event names are off.
  * @returns The entry, with only the members the line carries.
  */
 export function toLogEntry(
   timestampNs: string,
   line: string,
-  labels: Readonly<Record<string, string>>
+  labels: Readonly<Record<string, string>>,
+  eventField?: string
 ): LogQueryEntry {
   const parsed = parseLine(line)
   const fields = parsed ?? {}
   const label = text(own(labels, LOKI_LEVEL_LABEL))
   const fallback = parsed === undefined ? LOKI_LEVEL_UNPARSED : LOKI_LEVEL_UNKNOWN
   const present = Object.fromEntries(
-    Object.entries(details(fields)).filter(([, value]) => value !== undefined)
+    Object.entries(details(fields, eventField)).filter(([, value]) => value !== undefined)
   )
   return {
     timestampNs,

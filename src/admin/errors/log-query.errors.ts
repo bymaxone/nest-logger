@@ -61,6 +61,15 @@ export class LogQueryLimitExceededException extends LogQueryException {
   }
 }
 
+/** A read of event names, asked of a surface whose `eventNameField` is `false`. */
+export class LogEventNamesNotEnabledException extends LogQueryException {
+  constructor() {
+    super('logger.not_configured', 503, 'Event names are not enabled.', {
+      parameter: 'eventNameField'
+    })
+  }
+}
+
 /** No store is configured, so there is nothing to read. */
 export class LogStoreNotConfiguredException extends LogQueryException {
   constructor() {

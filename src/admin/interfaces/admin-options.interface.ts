@@ -33,6 +33,11 @@ export interface BymaxLoggerAdminModuleOptions {
   maxResponseBytes?: number
   /** How long the store keeps entries, as the application knows it; only reported. */
   retentionHours?: number
+  /**
+   * The line field the logger writes the event name to: the `eventNameField` of the logger options.
+   * Default `'event.name'`; `false` when the logger writes none, which turns the event name off here.
+   */
+  eventNameField?: string | false
   /** Replacement for the global `fetch`. */
   fetch?: LogQueryFetch
   /** Register globally. Default `false`. */
@@ -49,6 +54,7 @@ export interface ResolvedLoggerAdminOptions {
   readonly timeoutMs: number
   readonly maxResponseBytes: number
   readonly retentionHours: number | undefined
+  readonly eventNameField: string | undefined
   readonly fetch: LogQueryFetch | undefined
   readonly isGlobal: boolean
 }

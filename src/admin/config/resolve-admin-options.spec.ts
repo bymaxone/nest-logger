@@ -22,6 +22,7 @@ describe('resolveAdminOptions', () => {
       timeoutMs: 10_000,
       maxResponseBytes: 8_388_608,
       retentionHours: undefined,
+      eventNameField: 'event.name',
       fetch: undefined,
       isGlobal: false
     })
@@ -102,7 +103,14 @@ describe('resolveAdminOptions', () => {
     ['maxWindowMs', { maxWindowMs: '5' }],
     ['maxLimit', { maxLimit: 1001 }],
     ['timeoutMs', { timeoutMs: 120_001 }],
-    ['maxResponseBytes', { maxResponseBytes: 67_108_865 }]
+    ['maxResponseBytes', { maxResponseBytes: 67_108_865 }],
+    ['eventNameField', { eventNameField: '' }],
+    ['eventNameField', { eventNameField: true }],
+    ['eventNameField', { eventNameField: 'a"b' }],
+    ['eventNameField', { eventNameField: 'a\\b' }],
+    ['eventNameField', { eventNameField: '1abc' }],
+    ['eventNameField', { eventNameField: 'a'.repeat(65) }],
+    ['eventNameField', { eventNameField: 7 }]
   ])('refuses %s, naming the option', (option, input) => {
     const act = (): unknown => resolveAdminOptions(input as never)
 
@@ -162,5 +170,15 @@ describe('resolveAdminOptions', () => {
       resolveAdminOptions({ storeUrl: `http://user:hunter2${AT}loki.local` })
     ).not.toThrow(/hunter2/)
     expect(() => resolveAdminOptions({ authorization: 'hunter2\n' })).not.toThrow(/hunter2/)
+  })
+
+  // Protects the three states of the event field: the default, a named field, and none at all.
+  it.each([
+    [undefined, 'event.name'],
+    ['evt', 'evt'],
+    ['a'.repeat(64), 'a'.repeat(64)],
+    [false, undefined]
+  ])('reads eventNameField %p as %p', (input, expected) => {
+    expect(resolveAdminOptions({ eventNameField: input as never }).eventNameField).toBe(expected)
   })
 })
