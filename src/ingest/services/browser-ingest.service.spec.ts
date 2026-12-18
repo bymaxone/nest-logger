@@ -462,6 +462,7 @@ describe('what is refused', () => {
 
   it('6: limits the reports of a client, and an IPv6 client by its /64', async () => {
     const { service } = await start({
+      maxReportsPerBatch: 2,
       rateLimit: { reportsPerMinute: 2 },
       duplicateWindowSeconds: 0
     })

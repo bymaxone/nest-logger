@@ -39,7 +39,7 @@ export interface LokiDestinationOptions {
   authorization?: string | undefined
   /** Milliseconds between flushes. Default 5000. */
   flushIntervalMs?: number
-  /** Entries that trigger an immediate flush. Default 100. */
+  /** Entries that trigger an immediate flush. Default 100; at most `bufferLimit`. */
   batchSize?: number
   /** Entries held while Loki is slow or down; past it the oldest entries are dropped. Default 10000. */
   bufferLimit?: number
@@ -151,10 +151,18 @@ export class LokiDestination implements ILogDestination {
       )
     }
     this.endpoint = `${parsed.origin}${trimTrailingSlashes(parsed.pathname)}${PUSH_PATH}`
+    const batchSize = positive(options.batchSize, 100, 'batchSize')
+    const bufferLimit = positive(options.bufferLimit, 10_000, 'bufferLimit')
+    // The buffer drops its oldest entry past the limit, so a larger batch could never fill.
+    if (batchSize > bufferLimit) {
+      throw new Error(
+        `LokiDestination option "batchSize" (${batchSize}) must not exceed option "bufferLimit" (${bufferLimit})`
+      )
+    }
     this.opts = {
       flushIntervalMs: positive(options.flushIntervalMs, 5000, 'flushIntervalMs'),
-      batchSize: positive(options.batchSize, 100, 'batchSize'),
-      bufferLimit: positive(options.bufferLimit, 10_000, 'bufferLimit'),
+      batchSize,
+      bufferLimit,
       timeoutMs: positive(options.timeoutMs, 10_000, 'timeoutMs'),
       shutdownTimeoutMs: positive(options.shutdownTimeoutMs, 5000, 'shutdownTimeoutMs')
     }

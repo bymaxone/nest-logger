@@ -70,6 +70,8 @@ Code that runs inside the host process is trusted, as in Node's own threat model
 
 Under `redactStrategy: 'paths'`, or with every redaction off, a typed array that a `toJSON` returns into the raw logger's message argument, child bindings or `%o`, `%O` or `%j` placeholder is written byte by byte. Record fields, the metadata of a service call among them, write its size, unless every redaction is off and `maxStringLength` is not set: then they write its bytes. Return a plain value from `toJSON` instead.
 
+The Loki destination writes one constant line to the meta-log when it drops entries, and nothing a request, a header or a rejection carried; probes with credentials in the URL and in an `authorization` header, and with a fetch that rejected, threw, or answered 401, 500 and 307, left both streams free of the secret.
+
 Stacks and binary values:
 
 - A `stack` that your code defines as an enumerable own property of an error can keep the text you put in it, as can the `stack` of an error outside `err` whose `message` getter throws.
