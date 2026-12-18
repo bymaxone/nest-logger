@@ -80,7 +80,9 @@ describe('the timer', () => {
   it.each([[0], [-1], [Number.NaN], [Number.POSITIVE_INFINITY], [2 ** 31]])(
     'refuses a flushIntervalMs of %p when the reporter is created',
     (value) => {
-      expect(() => make({ flushIntervalMs: value })).toThrow(TypeError)
+      expect(() => make({ flushIntervalMs: value })).toThrow(
+        new TypeError('createBrowserReporter: invalid flushIntervalMs')
+      )
     }
   )
 
