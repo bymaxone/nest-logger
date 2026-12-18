@@ -23,11 +23,11 @@ export interface BrowserReporterOptions {
   readonly getRoute: () => string
   /** The share of each kind kept, from 0 to 1. A kind left out keeps all. */
   readonly sampleRates?: Readonly<Partial<Record<ClientReportKind, number>>>
-  /** The most reports held while waiting; the oldest is dropped past it. Default 50. */
+  /** The most reports held while waiting, a positive safe integer; the oldest is dropped past it. Default 50. */
   readonly maxQueue?: number
-  /** The most reports in one request. Default 20. */
+  /** The most reports in one request, a positive safe integer. Default 20. */
   readonly maxBatch?: number
-  /** The most bytes of one request body. Default 60000. */
+  /** The most bytes of one request body, a positive safe integer. Default 60000. */
   readonly maxBodyBytes?: number
   /** How long a queued report waits for company, in milliseconds, above 0 and at most 2147483647. Default 5000. */
   readonly flushIntervalMs?: number

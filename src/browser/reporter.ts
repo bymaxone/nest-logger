@@ -22,8 +22,24 @@ type Listen = (target: EventTarget, type: string, handler: (event: never) => voi
 /** The longest delay a timer keeps; past it the timer fires at once. */
 const MAX_TIMER_MS = 2 ** 31 - 1
 
+/** Refuses a limit of the queue that is not a positive safe integer, and names it. */
+function checkLimits({ maxQueue, maxBatch, maxBodyBytes }: BrowserReporterOptions): void {
+  const limits = [
+    ['maxQueue', maxQueue],
+    ['maxBatch', maxBatch],
+    ['maxBodyBytes', maxBodyBytes]
+  ] as const
+  for (const [name, value] of limits) {
+    if (value !== undefined && !(Number.isSafeInteger(value) && value > 0)) {
+      throw new TypeError(`createBrowserReporter: invalid ${name}`)
+    }
+  }
+}
+
 /** The batch up to its first report, after the options that go in it are checked. */
-function headOf({ endpoint, release, app, flushIntervalMs }: BrowserReporterOptions): string {
+function headOf(options: BrowserReporterOptions): string {
+  const { endpoint, release, app, flushIntervalMs } = options
+  checkLimits(options)
   if (flushIntervalMs !== undefined && !(flushIntervalMs > 0 && flushIntervalMs <= MAX_TIMER_MS)) {
     throw new TypeError('createBrowserReporter: invalid flushIntervalMs')
   }
@@ -56,8 +72,9 @@ function capture(listen: Listen, report: BrowserReporter['reportError']): () => 
  *
  * @param options - The endpoint, the release and the route.
  * @returns The reporter.
- * @throws {TypeError} When `endpoint`, `release` or `app` is not what its rule says, or when
- *   `flushIntervalMs` is not a number from above 0 to 2147483647.
+ * @throws {TypeError} When `endpoint`, `release` or `app` is not what its rule says, when
+ *   `flushIntervalMs` is not a number from above 0 to 2147483647, or when `maxQueue`, `maxBatch`
+ *   or `maxBodyBytes` is not a positive safe integer.
  */
 export function createBrowserReporter(options: BrowserReporterOptions): BrowserReporter {
   const { endpoint, getRoute, sampleRates } = options
