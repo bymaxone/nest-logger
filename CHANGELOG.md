@@ -12,6 +12,10 @@ heading here.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-18
+
+This release changes `@bymax-one/nest-logger/browser` so that invalid options are refused at construction; each break states its migration below.
+
 ### Breaking
 
 - `@bymax-one/nest-logger/browser`: **`createBrowserReporter` throws a `TypeError` at construction when `flushIntervalMs` is not above 0 and at most 2147483647 (2^31-1), the longest delay a timer keeps.** `NaN`, `Infinity`, zero, a negative number and 2147483648 are refused; before, they were accepted and the timer fired at once. A host that passes such a value now fails at construction: pass a number from 1 to 2147483647, or omit the option for the default of 5000.
@@ -3846,7 +3850,8 @@ published `dist/` is identical — no runtime behaviour changes for consumers.
 - Professional CI suite: `ci.yml`, `bench.yml`, `codeql.yml`, `scorecard.yml`,
   `release.yml`, Dependabot, and issue templates
 
-[Unreleased]: https://github.com/bymaxone/nest-logger/compare/v1.7.1...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-logger/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/bymaxone/nest-logger/compare/v1.7.1...v1.8.0
 [1.7.1]: https://github.com/bymaxone/nest-logger/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/bymaxone/nest-logger/compare/v1.6.2...v1.7.0
 [1.6.2]: https://github.com/bymaxone/nest-logger/compare/v1.6.1...v1.6.2
