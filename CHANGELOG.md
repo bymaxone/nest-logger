@@ -12,9 +12,13 @@ heading here.
 
 ## [Unreleased]
 
+### Breaking
+
+- `@bymax-one/nest-logger/browser`: **`createBrowserReporter` throws a `TypeError` at construction when `flushIntervalMs` is not above 0 and at most 2147483647 (2^31-1), the longest delay a timer keeps.** `NaN`, `Infinity`, zero, a negative number and 2147483648 are refused; before, they were accepted and the timer fired at once. A host that passes such a value now fails at construction: pass a number from 1 to 2147483647, or omit the option for the default of 5000.
+
 ### Fixed
 
-- `@bymax-one/nest-logger/browser`: the delays the sender hands to a timer are now bounded. **`createBrowserReporter` throws a `TypeError` at construction when `flushIntervalMs` is not above 0 and at most 2147483647 (2^31-1), the longest delay a timer keeps**; `NaN`, `Infinity`, zero, a negative number and 2147483648 are refused, where a timer would have fired at once. A host that passed such a value now fails at construction and must correct it. A `Retry-After` is clamped to the five-minute backoff ceiling, and a value that is not finite or is not in the future (`Infinity`, a negative number, a past date) asks for no wait, so a hostile or misconfigured header can no longer fire the retry at once or hold the page's beacons back for days.
+- `@bymax-one/nest-logger/browser`: a `Retry-After` is clamped to the five-minute backoff ceiling, and a value that is not finite or is not in the future (`Infinity`, a negative number, a past date) asks for no wait, so a hostile or misconfigured header can no longer fire the retry at once or hold the page's beacons back for days.
 
 ## [1.7.1] - 2026-12-16
 
