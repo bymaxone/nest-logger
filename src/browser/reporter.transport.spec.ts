@@ -60,6 +60,26 @@ describe('the request', () => {
   })
 })
 
+describe('the limits of the queue', () => {
+  const names = ['maxQueue', 'maxBatch', 'maxBodyBytes'] as const
+  const refused = [0, -1, Number.NaN, Number.POSITIVE_INFINITY, 1.5, Number.MAX_SAFE_INTEGER + 1]
+  const accepted = [1, Number.MAX_SAFE_INTEGER]
+  const pairs = (values: number[]): (readonly [(typeof names)[number], number])[] =>
+    names.flatMap((name) => values.map((value) => [name, value] as const))
+
+  // A limit that is not a positive safe integer would leave the queue unbounded, send empty
+  // batches without end, or freeze the page on hide, so it is refused at construction.
+  it.each(pairs(refused))('refuses a %s of %p when the reporter is created', (name, value) => {
+    expect(() => make({ [name]: value })).toThrow(
+      new TypeError(`createBrowserReporter: invalid ${name}`)
+    )
+  })
+
+  it.each(pairs(accepted))('accepts a %s of %p', (name, value) => {
+    expect(() => make({ [name]: value })).not.toThrow()
+  })
+})
+
 describe('the timer', () => {
   it('sends a queued report after flushIntervalMs, 5000 by default', async () => {
     const reporter = make()

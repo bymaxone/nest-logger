@@ -16,8 +16,11 @@ heading here.
 
 - `@bymax-one/nest-logger/browser`: **`createBrowserReporter` throws a `TypeError` at construction when `flushIntervalMs` is not above 0 and at most 2147483647 (2^31-1), the longest delay a timer keeps.** `NaN`, `Infinity`, zero, a negative number and 2147483648 are refused; before, they were accepted and the timer fired at once. A host that passes such a value now fails at construction: pass a number from 1 to 2147483647, or omit the option for the default of 5000.
 
+- `@bymax-one/nest-logger/browser`: **`createBrowserReporter` throws a `TypeError` naming the option at construction when `maxQueue`, `maxBatch` or `maxBodyBytes` is not a positive safe integer.** `NaN`, `Infinity`, zero, a negative number and a fraction are refused. Before, they were accepted, and several did harm: `NaN` or `Infinity` as `maxQueue` left the queue without a bound; `0` or a negative number kept only the newest report; `0`, a negative number or `NaN` as `maxBatch` sent empty requests one after another and made the page hang when it was hidden; `NaN` or `Infinity` as `maxBodyBytes` removed the byte limit, and `0` or a negative number sent one report per request. A host that passes such a value now fails at construction: pass a whole number from 1 up, or omit the option for the default (50, 20 and 60000).
+
 ### Fixed
 
+- `@bymax-one/nest-logger/browser`: a `maxBatch` below 1 or `NaN` looped forever on pagehide and posted empty batches. The reporter now refuses such a value at construction (see Breaking above).
 - `@bymax-one/nest-logger/browser`: a `Retry-After` is clamped to the five-minute backoff ceiling, and a value that is not finite or is not in the future (`Infinity`, a negative number, a past date) asks for no wait, so a hostile or misconfigured header can no longer fire the retry at once or hold the page's beacons back for days.
 
 ## [1.7.1] - 2026-12-16
