@@ -24,6 +24,13 @@ export class InvalidLoggerAdminOptionError extends Error {
   }
 }
 
+/** The error of an option that is refused for a reason that names the other option involved. */
+function refusedFor(option: string, reason: string): InvalidLoggerAdminOptionError {
+  const error = new InvalidLoggerAdminOptionError(option)
+  error.message = `${error.message}: ${reason}`
+  return error
+}
+
 function bounded(value: number | undefined, fallback: number, max: number, option: string): number {
   if (value === undefined) return fallback
   if (!Number.isInteger(value)) {
@@ -127,16 +134,24 @@ export function resolveAdminOptions(
   if (options.fetch !== undefined && typeof options.fetch !== 'function') {
     throw new InvalidLoggerAdminOptionError('fetch')
   }
+  const maxWindowMs = bounded(
+    options.maxWindowMs,
+    ADMIN_LIMITS.maxWindowMs,
+    ADMIN_LIMITS.maxWindowMs,
+    'maxWindowMs'
+  )
+  // A step is at least `minStepMs` and divides the window: a shorter window admits none.
+  if (maxWindowMs < ADMIN_LIMITS.minStepMs) {
+    throw refusedFor(
+      'maxWindowMs',
+      `it must be at least ${ADMIN_LIMITS.minStepMs}, the smallest stepMs`
+    )
+  }
   return Object.freeze({
     storeUrl: checkStoreUrl(options.storeUrl),
     authorization: checkAuthorization(options.authorization),
     selector: Object.freeze(checkSelector(options.selector)),
-    maxWindowMs: bounded(
-      options.maxWindowMs,
-      ADMIN_LIMITS.maxWindowMs,
-      ADMIN_LIMITS.maxWindowMs,
-      'maxWindowMs'
-    ),
+    maxWindowMs,
     maxLimit: bounded(
       options.maxLimit,
       ADMIN_LIMITS.defaultLimit * 5,

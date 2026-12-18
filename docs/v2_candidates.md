@@ -1,5 +1,7 @@
 # v2.0 candidates
 
+These are candidates for a future major release. Under DEC-322 a breaking change ships inside 1.x, marked in the CHANGELOG, so a row here is a limit to close, not a promise of a 2.0.
+
 Changes judged too wide for a 1.x release. Each row states the limit as it holds today, what closing it
 takes, and where the measurement is.
 

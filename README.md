@@ -856,7 +856,7 @@ BymaxLoggerModule.forRoot({
 })
 ```
 
-A listed destination **replaces** stdout, so keep stdout beside Loki by listing both, `destinations: [new DefaultStdoutDestination(), new LokiDestination({ ... })]`: a container runtime still collects the lines while the store is down. Entries are pushed in batches (`batchSize` 100, `flushIntervalMs` 5000, `bufferLimit` 10000, `timeoutMs` 10000, `shutdownTimeoutMs` 5000) to `<url>/loki/api/v1/push` (`url` carries no user info, query or fragment); the shutdown hook tries to flush what is held within `shutdownTimeoutMs`. Each of these is a positive integer of at most 2147483647; anything else is refused when the destination is built.
+A listed destination **replaces** stdout, so keep stdout beside Loki by listing both, `destinations: [new DefaultStdoutDestination(), new LokiDestination({ ... })]`: a container runtime still collects the lines while the store is down. Entries are pushed in batches (`batchSize` 100, `flushIntervalMs` 5000, `bufferLimit` 10000, `timeoutMs` 10000, `shutdownTimeoutMs` 5000) to `<url>/loki/api/v1/push` (`url` carries no user info, query or fragment); the shutdown hook tries to flush what is held within `shutdownTimeoutMs`. Each of these is a positive integer of at most 2147483647; anything else is refused when the destination is built, and so is a `batchSize` larger than `bufferLimit` (a batch that large could never fill).
 
 - **Labels are low cardinality by construction**: `service_name`, `deployment_environment` and `level`, named by `LOKI_SERVICE_LABEL`, `LOKI_DEPLOYMENT_LABEL` and `LOKI_LEVEL_LABEL` from `/shared` (`LOKI_STREAM_LABELS` lists them). A line with no level, or with one that is not `fatal`, `error`, `warn`, `info`, `debug` or `trace`, is labelled `unknown` (`LOKI_LEVEL_UNKNOWN`) and a line that is not a JSON object `unparsed` (`LOKI_LEVEL_UNPARSED`). Everything else stays in the line.
 - **A failing Loki never reaches the application.** A 5xx, a 408, a 429, a redirect (which is not followed) or a network failure re-queues the batch, and a full batch does not trigger another push until `flushIntervalMs` has passed (a fixed interval, with no growing backoff); any other 4xx drops it. `bufferLimit` counts entries, not bytes; past it the oldest entry held is dropped; the [`destinationQueue` bound](#destinationqueue-options), if reached first, drops the new entry instead. Each entry `LokiDestination` itself drops is counted (`droppedTotal()`, exposed as `bymax_logger_destination_dropped_total`, see [Metrics](#metrics)) and the first one writes one `LOGGER_LOKI_DROPPED` line to stdout without any entry content, and a drop after a successful push writes it again. The credential is never logged.
@@ -907,7 +907,7 @@ export class AdminLogsModule {}
 | `storeUrl`         | none (not configured) | an `http` or `https` URL without user info, query or fragment         |
 | `authorization`    | none                  | sent as the `Authorization` header, never returned                    |
 | `selector`         | `{}`                  | label matchers appended to every query, so a host can pin the service |
-| `maxWindowMs`      | 7 days                | at most 7 days                                                        |
+| `maxWindowMs`      | 7 days                | 1000 ms (the smallest `stepMs`) to 7 days                             |
 | `maxLimit`         | 500                   | at most 1000; the default page is 100                                 |
 | `timeoutMs`        | 10000                 | at most 120000                                                        |
 | `maxResponseBytes` | 8 MiB                 | at most 64 MiB; a larger answer is abandoned                          |
@@ -1065,7 +1065,7 @@ A batch is `{ v: 1, release, app?, reports: ClientReport[] }`; the types are `Cl
 | `maxReportsPerBatch`         | 20                               | 1 to 50                                                        |
 | `sampleRates`                | errors 1, contract 1, vitals 0.1 | 0 to 1 per kind                                                |
 | `rateLimit.batchesPerMinute` | 12                               | per client, 1 to 600                                           |
-| `rateLimit.reportsPerMinute` | 60                               | per client, 1 to 6000                                          |
+| `rateLimit.reportsPerMinute` | 60                               | per client, `maxReportsPerBatch` to 6000                       |
 | `maxReportsPerSecond`        | 10                               | the whole process, 1 to 10000                                  |
 | `duplicateWindowSeconds`     | 60                               | 0 to 3600; 0 keeps every repeat                                |
 | `maxDuplicatesPerWindow`     | 3                                | 1 to 1000 of one error per client                              |

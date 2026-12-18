@@ -33,6 +33,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
+//   - 2026-12-18 — loki: 3,657 B real -> 3,687 B budget, admin: 11,473 B -> 11,503 B, ingest: 9,612 B ->
+//     9,642 B, each measured + 30: an option pair that cannot work together is refused at registration.
 //   - 2026-12-18 — browser: 2,423 B real -> 2,453 B budget, measured + 30 (+32 B): maxQueue, maxBatch
 //     and maxBodyBytes are refused at construction unless each is a positive safe integer.
 //   - 2026-12-18 — browser: 2,361 B real -> 2,391 B budget, measured + 30 (+31 B): a flushIntervalMs
@@ -594,9 +596,9 @@ const BUDGETS = [
     path: 'dist/observability/index.mjs',
     brotli: 2_059
   },
-  { name: 'loki (destination)', path: 'dist/loki/index.mjs', brotli: 3_640 },
-  { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 11_425 },
-  { name: 'ingest (browser reports)', path: 'dist/ingest/index.mjs', brotli: 9_558 },
+  { name: 'loki (destination)', path: 'dist/loki/index.mjs', brotli: 3_687 },
+  { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 11_503 },
+  { name: 'ingest (browser reports)', path: 'dist/ingest/index.mjs', brotli: 9_642 },
   { name: 'browser (reporter)', path: 'dist/browser/index.mjs', brotli: 2_453 }
 ]
 

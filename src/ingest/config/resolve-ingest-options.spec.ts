@@ -49,17 +49,40 @@ describe('resolveIngestOptions', () => {
     ['batchesPerMinute', 600],
     ['reportsPerMinute', 6000]
   ])('takes rateLimit.%s from 1 to %d', (option, max) => {
+    // A one-report batch keeps the smallest per-minute budget above the cross-field bound.
     for (const value of [1, max]) {
-      expect(resolveIngestOptions({ rateLimit: { [option]: value } })).toHaveProperty(
-        [option],
-        value
-      )
+      expect(
+        resolveIngestOptions({ maxReportsPerBatch: 1, rateLimit: { [option]: value } })
+      ).toHaveProperty([option], value)
     }
     for (const value of [0, max + 1]) {
       expect(() => resolveIngestOptions({ rateLimit: { [option]: value } })).toThrow(
         `rateLimit.${option}`
       )
     }
+  })
+
+  it('refuses a per-minute report budget below the largest batch it must admit', () => {
+    // Scenario: a batch bigger than the budget is rate limited on an idle client, on every retry.
+    expect(() =>
+      resolveIngestOptions({ maxReportsPerBatch: 6, rateLimit: { reportsPerMinute: 5 } })
+    ).toThrow(
+      '[BymaxLoggerIngestModule] options.rateLimit.reportsPerMinute is not valid: it must be at least options.maxReportsPerBatch (5 < 6)'
+    )
+    expect(() => resolveIngestOptions({ rateLimit: { reportsPerMinute: 19 } })).toThrow(
+      'options.rateLimit.reportsPerMinute is not valid: it must be at least options.maxReportsPerBatch (19 < 20)'
+    )
+  })
+
+  it('takes a per-minute report budget equal to the largest batch', () => {
+    // Protects the inclusive bound: one full batch per minute is a usable budget.
+    expect(
+      resolveIngestOptions({ maxReportsPerBatch: 6, rateLimit: { reportsPerMinute: 6 } })
+    ).toMatchObject({ maxReportsPerBatch: 6, reportsPerMinute: 6 })
+    expect(resolveIngestOptions({ rateLimit: { reportsPerMinute: 20 } })).toHaveProperty(
+      'reportsPerMinute',
+      20
+    )
   })
 
   it.each(['error', 'contract_violation', 'web_vital'] as const)(

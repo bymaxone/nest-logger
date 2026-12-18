@@ -137,13 +137,11 @@ describe('LokiDestination', () => {
       url: 'http://loki:3100',
       labels: { service: 'api' },
       bufferLimit: 2,
-      batchSize: 1000,
+      batchSize: 2,
       fetch
     })
-    d.write(line('info'))
-    d.write(line('info'))
-    d.write(line('info'))
-    d.write(line('info'))
+    // The first two entries fill a batch and leave for Loki; the buffer overflows while it is away.
+    for (let i = 0; i < 6; i++) d.write(line('info'))
     expect(d.droppedTotal()).toBe(2)
     const reports = stdout.mock.calls.filter((c) => String(c[0]).includes('LOGGER_LOKI_DROPPED'))
     expect(reports).toHaveLength(1)
@@ -275,10 +273,13 @@ describe('LokiDestination', () => {
       url: 'http://loki:3100',
       labels: { service: 'api' },
       bufferLimit: 1,
+      batchSize: 1,
       fetch
     })
     const reports = () =>
       stdout.mock.calls.filter((c) => String(c[0]).includes('LOGGER_LOKI_DROPPED')).length
+    // The first entry leaves for Loki as a batch of one; the buffer overflows while it is away.
+    d.write(line('info'))
     d.write(line('info'))
     d.write(line('info'))
     expect(reports()).toBe(1)
@@ -389,13 +390,14 @@ describe('LokiDestination', () => {
       url: 'http://loki:3100',
       labels: { service: 'api' },
       bufferLimit: 2,
-      batchSize: 1000,
+      batchSize: 2,
       fetch
     })
-    for (const extra of ['a', 'b', 'c', 'd']) d.write(line('info', undefined, extra))
+    // The first two entries fill a batch and leave for Loki; the buffer overflows while it is away.
+    for (const extra of ['x', 'y', 'a', 'b', 'c', 'd']) d.write(line('info', undefined, extra))
     expect(d.queuedBytes()).toBe(Buffer.byteLength(line('info', undefined, 'a')) * 2)
     await d.onShutdown()
-    expect(sent(bodies())).toEqual(['mc', 'md'])
+    expect(sent(bodies())).toEqual(['mx', 'my', 'mc', 'md'])
     expect(d.droppedTotal()).toBe(2)
   })
 
@@ -620,6 +622,40 @@ describe('LokiDestination bounds and identity', () => {
     stdout.mockRestore()
   })
 
+  it('refuses a batch size above the buffer limit, naming both options', () => {
+    // Scenario: the buffer drops the oldest entry before the batch is ever full, so the size trigger is dead.
+    expect(
+      () =>
+        new LokiDestination({
+          url: 'http://loki:3100',
+          labels: { service: 'api' },
+          batchSize: 11,
+          bufferLimit: 10
+        })
+    ).toThrow('LokiDestination option "batchSize" (11) must not exceed option "bufferLimit" (10)')
+    expect(
+      () =>
+        new LokiDestination({
+          url: 'http://loki:3100',
+          labels: { service: 'api' },
+          bufferLimit: 50
+        })
+    ).toThrow('LokiDestination option "batchSize" (100) must not exceed option "bufferLimit" (50)')
+  })
+
+  it('takes a batch size equal to the buffer limit', () => {
+    // Protects the inclusive bound: a full buffer is a full batch.
+    expect(
+      () =>
+        new LokiDestination({
+          url: 'http://loki:3100',
+          labels: { service: 'api' },
+          batchSize: 10,
+          bufferLimit: 10
+        })
+    ).not.toThrow()
+  })
+
   const options = { url: 'http://loki:3100', labels: { service: 'api' } }
 
   it('is named loki', () => {
@@ -640,13 +676,28 @@ describe('LokiDestination bounds and identity', () => {
     'accepts the longest delay a timer keeps as %s',
     (option) => {
       // Protects the inclusive upper bound: the largest value itself is still a valid one.
-      expect(() => new LokiDestination({ ...options, [option]: 2 ** 31 - 1 })).not.toThrow()
+      const longest = 2 ** 31 - 1
+      // A batch cannot be larger than the buffer, so the buffer takes the longest value with it.
+      expect(
+        () =>
+          new LokiDestination({
+            ...options,
+            [option]: longest,
+            ...(option === 'batchSize' ? { bufferLimit: longest } : {})
+          })
+      ).not.toThrow()
     }
   )
 
   it('words the drop report as one JSON warning with its log key', () => {
     // Protects the line an operator alerts on: its level, key and text.
-    const d = new LokiDestination({ ...options, bufferLimit: 1, batchSize: 1000 })
+    const d = new LokiDestination({
+      ...options,
+      bufferLimit: 1,
+      batchSize: 1,
+      fetch: okFetch().fetch
+    })
+    d.write(line('info'))
     d.write(line('info'))
     d.write(line('info'))
     expect(stdout.mock.calls.map((c) => String(c[0]))).toEqual([

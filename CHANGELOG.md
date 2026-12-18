@@ -12,6 +12,16 @@ heading here.
 
 ## [Unreleased]
 
+### Breaking
+
+- `@bymax-one/nest-logger/ingest`: **`BymaxLoggerIngestModule` refuses `rateLimit.reportsPerMinute` below `maxReportsPerBatch` at registration.** A client's batch is admitted whole or not at all, so a per-minute budget smaller than the largest batch could never admit it: the batch was answered `rate_limited` with `retryAfterSeconds: 60` on an idle client, and again on every retry. The error names both options. Pass a `reportsPerMinute` of at least `maxReportsPerBatch` (20 unless set), or lower `maxReportsPerBatch`.
+
+- `@bymax-one/nest-logger/admin`: **`BymaxLoggerAdminModule` refuses a `maxWindowMs` below 1000.** The smallest `stepMs` is 1000 and a step must divide the window, so no step was valid for such a window and `countByLevelOverTime` always threw `logger.invalid_query`; `countByLevel` still worked. The error says the window must be at least the smallest `stepMs`. Pass a `maxWindowMs` from 1000 up, or omit it for the default of 7 days.
+
+- `@bymax-one/nest-logger/loki`: **`new LokiDestination` throws when `batchSize` is larger than `bufferLimit`.** The buffer drops its oldest entry past `bufferLimit`, so a larger batch could never fill: the push that `batchSize` promises as immediate waited for `flushIntervalMs`, and a burst lost entries meanwhile. The error names both options and their values. A `bufferLimit` below the default `batchSize` of 100 now needs a `batchSize` of its own: pass `batchSize` no larger than `bufferLimit`.
+
+**Apply to a derived backend:** before upgrading, check the three values above in your configuration; a configuration that passes none of them, or passes values that meet the bounds, needs nothing. A host that sets `bufferLimit` below 100 without a `batchSize`, a `rateLimit.reportsPerMinute` below its `maxReportsPerBatch` (20 unless set), or a `maxWindowMs` below 1000 fails at startup with an error that names both options, instead of running with a limit that could not work.
+
 ## [1.8.0] - 2026-12-18
 
 This release changes `@bymax-one/nest-logger/browser` so that invalid options are refused at construction; each break states its migration below.

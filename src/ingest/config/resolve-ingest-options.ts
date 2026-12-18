@@ -119,14 +119,22 @@ export function resolveIngestOptions(
   refuseUnless(typeof random === 'function', 'random')
   const clientKeySecret = secret(options.clientKeySecret)
   refuseUnless(limiter === undefined || clientKeySecret !== undefined, 'clientKeySecret')
+  const maxReportsPerBatch = integer(options.maxReportsPerBatch, 20, [1, 50], 'maxReportsPerBatch')
+  const limits = rates(options)
+  // A batch is admitted whole or not at all, so a smaller budget could never admit the batch it caps.
+  if (limits.reportsPerMinute < maxReportsPerBatch) {
+    const error = new InvalidLoggerIngestOptionError('rateLimit.reportsPerMinute')
+    error.message = `${error.message}: it must be at least options.maxReportsPerBatch (${limits.reportsPerMinute} < ${maxReportsPerBatch})`
+    throw error
+  }
   return Object.freeze({
     controller: options.controller === true,
     path,
     allowedOrigins: origins(options.allowedOrigins),
     maxBodyBytes: integer(options.maxBodyBytes, 65_536, [1024, 262_144], 'maxBodyBytes'),
-    maxReportsPerBatch: integer(options.maxReportsPerBatch, 20, [1, 50], 'maxReportsPerBatch'),
+    maxReportsPerBatch,
     sampleRates: sampleRates(options.sampleRates),
-    ...rates(options),
+    ...limits,
     duplicateWindowSeconds: integer(
       options.duplicateWindowSeconds,
       60,

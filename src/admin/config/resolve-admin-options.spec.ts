@@ -4,6 +4,7 @@
  *
  * Layer: server, tests. The admin subpath.
  */
+import { ADMIN_LIMITS } from '../admin.constants'
 import { InvalidLoggerAdminOptionError, resolveAdminOptions } from './resolve-admin-options'
 
 /** Joined at run time, so a secret scanner reads no credential in this file. */
@@ -116,6 +117,25 @@ describe('resolveAdminOptions', () => {
 
     expect(act).toThrow(InvalidLoggerAdminOptionError)
     expect(act).toThrow(`"${option}"`)
+  })
+
+  it('refuses a window shorter than the smallest step, naming both fields', () => {
+    // Scenario: no stepMs can divide such a window, so countByLevelOverTime could never succeed.
+    for (const maxWindowMs of [1, 500, 999]) {
+      const act = (): unknown => resolveAdminOptions({ maxWindowMs })
+
+      expect(act).toThrow(InvalidLoggerAdminOptionError)
+      expect(act).toThrow(
+        `option "maxWindowMs" is not valid: it must be at least ${ADMIN_LIMITS.minStepMs}, the smallest stepMs`
+      )
+    }
+  })
+
+  it('takes a window as long as the smallest step', () => {
+    // Protects the inclusive bound: one bucket of minStepMs is a valid step for it.
+    expect(resolveAdminOptions({ maxWindowMs: ADMIN_LIMITS.minStepMs }).maxWindowMs).toBe(
+      ADMIN_LIMITS.minStepMs
+    )
   })
 
   // Protects the name a host matches on to tell a configuration error apart at boot.
