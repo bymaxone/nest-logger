@@ -78,8 +78,15 @@ async function run(accessLog: boolean, prefix?: string): Promise<Running> {
   return { app, base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, capture }
 }
 
-/** Entries written on the response's `close` can trail the client's promise. */
+/** The requests a beacon started: it returns before its request is made, so nothing awaits them. */
+const beaconRequests: Promise<void>[] = []
+
+/**
+ * Waits for every beacon request to finish, then for the entries written on the response's
+ * `close`, which can trail the client's promise.
+ */
 async function settle(): Promise<void> {
+  await Promise.all(beaconRequests.splice(0))
   await new Promise<void>((resolve) => {
     setTimeout(resolve, 40)
   })
@@ -92,6 +99,7 @@ describe.each<[string, boolean, string | undefined, string]>([
   let running: Running
   let page: FakePage
   const statuses: number[] = []
+  let beaconLagMs = 0
 
   beforeAll(async () => {
     running = await run(accessLog, prefix)
@@ -104,6 +112,7 @@ describe.each<[string, boolean, string | undefined, string]>([
   beforeEach(() => {
     running.capture.entries.length = 0
     statuses.length = 0
+    beaconLagMs = 0
     page = new FakePage()
     page.install()
     page.fetch.mockImplementation(async (url, init) => {
@@ -112,13 +121,18 @@ describe.each<[string, boolean, string | undefined, string]>([
       return response
     })
     page.beacon.mockImplementation((url, blob) => {
-      void blob.text().then((text) =>
-        realFetch(`${running.base}${url}`, {
+      const request = blob.text().then(async (text) => {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, beaconLagMs)
+        })
+        const response = await realFetch(`${running.base}${url}`, {
           method: 'POST',
           headers: { 'content-type': blob.type },
           body: text
-        }).then((response) => statuses.push(response.status))
-      )
+        })
+        statuses.push(response.status)
+      })
+      beaconRequests.push(request)
       return true
     })
   })
@@ -160,19 +174,23 @@ describe.each<[string, boolean, string | undefined, string]>([
     sink.stop()
   })
 
-  it('sends what is queued as a plain-text beacon when the page is hidden', async () => {
-    const sink = reporter()
-    sink.reportError(new Error('on the way out'))
-    page.visibility = 'hidden'
-    page.emit('visibilitychange')
-    await settle()
+  it.each([0, 80])(
+    'sends what is queued as a plain-text beacon when the page is hidden (request lag %i ms)',
+    async (lag) => {
+      beaconLagMs = lag
+      const sink = reporter()
+      sink.reportError(new Error('on the way out'))
+      page.visibility = 'hidden'
+      page.emit('visibilitychange')
+      await settle()
 
-    expect(page.beacon).toHaveBeenCalledTimes(1)
-    expect(page.beacon.mock.calls[0]?.[1].type.toLowerCase()).toBe('text/plain;charset=utf-8')
-    expect(statuses).toEqual([204])
-    expect(running.capture.of('BROWSER_ERROR_REPORTED')).toHaveLength(1)
-    sink.stop()
-  })
+      expect(page.beacon).toHaveBeenCalledTimes(1)
+      expect(page.beacon.mock.calls[0]?.[1].type.toLowerCase()).toBe('text/plain;charset=utf-8')
+      expect(statuses).toEqual([204])
+      expect(running.capture.of('BROWSER_ERROR_REPORTED')).toHaveLength(1)
+      sink.stop()
+    }
+  )
 
   it('splits long-stack batches by bytes and the server takes every report once', async () => {
     const sink = reporter({ maxQueue: 200, maxBatch: 200 })
