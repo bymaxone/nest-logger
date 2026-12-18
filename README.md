@@ -1161,14 +1161,14 @@ reporter.reportWebVital({ name: 'LCP', value: 2300, navigationType: 'navigate' }
 
 `endpoint` is a path on your own origin, with your global prefix if you set one. `getRoute` answers the **template** of the page (`/orders/:id`), never its address: anything after a `?` or a `#` is removed from it, and a route that does not start with `/` is sent as `/`. `captureGlobalErrors()` listens for `error` and `unhandledrejection` and returns the function that stops it.
 
-| Option            | Default | Meaning                                                      |
-| ----------------- | ------- | ------------------------------------------------------------ |
-| `app`             | none    | the name of the front end, 1 to 64 of `A-Za-z0-9._+-`        |
-| `sampleRates`     | all `1` | a rate from 0 to 1 per kind, decided in the page             |
-| `maxQueue`        | 50      | reports held; the oldest goes first                          |
-| `maxBatch`        | 20      | reports in one request (keep it within what the route takes) |
-| `maxBodyBytes`    | 60000   | a request is split before it passes this, in UTF-8 bytes     |
-| `flushIntervalMs` | 5000    | how long a report waits for company                          |
+| Option            | Default | Meaning                                                             |
+| ----------------- | ------- | ------------------------------------------------------------------- |
+| `app`             | none    | the name of the front end, 1 to 64 of `A-Za-z0-9._+-`               |
+| `sampleRates`     | all `1` | a rate from 0 to 1 per kind, decided in the page                    |
+| `maxQueue`        | 50      | reports held; the oldest goes first                                 |
+| `maxBatch`        | 20      | reports in one request (keep it within what the route takes)        |
+| `maxBodyBytes`    | 60000   | a request is split before it passes this, in UTF-8 bytes            |
+| `flushIntervalMs` | 5000    | how long a report waits for company, above 0 and at most 2147483647 |
 
 A request carries `keepalive` and `credentials: 'same-origin'`. When the page is hidden (`visibilitychange` or `pagehide`) the queue is sent with `navigator.sendBeacon` as `text/plain`, which needs no preflight; a beacon the browser does not take falls back to `fetch`. A `429` or a `5xx` is tried again after a backoff that grows with each failure, and not before `Retry-After`, even when the page is hidden (a hidden page still sends at once what only its own backoff holds); any other refusal drops the batch.
 

@@ -19,8 +19,14 @@ const WINDOW: EventTarget = globalThis
 
 type Listen = (target: EventTarget, type: string, handler: (event: never) => void) => () => void
 
+/** The longest delay a timer keeps; past it the timer fires at once. */
+const MAX_TIMER_MS = 2 ** 31 - 1
+
 /** The batch up to its first report, after the options that go in it are checked. */
-function headOf({ endpoint, release, app }: BrowserReporterOptions): string {
+function headOf({ endpoint, release, app, flushIntervalMs }: BrowserReporterOptions): string {
+  if (flushIntervalMs !== undefined && !(flushIntervalMs > 0 && flushIntervalMs <= MAX_TIMER_MS)) {
+    throw new TypeError('createBrowserReporter: invalid flushIntervalMs')
+  }
   if (
     !/^\/(?![/\\])\S*$/.test(endpoint) ||
     !NAME.test(release) ||
@@ -50,7 +56,8 @@ function capture(listen: Listen, report: BrowserReporter['reportError']): () => 
  *
  * @param options - The endpoint, the release and the route.
  * @returns The reporter.
- * @throws {TypeError} When `endpoint`, `release` or `app` is not what its rule says.
+ * @throws {TypeError} When `endpoint`, `release` or `app` is not what its rule says, or when
+ *   `flushIntervalMs` is not a number from above 0 to 2147483647.
  */
 export function createBrowserReporter(options: BrowserReporterOptions): BrowserReporter {
   const { endpoint, getRoute, sampleRates } = options

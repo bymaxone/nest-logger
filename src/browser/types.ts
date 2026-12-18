@@ -29,7 +29,7 @@ export interface BrowserReporterOptions {
   readonly maxBatch?: number
   /** The most bytes of one request body. Default 60000. */
   readonly maxBodyBytes?: number
-  /** How long a queued report waits for company, in milliseconds. Default 5000. */
+  /** How long a queued report waits for company, in milliseconds, above 0 and at most 2147483647. Default 5000. */
   readonly flushIntervalMs?: number
 }
 

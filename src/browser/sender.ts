@@ -16,9 +16,14 @@ export interface SenderLimits {
 const BACKOFF_MAX_MS = 300_000
 const BEACON_TYPE = 'text/plain;charset=UTF-8'
 
-/** How long a `Retry-After` asks to wait, in milliseconds: a number of seconds or an HTTP date. */
+/**
+ * How long a `Retry-After` asks to wait, in milliseconds: a number of seconds or an HTTP date.
+ * Never more than `BACKOFF_MAX_MS`, which keeps a timer inside its 2^31-1 range. A value that is
+ * not finite, or that is not in the future, asks for nothing.
+ */
 function wait(header: string | null): number {
-  return Number(header) * 1000 || Date.parse(String(header)) - Date.now() || 0
+  const asked = Number(header) * 1000 || Date.parse(String(header)) - Date.now() || 0
+  return Number.isFinite(asked) ? Math.min(BACKOFF_MAX_MS, Math.max(0, asked)) : 0
 }
 
 /** Holds reports as JSON text and sends them in batches no larger than their bounds. */
