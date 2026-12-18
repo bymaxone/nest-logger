@@ -77,6 +77,21 @@ describe('the timer', () => {
     expect(page.fetch).toHaveBeenCalledTimes(1)
   })
 
+  it.each([[0], [-1], [Number.NaN], [Number.POSITIVE_INFINITY], [2 ** 31]])(
+    'refuses a flushIntervalMs of %p when the reporter is created',
+    (value) => {
+      expect(() => make({ flushIntervalMs: value })).toThrow(
+        new TypeError('createBrowserReporter: invalid flushIntervalMs')
+      )
+    }
+  )
+
+  it.each([[1], [2 ** 31 - 1]])('accepts a flushIntervalMs of %p', (value) => {
+    const reporter = make({ flushIntervalMs: value })
+    vital(reporter)
+    expect(jest.getTimerCount()).toBe(1)
+  })
+
   it('arms one timer for many reports and none once the queue is empty', async () => {
     const reporter = make()
     vital(reporter)
@@ -289,6 +304,45 @@ describe('a failed request', () => {
     await reporter.flush()
     await jest.advanceTimersByTimeAsync(2000)
     expect(page.fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([['Infinity'], ['-Infinity'], ['1e999'], ['-5']])(
+    'treats a Retry-After of %j as none: the jitter alone, 1 to 2 s after the first failure',
+    async (value) => {
+      page.fetch.mockResolvedValueOnce(answer(429, { 'retry-after': value }))
+      const reporter = make()
+      vital(reporter)
+      await reporter.flush()
+      await jest.advanceTimersByTimeAsync(999)
+      expect(page.fetch).toHaveBeenCalledTimes(1)
+      await jest.advanceTimersByTimeAsync(1001)
+      expect(page.fetch).toHaveBeenCalledTimes(2)
+    }
+  )
+
+  describe('a Retry-After longer than the backoff ceiling', () => {
+    const FIVE_MINUTES = 300_000
+    const later = (date: string): string => new Date(date).toUTCString()
+
+    it.each([
+      ['300'],
+      ['301'],
+      ['2147483'],
+      ['2147484'],
+      ['999999999999'],
+      [later('2027-03-01T00:00:00Z')],
+      ['Fri, 31 Dec 9999 23:59:59 GMT']
+    ])('waits five minutes for a Retry-After of %j, no less and no more', async (value) => {
+      jest.setSystemTime(new Date('2026-12-15T12:00:00Z'))
+      page.fetch.mockResolvedValueOnce(answer(429, { 'retry-after': value }))
+      const reporter = make()
+      vital(reporter)
+      await reporter.flush()
+      await jest.advanceTimersByTimeAsync(FIVE_MINUTES - 1)
+      expect(page.fetch).toHaveBeenCalledTimes(1)
+      await jest.advanceTimersByTimeAsync(1)
+      expect(page.fetch).toHaveBeenCalledTimes(2)
+    })
   })
 
   it('backs off with full jitter, 1 s to a ceiling that doubles up to 5 minutes', async () => {
