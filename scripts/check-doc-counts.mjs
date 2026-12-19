@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * @fileoverview Fails when a count that the documentation states about the default redaction lists differs from the
- * count the source holds. A figure written by hand drifts: the list grew from 62 to 71 names and two documents kept
- * saying 62. Here the figure is derived from `src/server/constants/default-redact-paths.constants.ts` on every run.
+ * count the source holds. A figure written by hand drifts when the list changes, so every documented count is checked
+ * against the figure derived from `src/server/constants/default-redact-paths.constants.ts` on every run.
  *
  *   node scripts/check-doc-counts.mjs [<repository root>]
  *
