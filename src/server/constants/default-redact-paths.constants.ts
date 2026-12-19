@@ -165,7 +165,20 @@ export const REDACT_COMMON_FIELDS: readonly string[] = [
   // The password family, snake case.
   'password_hash',
   'new_password',
-  'old_password'
+  'old_password',
+  // Credentials that arrive under a name the lists above did not cover: the current and confirmed
+  // password of a change form, the short `passwd`, the token headers of a cloud or a vault, and
+  // the private token and bearer-style `authToken` of a CI or an SDK. `auth_token` folds to the
+  // same key as `authToken`, so one spelling covers both under the default `'names'` strategy.
+  'currentPassword',
+  'confirmPassword',
+  'passwd',
+  'x-access-token',
+  'x-amz-security-token',
+  'x-vault-token',
+  'x-goog-api-key',
+  'private-token',
+  'authToken'
 ] as const
 
 /**

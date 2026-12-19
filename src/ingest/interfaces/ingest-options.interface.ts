@@ -27,7 +27,10 @@ export interface BymaxLoggerIngestModuleOptions {
     /** Per client, 1 to 6000. Default 60. */
     reportsPerMinute?: number
   }
-  /** The ceiling for the whole process, 1 to 10000. Default 10. */
+  /**
+   * The ceiling for the whole process, 1 to 10000. Default 50, so that a default batch of 20 fits.
+   * A ceiling below `maxReportsPerBatch` drops the excess of every full batch.
+   */
   maxReportsPerSecond?: number
   /** The window of duplicate errors, 0 to 3600. `0` disables. Default 60. */
   duplicateWindowSeconds?: number

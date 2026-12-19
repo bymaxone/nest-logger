@@ -266,7 +266,16 @@ const RELEASED_FIELD_NAMES: readonly string[] = [
   'csrf-token',
   'password_hash',
   'new_password',
-  'old_password'
+  'old_password',
+  'currentPassword',
+  'confirmPassword',
+  'passwd',
+  'x-access-token',
+  'x-amz-security-token',
+  'x-vault-token',
+  'x-goog-api-key',
+  'private-token',
+  'authToken'
 ]
 
 /** The whole list of absolute header paths of the release, in order. */

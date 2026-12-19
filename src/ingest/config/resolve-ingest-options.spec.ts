@@ -19,7 +19,7 @@ describe('resolveIngestOptions', () => {
       sampleRates: { error: 1, contract_violation: 1, web_vital: 0.1 },
       batchesPerMinute: 12,
       reportsPerMinute: 60,
-      maxReportsPerSecond: 10,
+      maxReportsPerSecond: 50,
       duplicateWindowSeconds: 60,
       maxDuplicatesPerWindow: 3,
       limiter: undefined,

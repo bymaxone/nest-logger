@@ -31,8 +31,8 @@ export interface LogCountParams extends LogWindowParams {
   errorType?: string
   /**
    * Only entries of this tenant. The host passes the tenant of its own session, never a value from
-   * a request: the library cannot tell a tenant the caller may see from one it may not. Without it
-   * a read spans every tenant.
+   * a request, nor the tenant header the logger records (a client asserts it): the library cannot
+   * tell a tenant the caller may see from one it may not. Without it a read spans every tenant.
    */
   tenantId?: string
 }

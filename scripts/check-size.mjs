@@ -33,6 +33,13 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
+//   - 2026-12-19 (second pass) — loki: 3,882 B real -> 3,912 B budget, measured + 30 (+83 B over the
+//     1.9.0 build): the Loki `authorization` check reads the ends of the value with two scans instead
+//     of a regular expression, which a long run of space inside the value made quadratic.
+//   - 2026-12-19 — server: 55,431 B real -> 55,461 B budget, loki: 3,799 B -> 3,829 B, admin: 11,651 B ->
+//     11,681 B, each measured + 30: 9 field names appended to the default redact list (the admin subpath
+//     carries the list for `describeLoggingPolicy`), the Loki `authorization` check, and the version
+//     string "1.9.1".
 //   - 2026-12-18 — server: 55,313 B real -> 55,343 B budget, measured + 30 (+49 B). The version string
 //     alone moved it: "1.8.0" became "1.9.0" in `PACKAGE_VERSION`, the raw bundle is 243,735 B on both
 //     sides, and the encoder found 49 B more for the new digit (55,264 B before).
@@ -592,15 +599,15 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //     headroom defeats bloat detection; 1.0 KiB still absorbs years of
 //     constant/type growth while catching a real regression).
 const BUDGETS = [
-  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 55_343 },
+  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 55_461 },
   { name: 'shared (types + constants)', path: 'dist/shared/index.mjs', brotli: 1_078 },
   {
     name: 'observability (metrics + health)',
     path: 'dist/observability/index.mjs',
     brotli: 2_059
   },
-  { name: 'loki (destination)', path: 'dist/loki/index.mjs', brotli: 3_687 },
-  { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 11_503 },
+  { name: 'loki (destination)', path: 'dist/loki/index.mjs', brotli: 3_912 },
+  { name: 'admin (log query)', path: 'dist/admin/index.mjs', brotli: 11_681 },
   { name: 'ingest (browser reports)', path: 'dist/ingest/index.mjs', brotli: 9_642 },
   { name: 'browser (reporter)', path: 'dist/browser/index.mjs', brotli: 2_453 }
 ]

@@ -48,7 +48,16 @@ const SPELLINGS = [
   'csrfToken',
   'password_hash',
   'new_password',
-  'old_password'
+  'old_password',
+  'currentPassword',
+  'confirmPassword',
+  'passwd',
+  'x-access-token',
+  'x-amz-security-token',
+  'x-vault-token',
+  'x-goog-api-key',
+  'private-token',
+  'authToken'
 ] as const
 
 function written(
