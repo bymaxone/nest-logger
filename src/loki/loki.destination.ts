@@ -31,11 +31,36 @@ export type LokiFetch = (
   }
 ) => Promise<{ ok: boolean; status: number; body?: { cancel: () => Promise<void> } | null }>
 
+/** True for what `fetch` cannot send in a header value: a control character but the tab, or above U+00FF. */
+function isUnsendable(char: string): boolean {
+  const code = char.charCodeAt(0)
+  return (code < 0x20 && code !== 0x09) || code === 0x7f || code > 0xff
+}
+
+/**
+ * The value of the `Authorization` header, without the space, tab, carriage return and line feed
+ * at its ends, which `fetch` drops as well. A character left inside that `fetch` refuses would
+ * fail every push, so it is refused here, once, naming the option and never the value.
+ */
+function checkedAuthorization(value: string): string {
+  const trimmed = value.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
+  if ([...trimmed].some(isUnsendable)) {
+    throw new Error(
+      'LokiDestination option "authorization" must not hold a control character or a character above U+00FF'
+    )
+  }
+  return trimmed
+}
+
 /** Options of {@link LokiDestination}. */
 export interface LokiDestinationOptions {
   /** Base URL of Loki, absolute http(s) with no user info, query or fragment. `/loki/api/v1/push` is appended. */
   url: string
-  /** Value of the `Authorization` header, sent as is and never logged. */
+  /**
+   * Value of the `Authorization` header, never logged. The space, tab, carriage return and line
+   * feed at its ends are dropped, as `fetch` does; a control character or a character above U+00FF
+   * inside it throws at construction.
+   */
   authorization?: string | undefined
   /** Milliseconds between flushes. Default 5000. */
   flushIntervalMs?: number
@@ -167,7 +192,9 @@ export class LokiDestination implements ILogDestination {
       shutdownTimeoutMs: positive(options.shutdownTimeoutMs, 5000, 'shutdownTimeoutMs')
     }
     this.headers = { 'content-type': 'application/json' }
-    if (options.authorization !== undefined) this.headers.authorization = options.authorization
+    if (options.authorization !== undefined) {
+      this.headers.authorization = checkedAuthorization(options.authorization)
+    }
     this.send = options.fetch ?? ((url, init): ReturnType<LokiFetch> => fetch(url, init))
     this.baseLabels = { [LOKI_SERVICE_LABEL]: options.labels.service }
     if (options.labels.deployment !== undefined) {

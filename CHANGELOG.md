@@ -12,6 +12,20 @@ heading here.
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-19
+
+A patch: no option is refused that was accepted before. The default ceiling of the browser ingest route now fits a default batch, `LokiDestination` refuses a credential that could never be sent, and 9 more field names are censored by default.
+
+### Fixed
+
+- `@bymax-one/nest-logger/ingest`: **default `maxReportsPerSecond` 10 -> 50, so a default batch of 20 fits.** The ceiling counts reports logged per second for the whole process, and a batch holds up to `maxReportsPerBatch` (20 unless set), so on defaults the first full batch from an idle process was answered `204` and only 10 of its 20 reports were logged; the rest were counted as `overloaded`. The default now sits above the default batch, and the browser reporter's own default batch (`maxBatch` 20) fits. **Apply:** a host that set `maxReportsPerSecond` below its `maxReportsPerBatch` still drops the excess of every full batch, as documented, and still counts it in `overloaded`: raise the ceiling or lower the batch. A host on the default needs nothing, and a host that set the ceiling explicitly keeps its value.
+- `@bymax-one/nest-logger/loki`: **`new LokiDestination` throws when `authorization` holds a character `fetch` cannot send.** A control character (the tab excepted), or a character above U+00FF, inside the value made `fetch` throw on every push, so the destination dropped every entry while the application ran on. The error names the option and never the value. The space, tab, carriage return and line feed at the ends of the value are dropped, as `fetch` does, so a credential read from a file with a trailing newline still delivers.
+- Documentation: the README and the `./browser` source now say exactly what each side scrubs from a URL. The page replaces everything from any `?` or `#`; the server replaces a query or fragment only when a `/` comes before it or a `=` follows it. The `tenantId` of the admin filter is cross-referenced from the request-header section: it must come from your own session, never from the header the logger records.
+
+### Changed
+
+- **More fields are censored by default (71, from 62).** Appended to the default list, which stays append-only: `currentPassword`, `confirmPassword`, `passwd`, `x-access-token`, `x-amz-security-token`, `x-vault-token`, `x-goog-api-key`, `private-token` and `authToken` (`auth_token` folds to the same key under the default `'names'` strategy). **Apply:** a host that logs one of these names and reads its value back from the log now finds it censored. The only switch that uncensors a default name is `shouldDisableDefaultRedact`, which turns every default off; read the value from your own store instead of from the log.
+
 ## [1.9.0] - 2026-12-19
 
 This release refuses, at registration, option values that pass their own bounds but cannot work together; each break states its migration below.
@@ -3865,6 +3879,7 @@ published `dist/` is identical — no runtime behaviour changes for consumers.
   `release.yml`, Dependabot, and issue templates
 
 [Unreleased]: https://github.com/bymaxone/nest-logger/compare/v1.9.0...HEAD
+[1.9.1]: https://github.com/bymaxone/nest-logger/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/bymaxone/nest-logger/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/bymaxone/nest-logger/compare/v1.7.1...v1.8.0
 [1.7.1]: https://github.com/bymaxone/nest-logger/compare/v1.7.0...v1.7.1

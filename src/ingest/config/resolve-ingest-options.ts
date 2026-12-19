@@ -95,7 +95,7 @@ function rates(
     reportsPerMinute: integer(reportsPerMinute, 60, [1, 6000], 'rateLimit.reportsPerMinute'),
     maxReportsPerSecond: integer(
       options.maxReportsPerSecond,
-      10,
+      50,
       [1, 10_000],
       'maxReportsPerSecond'
     )

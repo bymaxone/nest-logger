@@ -542,7 +542,10 @@ describe('what is refused', () => {
 
 describe('what is dropped from an accepted batch', () => {
   it('7: drops what passes the ceiling of the process and still answers accepted', async () => {
-    const { service, capture, tally } = await start({ duplicateWindowSeconds: 0 })
+    const { service, capture, tally } = await start({
+      duplicateWindowSeconds: 0,
+      maxReportsPerSecond: 10
+    })
     const many = batch(...Array.from({ length: 12 }, () => errorReport()))
 
     expect(await service.ingest(request(many))).toEqual({

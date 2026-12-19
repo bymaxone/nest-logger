@@ -133,7 +133,7 @@ describe('BymaxLoggerIngestModule', () => {
       maxReportsPerBatch: 20,
       sampleRates: { error: 1, contract_violation: 1, web_vital: 0.1 },
       rateLimit: { batchesPerMinute: 12, reportsPerMinute: 60 },
-      maxReportsPerSecond: 10,
+      maxReportsPerSecond: 50,
       duplicateWindowSeconds: 60,
       maxDuplicatesPerWindow: 3,
       ...expected
