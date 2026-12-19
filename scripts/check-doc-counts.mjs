@@ -31,10 +31,44 @@ const REQUIRED = ['docs/OBSERVABILITY-CONTRACT.md', 'docs/guidelines/PINO-REDACT
 /** The document whose category table the rows are summed from: it must keep that table. */
 const REQUIRES_TABLE = 'docs/guidelines/PINO-REDACTION-GUIDELINES.md'
 
-/** The tag that opens a derived count; each one must be completed by a closing tag. */
-const OPENING = '<!--derived:'
+/**
+ * Every tag that looks like a derived-count tag, well formed or not. Anything this matches that is not exactly an
+ * opening or a closing tag is reported, so a near miss can never be skipped silently.
+ */
+const TAG = /<!--\s*\/?\s*derived[^>]*(?:>|$)/gi
+const OPENING = /^<!--derived:([a-z]+)-->$/
+const CLOSING = '<!--/derived-->'
 
-const MARKER = /<!--derived:([a-z]+)-->([^<]*)<!--\/derived-->/g
+/**
+ * Reads every derived count in a document by pairing each opening tag with the closing tag that follows it. The figure
+ * is whatever lies between the two, so a figure with spaces, a newline or a tag in it is read and compared like any other.
+ *
+ * @param text - The document.
+ * @returns The counts found, and a sentence for each tag that does not pair.
+ */
+export function parseMarkers(text) {
+  const found = []
+  const malformed = []
+  let open = null
+  for (const match of text.matchAll(TAG)) {
+    const tag = match[0]
+    if (tag === CLOSING) {
+      if (open === null) malformed.push('a closing tag has no opening tag')
+      else found.push({ name: open.name, figure: text.slice(open.end, match.index) })
+      open = null
+      continue
+    }
+    const opening = OPENING.exec(tag)
+    if (opening === null) {
+      malformed.push(`a derived tag is malformed: ${tag.slice(0, 40)}`)
+      continue
+    }
+    if (open !== null) malformed.push(`the "${open.name}" count is not closed`)
+    open = { name: opening[1], end: match.index + tag.length }
+  }
+  if (open !== null) malformed.push(`the "${open.name}" count is not closed`)
+  return { found, malformed }
+}
 
 /**
  * The counts the source holds.
@@ -83,17 +117,15 @@ export function derive(text) {
 export function checkDocument(text, counts) {
   const problems = []
   const known = new Map(Object.entries(counts))
-  let markers = 0
-  for (const [, name, figure] of text.matchAll(MARKER)) {
-    markers += 1
+  const { found, malformed } = parseMarkers(text)
+  problems.push(...malformed)
+  for (const { name, figure } of found) {
     const held = known.get(name)
     if (held === undefined) problems.push(`unknown derived count "${name}"`)
     else if (figure !== String(held))
       problems.push(`states ${figure} for "${name}", the source holds ${held}`)
   }
-  const openings = text.split(OPENING).length - 1
-  if (openings !== markers)
-    problems.push(`a derived count is malformed: ${openings} opening, ${markers} complete`)
+  const markers = found.length
   const lines = text.split('\n')
   const header = lines.findIndex(
     (line) => line.startsWith('| Category') && line.includes('Generated paths')

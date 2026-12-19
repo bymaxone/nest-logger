@@ -97,11 +97,39 @@ describe('checkDocument', () => {
     assert.deepEqual(problems, ['states 2 for "fields", the source holds 3'])
   })
 
-  it('rejects an opening tag that no closing tag completes, whatever the figure holds', () => {
-    const text = '<!--derived:absolute-->999<em>x</em><!--/derived-->'
-    assert.deepEqual(checkDocument(text, COUNTS).problems, [
-      'a derived count is malformed: 1 opening, 0 complete'
-    ])
+  it('reads a figure with spaces, a newline or a tag in it and compares it like any other', () => {
+    for (const figure of [' 3 ', '3\n', '999<em>x</em>', '']) {
+      const { problems, markers } = checkDocument(
+        `<!--derived:fields-->${figure}<!--/derived-->`,
+        COUNTS
+      )
+      assert.equal(markers, 1)
+      assert.deepEqual(problems, [`states ${figure} for "fields", the source holds 3`])
+    }
+  })
+
+  it('reports every tag that does not pair, whatever shape the near miss has', () => {
+    const cases = [
+      ['<!--derived:fields-->3', 'the "fields" count is not closed'],
+      [
+        '<!--derived:fields-->3<!--derived:paths-->17<!--/derived-->',
+        'the "fields" count is not closed'
+      ],
+      ['3<!--/derived-->', 'a closing tag has no opening tag'],
+      [
+        '<!--derived:Fields-->3<!--/derived-->',
+        'a derived tag is malformed: <!--derived:Fields-->'
+      ],
+      ['<!--derived-->3<!--/derived-->', 'a derived tag is malformed: <!--derived-->'],
+      [
+        '<!-- derived:fields -->3<!--/derived-->',
+        'a derived tag is malformed: <!-- derived:fields -->'
+      ],
+      ['<!--derived:fields-->3<!-- /derived -->', 'a derived tag is malformed: <!-- /derived -->'],
+      ['<!--derived:fields', 'a derived tag is malformed: <!--derived:fields']
+    ]
+    for (const [text, expected] of cases)
+      assert.ok(checkDocument(text, COUNTS).problems.includes(expected), `${text} -> ${expected}`)
   })
 
   it('rejects a marker whose name it does not know', () => {
@@ -140,12 +168,6 @@ describe('checkDocument', () => {
   it('leaves a table that is not the category table alone', () => {
     const text = '| Category | Name |\n| --- | --- |\n| One | x |'
     assert.deepEqual(checkDocument(text, COUNTS), { problems: [], markers: 0, table: false })
-  })
-
-  it('rejects a figure written with spaces around it instead of skipping it', () => {
-    const { problems, markers } = checkDocument('<!--derived:fields--> 3 <!--/derived-->', COUNTS)
-    assert.equal(markers, 1)
-    assert.deepEqual(problems, ['states  3  for "fields", the source holds 3'])
   })
 })
 
