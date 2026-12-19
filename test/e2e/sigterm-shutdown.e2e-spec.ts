@@ -61,7 +61,7 @@ describe('Logger E2E — a SIGTERM with shutdown hooks and a slow stdout reader'
   it('delivers every entry the application logged before the signal', async () => {
     const { delivered, stderr } = await runChild()
 
+    expect(stderr).not.toContain('Shutdown drain ended')
     expect([...delivered].sort((a, b) => a - b)).toEqual(Array.from({ length: LINES }, (_, i) => i))
-    expect(stderr).not.toContain('entries still queued')
   })
 })

@@ -12,7 +12,13 @@ const lines = Number(process.env['LINES'] ?? '20000')
 
 async function main(): Promise<void> {
   const app = await NestFactory.createApplicationContext(
-    BymaxLoggerModule.forRoot({ service: { name: 'sigterm-shutdown', version: '0.0.0' } }),
+    BymaxLoggerModule.forRoot({
+      service: { name: 'sigterm-shutdown', version: '0.0.0' },
+      // The drain is bounded by `shutdown.drainTimeoutMs` (5000 ms by default) and gives up, naming
+      // what it held, when the reader has not taken it by then. The parent reads slowly on purpose
+      // and a loaded machine slows it further, so the budget is wider than the slowest reader.
+      shutdown: { timeoutMs: 60_000, drainTimeoutMs: 55_000 }
+    }),
     { logger: false }
   )
   app.enableShutdownHooks()
