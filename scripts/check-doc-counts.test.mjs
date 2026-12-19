@@ -54,10 +54,19 @@ function repository(files) {
   return root
 }
 
+const GOOD_TABLE = table(
+  [
+    '| One | 1 (`a`) | 0-4 | 5 |',
+    '| Two | 2 (`b`, `c`) | 0-4 | 10 |',
+    '| Header | 2 (absolute) | — | 2 |'
+  ],
+  '3'
+)
+
 const GOOD = {
   [CONSTANTS]: source(['a', 'b', 'c'], ['x', 'y']),
   'docs/OBSERVABILITY-CONTRACT.md': `- ${mark('fields', 3)} names\n`,
-  'docs/guidelines/PINO-REDACTION-GUIDELINES.md': `${mark('paths', 17)} paths\n`
+  'docs/guidelines/PINO-REDACTION-GUIDELINES.md': `${mark('paths', 17)} paths\n\n${GOOD_TABLE}\n`
 }
 
 describe('derive', () => {
@@ -80,7 +89,7 @@ describe('derive', () => {
 describe('checkDocument', () => {
   it('accepts every figure that equals the source', () => {
     const text = `${mark('fields', 3)} ${mark('absolute', 2)} ${mark('paths', 17)}`
-    assert.deepEqual(checkDocument(text, COUNTS), { problems: [], markers: 3 })
+    assert.deepEqual(checkDocument(text, COUNTS), { problems: [], markers: 3, table: false })
   })
 
   it('rejects a figure left at an older count', () => {
@@ -123,7 +132,13 @@ describe('checkDocument', () => {
 
   it('leaves a table that is not the category table alone', () => {
     const text = '| Category | Name |\n| --- | --- |\n| One | x |'
-    assert.deepEqual(checkDocument(text, COUNTS), { problems: [], markers: 0 })
+    assert.deepEqual(checkDocument(text, COUNTS), { problems: [], markers: 0, table: false })
+  })
+
+  it('rejects a figure written with spaces around it instead of skipping it', () => {
+    const { problems, markers } = checkDocument('<!--derived:fields--> 3 <!--/derived-->', COUNTS)
+    assert.equal(markers, 1)
+    assert.deepEqual(problems, ['states  3  for "fields", the source holds 3'])
   })
 })
 
@@ -140,7 +155,9 @@ describe('checkRepository', () => {
     assert.equal(result.ok, false)
     assert.deepEqual(result.messages, [
       'docs/OBSERVABILITY-CONTRACT.md: states 3 for "fields", the source holds 4',
-      'docs/guidelines/PINO-REDACTION-GUIDELINES.md: states 17 for "paths", the source holds 22'
+      'docs/guidelines/PINO-REDACTION-GUIDELINES.md: states 17 for "paths", the source holds 22',
+      'docs/guidelines/PINO-REDACTION-GUIDELINES.md: the category rows add up to 3 names, the source holds 4',
+      'docs/guidelines/PINO-REDACTION-GUIDELINES.md: the category rows add up to 17 paths, the source expands to 22'
     ])
   })
 
@@ -157,6 +174,16 @@ describe('checkRepository', () => {
     )
     assert.deepEqual(checkRepository(repository(rest)).messages, [
       'docs/OBSERVABILITY-CONTRACT.md: is missing, and it states these counts'
+    ])
+  })
+
+  it('fails when the guideline loses its category table, since the rows are what the check sums', () => {
+    const root = repository({
+      ...GOOD,
+      'docs/guidelines/PINO-REDACTION-GUIDELINES.md': `${mark('paths', 17)} paths\n`
+    })
+    assert.deepEqual(checkRepository(root).messages, [
+      'docs/guidelines/PINO-REDACTION-GUIDELINES.md: carries no category table'
     ])
   })
 

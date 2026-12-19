@@ -28,7 +28,10 @@ const CONSTANTS = 'src/server/constants/default-redact-paths.constants.ts'
 /** The documents that state these counts: each must carry at least one marker. */
 const REQUIRED = ['docs/OBSERVABILITY-CONTRACT.md', 'docs/guidelines/PINO-REDACTION-GUIDELINES.md']
 
-const MARKER = /<!--derived:([a-z]+)-->(\S*?)<!--\/derived-->/g
+/** The document whose category table the rows are summed from: it must keep that table. */
+const REQUIRES_TABLE = 'docs/guidelines/PINO-REDACTION-GUIDELINES.md'
+
+const MARKER = /<!--derived:([a-z]+)-->([^<]*)<!--\/derived-->/g
 
 /**
  * The counts the source holds.
@@ -89,7 +92,8 @@ export function checkDocument(text, counts) {
   const header = lines.findIndex(
     (line) => line.startsWith('| Category') && line.includes('Generated paths')
   )
-  if (header >= 0) {
+  const table = header >= 0
+  if (table) {
     let names = 0
     let paths = 0
     for (const line of lines.slice(header + 2)) {
@@ -113,7 +117,7 @@ export function checkDocument(text, counts) {
         `the category rows add up to ${paths} paths, the source expands to ${counts.paths}`
       )
   }
-  return { problems, markers }
+  return { problems, markers, table }
 }
 
 /** The markdown files under `dir`, as paths relative to `root`. */
@@ -139,8 +143,12 @@ export function checkRepository(root) {
   const files = [...new Set([...markdownFiles(root, 'docs'), 'README.md'])].sort()
   for (const file of files) {
     if (!existsSync(join(root, file))) continue
-    const { problems, markers } = checkDocument(readFileSync(join(root, file), 'utf8'), counts)
+    const { problems, markers, table } = checkDocument(
+      readFileSync(join(root, file), 'utf8'),
+      counts
+    )
     for (const problem of problems) messages.push(`${relative(root, join(root, file))}: ${problem}`)
+    if (!table && file === REQUIRES_TABLE) messages.push(`${file}: carries no category table`)
     if (markers === 0 && REQUIRED.includes(file)) messages.push(`${file}: carries no derived count`)
   }
   for (const file of REQUIRED)
