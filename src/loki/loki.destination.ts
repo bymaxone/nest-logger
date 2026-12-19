@@ -39,11 +39,12 @@ function isUnsendable(char: string): boolean {
 
 /** The value without the space, tab, carriage return and line feed `fetch` drops at its ends, found by two scans that each stop at the first other character. */
 function trimmedHeaderValue(value: string): string {
-  const isSpace = (at: number): boolean => ' \t\r\n'.includes(value.charAt(at))
+  // `charCodeAt` is NaN past either end, which is not a space, so neither scan needs a bound.
+  const isSpace = (at: number): boolean => [0x20, 0x09, 0x0d, 0x0a].includes(value.charCodeAt(at))
   let start = 0
   let end = value.length
-  while (start < end && isSpace(start)) start += 1
-  while (end > start && isSpace(end - 1)) end -= 1
+  while (isSpace(start)) start += 1
+  while (isSpace(end - 1)) end -= 1
   return value.slice(start, end)
 }
 

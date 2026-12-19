@@ -59,6 +59,7 @@ describe('the authorization option', () => {
     ['surrounding space, tab and CRLF', ' \t\r\nBearer s3cret \t\r\n', 'Bearer s3cret'],
     ['a tab inside the value', 'Bearer a\tb', 'Bearer a\tb'],
     ['a Latin-1 letter', 'Bearer caf\u00e9', 'Bearer caf\u00e9'],
+    ['the last Latin-1 character', 'Bearer a\u00ffb', 'Bearer a\u00ffb'],
     ['an empty value', '', '']
   ])('still delivers %s', async (_c, value, sent) => {
     const { fetch } = okFetch()
