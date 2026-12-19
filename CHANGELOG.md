@@ -12,7 +12,7 @@ heading here.
 
 ## [Unreleased]
 
-## [1.9.0] - 2026-12-18
+## [1.9.0] - 2026-12-19
 
 This release refuses, at registration, option values that pass their own bounds but cannot work together; each break states its migration below.
 
