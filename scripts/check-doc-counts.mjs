@@ -31,6 +31,9 @@ const REQUIRED = ['docs/OBSERVABILITY-CONTRACT.md', 'docs/guidelines/PINO-REDACT
 /** The document whose category table the rows are summed from: it must keep that table. */
 const REQUIRES_TABLE = 'docs/guidelines/PINO-REDACTION-GUIDELINES.md'
 
+/** The tag that opens a derived count; each one must be completed by a closing tag. */
+const OPENING = '<!--derived:'
+
 const MARKER = /<!--derived:([a-z]+)-->([^<]*)<!--\/derived-->/g
 
 /**
@@ -88,6 +91,9 @@ export function checkDocument(text, counts) {
     else if (figure !== String(held))
       problems.push(`states ${figure} for "${name}", the source holds ${held}`)
   }
+  const openings = text.split(OPENING).length - 1
+  if (openings !== markers)
+    problems.push(`a derived count is malformed: ${openings} opening, ${markers} complete`)
   const lines = text.split('\n')
   const header = lines.findIndex(
     (line) => line.startsWith('| Category') && line.includes('Generated paths')

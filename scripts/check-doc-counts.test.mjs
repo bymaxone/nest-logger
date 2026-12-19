@@ -97,6 +97,13 @@ describe('checkDocument', () => {
     assert.deepEqual(problems, ['states 2 for "fields", the source holds 3'])
   })
 
+  it('rejects an opening tag that no closing tag completes, whatever the figure holds', () => {
+    const text = '<!--derived:absolute-->999<em>x</em><!--/derived-->'
+    assert.deepEqual(checkDocument(text, COUNTS).problems, [
+      'a derived count is malformed: 1 opening, 0 complete'
+    ])
+  })
+
   it('rejects a marker whose name it does not know', () => {
     const { problems } = checkDocument(mark('names', 3), COUNTS)
     assert.deepEqual(problems, ['unknown derived count "names"'])
