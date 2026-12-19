@@ -12,6 +12,10 @@ heading here.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-18
+
+This release refuses, at registration, option values that pass their own bounds but cannot work together; each break states its migration below.
+
 ### Breaking
 
 - `@bymax-one/nest-logger/ingest`: **`BymaxLoggerIngestModule` refuses `rateLimit.reportsPerMinute` below `maxReportsPerBatch` at registration.** A client's batch is admitted whole or not at all, so a per-minute budget smaller than the largest batch could never admit it: the batch was answered `rate_limited` with `retryAfterSeconds: 60` on an idle client, and again on every retry. The error names both options. Pass a `reportsPerMinute` of at least `maxReportsPerBatch` (20 unless set), or lower `maxReportsPerBatch`.
@@ -3860,7 +3864,8 @@ published `dist/` is identical — no runtime behaviour changes for consumers.
 - Professional CI suite: `ci.yml`, `bench.yml`, `codeql.yml`, `scorecard.yml`,
   `release.yml`, Dependabot, and issue templates
 
-[Unreleased]: https://github.com/bymaxone/nest-logger/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-logger/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/bymaxone/nest-logger/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/bymaxone/nest-logger/compare/v1.7.1...v1.8.0
 [1.7.1]: https://github.com/bymaxone/nest-logger/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/bymaxone/nest-logger/compare/v1.6.2...v1.7.0

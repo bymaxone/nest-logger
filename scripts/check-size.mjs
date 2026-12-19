@@ -33,6 +33,9 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
 // Calibration history (newest first):
+//   - 2026-12-18 — server: 55,313 B real -> 55,343 B budget, measured + 30 (+49 B). The version string
+//     alone moved it: "1.8.0" became "1.9.0" in `PACKAGE_VERSION`, the raw bundle is 243,735 B on both
+//     sides, and the encoder found 49 B more for the new digit (55,264 B before).
 //   - 2026-12-18 — loki: 3,657 B real -> 3,687 B budget, admin: 11,473 B -> 11,503 B, ingest: 9,612 B ->
 //     9,642 B, each measured + 30: an option pair that cannot work together is refused at registration.
 //   - 2026-12-18 — browser: 2,423 B real -> 2,453 B budget, measured + 30 (+32 B): maxQueue, maxBatch
@@ -589,7 +592,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //     headroom defeats bloat detection; 1.0 KiB still absorbs years of
 //     constant/type growth while catching a real regression).
 const BUDGETS = [
-  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 55_295 },
+  { name: 'server (NestJS module)', path: 'dist/server/index.mjs', brotli: 55_343 },
   { name: 'shared (types + constants)', path: 'dist/shared/index.mjs', brotli: 1_078 },
   {
     name: 'observability (metrics + health)',
