@@ -187,24 +187,24 @@ The lib applies this strategy by default — see §4.
 See the canonical file: [`src/server/constants/default-redact-paths.constants.ts`](../../src/server/constants/default-redact-paths.constants.ts).
 
 **Current coverage.** Under the default strategy the contract is the NAME LIST
-(`REDACT_COMMON_FIELDS`, 62 names), matched case-insensitively down to 100 levels of nesting;
+(`REDACT_COMMON_FIELDS`, <!--derived:fields-->71<!--/derived--> names), matched case-insensitively down to 100 levels of nesting;
 past that a value is dropped rather than emitted. The path
 expansion below is what `DEFAULT_REDACT_PATHS` still produces for the legacy strategy —
 `fields × 5 + absolute` (the record root plus wildcard depths 1–4), derived rather than fixed:
 
-| Category            | Fields (count)                                                                  | Depth | Generated paths |
-| ------------------- | ------------------------------------------------------------------------------- | ----- | --------------- |
-| Passwords           | 5 (`password`, `passwordHash`, `passwordConfirm`, `newPassword`, `oldPassword`) | 0-4   | 25              |
-| Tokens              | 6 (`token`, `accessToken`, `refreshToken`, `idToken`, `apiKey`, `apiSecret`)    | 0-4   | 30              |
-| MFA                 | 3 (`mfaSecret`, `mfaRecoveryCodes`, `totpSecret`)                               | 0-4   | 15              |
-| Generic secrets     | 4 (`secret`, `clientSecret`, `signingSecret`, `privateKey`)                     | 0-4   | 20              |
-| Payment (PCI DSS)   | 5 (`cardNumber`, `cardCvv`, `cvv`, `cvc`, `cardExpiry`)                         | 0-4   | 25              |
-| BR documents (LGPD) | 3 (`cpf`, `cnpj`, `rg`)                                                         | 0-4   | 15              |
-| Email (PII)         | 1 (`email`)                                                                     | 0-4   | 5               |
-| HTTP header names   | 5 (`authorization`, `cookie`, `set-cookie`, `x-api-key`, `x-auth-token`)        | 0-4   | 25              |
-| Other spellings     | 30 (snake and kebab forms of the secrets, session and CSRF names, since 1.4.17) | 0-4   | 150             |
-| HTTP headers        | 5 (absolute `req.headers` / `res.headers` paths)                                | —     | 5               |
-| **Total**           | **62 fields via depth + 5 absolute**                                            | —     | **315**         |
+| Category            | Fields (count)                                                                                                 | Depth | Generated paths                            |
+| ------------------- | -------------------------------------------------------------------------------------------------------------- | ----- | ------------------------------------------ |
+| Passwords           | 5 (`password`, `passwordHash`, `passwordConfirm`, `newPassword`, `oldPassword`)                                | 0-4   | 25                                         |
+| Tokens              | 6 (`token`, `accessToken`, `refreshToken`, `idToken`, `apiKey`, `apiSecret`)                                   | 0-4   | 30                                         |
+| MFA                 | 3 (`mfaSecret`, `mfaRecoveryCodes`, `totpSecret`)                                                              | 0-4   | 15                                         |
+| Generic secrets     | 4 (`secret`, `clientSecret`, `signingSecret`, `privateKey`)                                                    | 0-4   | 20                                         |
+| Payment (PCI DSS)   | 5 (`cardNumber`, `cardCvv`, `cvv`, `cvc`, `cardExpiry`)                                                        | 0-4   | 25                                         |
+| BR documents (LGPD) | 3 (`cpf`, `cnpj`, `rg`)                                                                                        | 0-4   | 15                                         |
+| Email (PII)         | 1 (`email`)                                                                                                    | 0-4   | 5                                          |
+| HTTP header names   | 5 (`authorization`, `cookie`, `set-cookie`, `x-api-key`, `x-auth-token`)                                       | 0-4   | 25                                         |
+| Other spellings     | 39 (snake and kebab forms of the secrets, session and CSRF names, and the later additions)                     | 0-4   | 195                                        |
+| HTTP headers        | 5 (absolute `req.headers` / `res.headers` paths)                                                               | —     | 5                                          |
+| **Total**           | **<!--derived:fields-->71<!--/derived--> fields via depth + <!--derived:absolute-->5<!--/derived--> absolute** | —     | **<!--derived:paths-->360<!--/derived-->** |
 
 ### When the consumer SHOULD extend
 
