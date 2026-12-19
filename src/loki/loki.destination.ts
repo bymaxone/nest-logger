@@ -37,13 +37,23 @@ function isUnsendable(char: string): boolean {
   return (code < 0x20 && code !== 0x09) || code === 0x7f || code > 0xff
 }
 
+/** The value without the space, tab, carriage return and line feed `fetch` drops at its ends, found by two scans that each stop at the first other character. */
+function trimmedHeaderValue(value: string): string {
+  const isSpace = (at: number): boolean => ' \t\r\n'.includes(value.charAt(at))
+  let start = 0
+  let end = value.length
+  while (start < end && isSpace(start)) start += 1
+  while (end > start && isSpace(end - 1)) end -= 1
+  return value.slice(start, end)
+}
+
 /**
  * The value of the `Authorization` header, without the space, tab, carriage return and line feed
  * at its ends, which `fetch` drops as well. A character left inside that `fetch` refuses would
  * fail every push, so it is refused here, once, naming the option and never the value.
  */
 function checkedAuthorization(value: string): string {
-  const trimmed = value.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')
+  const trimmed = trimmedHeaderValue(value)
   if ([...trimmed].some(isUnsendable)) {
     throw new Error(
       'LokiDestination option "authorization" must not hold a control character or a character above U+00FF'

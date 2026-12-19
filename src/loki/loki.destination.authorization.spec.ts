@@ -21,6 +21,16 @@ describe('the authorization option', () => {
   const build = (authorization: string): LokiDestination =>
     new LokiDestination({ url: 'http://loki:3100', authorization, labels: { service: 'api' } })
 
+  // A long run of header space between two visible characters is read in time linear in its length.
+  it('reads a long run of space inside the value in linear time', () => {
+    const value = `x${'\t'.repeat(80_000)}y`
+
+    const started = performance.now()
+    build(value)
+
+    expect(performance.now() - started).toBeLessThan(500)
+  })
+
   it.each([
     ['a line feed', 'Bearer a\nb'],
     ['a carriage return', 'Bearer a\rb'],
