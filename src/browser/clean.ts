@@ -4,8 +4,8 @@
  *
  * Layer: browser, utils. Every scan here runs in time linear in the text. The server scrubs again and
  * is the guarantee; this is defence in depth, so a secret never leaves the page that held it. The
- * page cuts from any `?` or `#` to the end of the word; the server cuts only when a `/` comes
- * before the `?` or `#`, or a `=` follows it.
+ * page cuts from any `?` or `#` to the end of the word; the server cuts only when something
+ * follows the first `?` or `#` and a `/` comes before it or a `=` follows it.
  */
 
 /** What stands for a secret. */
