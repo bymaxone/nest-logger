@@ -14,7 +14,7 @@ heading here.
 
 ## [1.9.1] - 2026-12-19
 
-A patch: no option is refused that was accepted before. The default ceiling of the browser ingest route now fits a default batch, `LokiDestination` refuses a credential that could never be sent, and 9 more field names are censored by default.
+A patch: no option is refused that was accepted before. The default ceiling of the browser ingest route now fits a default batch, `LokiDestination` refuses a credential that could never be sent, and more field names are censored by default.
 
 ### Fixed
 
@@ -24,7 +24,7 @@ A patch: no option is refused that was accepted before. The default ceiling of t
 
 ### Changed
 
-- **More fields are censored by default (71, from 62).** Appended to the default list, which stays append-only: `currentPassword`, `confirmPassword`, `passwd`, `x-access-token`, `x-amz-security-token`, `x-vault-token`, `x-goog-api-key`, `private-token` and `authToken` (`auth_token` folds to the same key under the default `'names'` strategy). **Apply:** a host that logs one of these names and reads its value back from the log now finds it censored. The only switch that uncensors a default name is `shouldDisableDefaultRedact`, which turns every default off; read the value from your own store instead of from the log.
+- **More fields are censored by default.** Appended to the default list, which stays append-only: `currentPassword`, `confirmPassword`, `passwd`, `x-access-token`, `x-amz-security-token`, `x-vault-token`, `x-goog-api-key`, `private-token` and `authToken` (`auth_token` folds to the same key under the default `'names'` strategy). **Apply:** a host that logs one of these names and reads its value back from the log now finds it censored. The only switch that uncensors a default name is `shouldDisableDefaultRedact`, which turns every default off; read the value from your own store instead of from the log.
 
 ## [1.9.0] - 2026-12-19
 
