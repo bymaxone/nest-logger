@@ -21,8 +21,8 @@ describe('the authorization option', () => {
   const build = (authorization: string): LokiDestination =>
     new LokiDestination({ url: 'http://loki:3100', authorization, labels: { service: 'api' } })
 
-  // A long run of header space between two visible characters is read in time linear in its length.
-  it('reads a long run of space inside the value in linear time', () => {
+  // The deadline bounds this one 80,000-tab input; it does not measure how the time scales with length.
+  it('constructs within 500 ms with 80,000 tabs between two visible characters', () => {
     const value = `x${'\t'.repeat(80_000)}y`
 
     const started = performance.now()
