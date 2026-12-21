@@ -8,11 +8,24 @@
  * the exit code and the printed diff are what the cases assert.
  */
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
-const SCRIPT = resolve(__dirname, '..', 'scripts', 'check-api-surface.mjs')
+/** The script, found by walking up from this spec, which lives at a different depth in some libraries. */
+function findScript(from: string): string {
+  const candidate = join(from, 'scripts', 'check-api-surface.mjs')
+  if (existsSync(candidate)) return candidate
+  const parent = dirname(from)
+  if (parent === from) throw new Error('scripts/check-api-surface.mjs not found above the spec')
+  return findScript(parent)
+}
+
+const SCRIPT = findScript(resolve(__dirname))
+
+/** Limits on every child process this spec starts; the script's own are tighter, so it dies first. */
+const CHILD_LIMITS = { timeout: 60_000, killSignal: 'SIGKILL' } as const
 
 const BASE = `/** Writes entries. */
 export declare class Logger {
@@ -48,7 +61,11 @@ function layout(version: string, declarations: string, changelog?: string): stri
 function checkPair(before: string, after: string): Result {
   const previous = layout('1.4.4', before)
   const current = layout('1.4.5', after)
-  const run = spawnSync('node', [SCRIPT, '--against', previous], { cwd: current, encoding: 'utf8' })
+  const run = spawnSync('node', [SCRIPT, '--against', previous], {
+    ...CHILD_LIMITS,
+    cwd: current,
+    encoding: 'utf8'
+  })
   return { status: run.status, output: `${run.stdout}${run.stderr}` }
 }
 
@@ -56,7 +73,11 @@ function checkPair(before: string, after: string): Result {
 function check(declarations: string, next = '1.4.5', changelog?: string): Result {
   const previous = layout('1.4.4', BASE)
   const current = layout(next, declarations, changelog)
-  const run = spawnSync('node', [SCRIPT, '--against', previous], { cwd: current, encoding: 'utf8' })
+  const run = spawnSync('node', [SCRIPT, '--against', previous], {
+    ...CHILD_LIMITS,
+    cwd: current,
+    encoding: 'utf8'
+  })
   return { status: run.status, output: `${run.stdout}${run.stderr}` }
 }
 
@@ -65,7 +86,61 @@ afterAll(() => {
 })
 
 describe('check-api-surface', () => {
+  // A skipped run exits 0, so a spelling that does not start the gate passes the release.
+  it('runs when its path goes through a symlink', () => {
+    const previous = layout('1.4.4', BASE)
+    const current = layout('1.4.5', BASE.replace('    readonly name: string;\n', ''))
+    symlinkSync(dirname(SCRIPT), join(current, 'linked'), 'dir')
+    const script = join(current, 'linked', 'check-api-surface.mjs')
+
+    const run = spawnSync('node', [script, '--against', previous], {
+      ...CHILD_LIMITS,
+      cwd: current
+    })
+
+    expect(run.status).toBe(1)
+  })
+
+  // Importing the script must not run the gate, also when the next argument names no file.
+  it('does not run when it is only imported', () => {
+    const code = `await import(${JSON.stringify(pathToFileURL(SCRIPT).href)})`
+
+    const run = spawnSync('node', ['--input-type=module', '-e', code, 'no-such-file'], {
+      ...CHILD_LIMITS,
+      cwd: tmpdir(),
+      encoding: 'utf8'
+    })
+
+    expect([run.status, run.stdout, run.stderr]).toEqual([0, '', ''])
+  })
+
+  describe('the quote style of a string literal', () => {
+    const LITERAL = [
+      "export declare const mode: 'ready';",
+      "export declare function pick(key: 'a\\'b'): \"\\u00e9\\n\";",
+      ''
+    ].join('\n')
+
+    // Scenario: a formatter re-quotes literals, escaped quotes and escapes included.
+    // Rule: the types are unchanged, so the release passes with no note.
+    it('is not a change to the declarations', () => {
+      const requoted = LITERAL.replace("'ready'", '"ready"').replace("'a\\'b'", `"a'b"`)
+      const { status, output } = checkPair(LITERAL, requoted)
+      expect(status).toBe(0)
+      expect(output).toContain('no difference')
+    })
+
+    // Scenario: only the text between the quotes changes.
+    // Rule: a changed literal is a changed type, so the gate still fails without a note.
+    it('does not hide a changed literal value', () => {
+      const { status, output } = checkPair(LITERAL, LITERAL.replace("'ready'", '"waiting"'))
+      expect(status).toBe(1)
+      expect(output).toContain('Apply to a derived backend')
+    })
+  })
+
   describe('a change to the public declarations with no CHANGELOG note fails', () => {
+    // Scenario: each row alters the type surface of a release. Rule: with no CHANGELOG note the gate fails.
     it.each([
       [
         'an added public method',
@@ -120,6 +195,7 @@ describe('check-api-surface', () => {
   })
 
   describe('a release that changes no declaration passes', () => {
+    // Scenario: each row changes text a declaration does not carry. Rule: the release passes with no note.
     it.each([
       [
         'a JSDoc-only change',
@@ -161,6 +237,7 @@ describe('check-api-surface', () => {
     const section = (version: string, body: string): string =>
       `# Changelog\n\n## [Unreleased]\n\n## [${version}] - 2026-11-02\n\n### Added\n\n- A method.\n\n${body}\n`
 
+    // Scenario: the note written as a heading, a bold line or a plain paragraph. Rule: each form counts.
     it.each([
       [
         'a heading',
@@ -183,6 +260,7 @@ describe('check-api-surface', () => {
       expect(output).toContain('carries the "Apply to a derived backend" note')
     })
 
+    // Scenario: a changed declaration at patch, minor and major. Rule: the note is required at every bump level.
     it.each(['1.4.5', '1.5.0', '2.0.0'])(
       'fails a changed declaration with no note in a %s release and names it',
       (version) => {
@@ -198,6 +276,7 @@ describe('check-api-surface', () => {
       }
     )
 
+    // Scenario: the note sits under another version's heading. Rule: it does not count for this release.
     it('does not count the note when it sits under another version', () => {
       /*
        * Scenario: the note must be in the section of the version being released. One under
@@ -207,6 +286,7 @@ describe('check-api-surface', () => {
       expect(check(ADDED, '1.4.5', changelog).status).toBe(1)
     })
 
+    // Scenario: 1.4.50 against 1.4.5. Rule: a longer version number never stands in for the one released.
     it('does not take the section of a version that merely starts the same', () => {
       /*
        * Scenario: 1.4.50 is not 1.4.5. The heading is matched through its closing bracket,
@@ -221,6 +301,7 @@ describe('check-api-surface', () => {
       expect(output).toContain('does not exist')
     })
 
+    // Scenario: no section for the version, or no CHANGELOG.md. Rule: both fail and say the section is missing.
     it('fails when the CHANGELOG has no section for the version or no file at all', () => {
       /*
        * Scenario: a declaration change needs a section to carry its note, so a missing
@@ -236,6 +317,7 @@ describe('check-api-surface', () => {
       expect(check(ADDED, '1.4.5').status).toBe(1)
     })
 
+    // Scenario: nothing changed. Rule: the note is required only for a change, so a bare CHANGELOG passes.
     it('passes an unchanged declaration with no CHANGELOG note or file', () => {
       /*
        * Scenario: the note is required only when something changed, so a release with the
@@ -246,6 +328,7 @@ describe('check-api-surface', () => {
     })
   })
 
+  // Scenario: two reference directives swapped. Rule: the order is part of the surface, so it fails.
   it('fails a release that only reorders its reference directives', () => {
     /*
      * Scenario: the files a declaration file references are pulled into the consumer's
@@ -270,6 +353,7 @@ describe('check-api-surface', () => {
       const previous = layout('1.4.4', `${before.join('\n')}\n${BASE}`)
       const current = layout('1.4.5', `${after.join('\n')}\n${BASE}`)
       const run = spawnSync('node', [SCRIPT, '--against', previous], {
+        ...CHILD_LIMITS,
         cwd: current,
         encoding: 'utf8'
       })
@@ -281,6 +365,7 @@ describe('check-api-surface', () => {
     const path = '/// <reference path="./ambient.d.ts" />'
     const types = '/// <reference types="node" />'
 
+    // Scenario: directives added or removed. Rule: each change to the directive set fails the release.
     it.each([
       ['a removed directive', `${path}\n${BASE}`, BASE],
       ['an added amd-module directive', BASE, `/// <amd-module name="lib" />\n${BASE}`],
@@ -319,6 +404,7 @@ describe('check-api-surface', () => {
       expect(checkPair(before, after).status).toBe(1)
     })
 
+    // Scenario: a directive re-emitted in another quote style. Rule: the same directive is no change.
     it('ignores the quote style and spacing of a directive', () => {
       /*
        * Scenario: `path='x'` and `path="x"` with other spacing are the same directive, so
@@ -328,6 +414,7 @@ describe('check-api-surface', () => {
       expect(checkPair(`${path}\n${BASE}`, `${restyled}\n${BASE}`).status).toBe(0)
     })
 
+    // Scenario: a plain comment above the directives. Rule: it is documentation, not a change.
     it('ignores a plain comment above the directives', () => {
       /*
        * Scenario: a plain `//` comment is not a directive, so adding one above them is
@@ -337,6 +424,7 @@ describe('check-api-surface', () => {
     })
   })
 
+  // Scenario: an export list written differently but exporting differently. Rule: each row fails.
   it.each([
     [
       'dropping `export {}`',
@@ -361,6 +449,7 @@ describe('check-api-surface', () => {
     }
   )
 
+  // Scenario: exports whose names hold commas or keywords. Rule: each row is read as written and compared.
   it.each([
     [
       'one export whose name holds a comma and a keyword',
@@ -397,6 +486,7 @@ describe('check-api-surface', () => {
     expect(checkPair(before, after).status).toBe(1)
   })
 
+  // Scenario: a redundant alias added or dropped. Rule: the same exported name is no change.
   it('treats an export written with and without a redundant alias as the same', () => {
     /*
      * Scenario: `export { x as x }` and `export { x }` and a string-literal name that is a
@@ -407,6 +497,7 @@ describe('check-api-surface', () => {
     expect(checkPair(before, 'declare const x: 1;\nexport { x as "x" };\n').status).toBe(0)
   })
 
+  // Scenario: a declaration file present on one side only. Rule: that is a difference of its own.
   it('reports a declaration file that exists on one side only', () => {
     /*
      * Scenario: a new `.d.cts` or a removed `.d.ts` changes what a consumer resolves, so a
@@ -416,6 +507,7 @@ describe('check-api-surface', () => {
     const current = layout('1.4.5', BASE)
     rmSync(join(current, 'dist', 'index.d.cts'))
     const run = spawnSync('node', [SCRIPT, '--against', previous], {
+      ...CHILD_LIMITS,
       cwd: current,
       encoding: 'utf8'
     })
@@ -424,6 +516,7 @@ describe('check-api-surface', () => {
     expect(run.stdout).toContain('removed')
   })
 
+  // Scenario: the registry lists prereleases and later versions. Rule: only the highest stable one below counts.
   it('picks the highest stable version below the current one', () => {
     /*
      * Scenario: the registry lists prereleases and versions above the one being released
@@ -438,8 +531,69 @@ describe('check-api-surface', () => {
 console.log(previousVersion(['1.4.3','1.4.4','1.4.5-rc.1','1.4.5','1.5.0','1.4.10'], '1.4.5'))
 console.log(String(previousVersion(['1.0.0'], '1.0.0')))`
       ],
-      { encoding: 'utf8' }
+      { ...CHILD_LIMITS, encoding: 'utf8' }
     )
     expect(run.stdout.trim().split('\n')).toEqual(['1.4.4', 'undefined'])
+  })
+
+  describe('the registry answer', () => {
+    /** A directory holding an `npm` that prints `stderr` and fails, put first on the PATH. */
+    function fakeNpm(stderr: string): NodeJS.ProcessEnv {
+      const bin = mkdtempSync(join(tmpdir(), 'api-surface-npm-'))
+      roots.push(bin)
+      writeFileSync(join(bin, 'npm'), `#!/bin/sh\necho '${stderr}' >&2\nexit 1\n`, { mode: 0o755 })
+      const { PATH: inherited = '' } = process.env
+      return { ...process.env, PATH: `${bin}:${inherited}` }
+    }
+
+    // Scenario: a package never published has nothing to compare against. Rule: that is not a failure.
+    it('passes the first release, which npm answers with E404', () => {
+      const current = layout('0.1.0', BASE)
+      const run = spawnSync('node', [SCRIPT], {
+        ...CHILD_LIMITS,
+        cwd: current,
+        encoding: 'utf8',
+        env: fakeNpm('npm error code E404')
+      })
+      expect(run.status).toBe(0)
+      expect(run.stdout).toContain('nothing to compare against')
+    })
+
+    // Scenario: npm fails with a code that is not E404. Rule: it fails the check, never reads as a first release.
+    it('fails on any other registry error instead of reading it as a first release', () => {
+      const current = layout('0.1.0', BASE)
+      const run = spawnSync('node', [SCRIPT], {
+        ...CHILD_LIMITS,
+        cwd: current,
+        encoding: 'utf8',
+        env: fakeNpm('npm error code ECONNRESET')
+      })
+      expect(run.status).not.toBe(0)
+      expect(run.stderr).toContain('ECONNRESET')
+    })
+  })
+
+  // Scenario: npm publish --dry-run exports npm_config_dry_run. Rule: the nested pack must not inherit it.
+  it('gives the nested pack an environment without the dry run of a publish', () => {
+    /*
+     * Scenario: `npm publish --dry-run` exports `npm_config_dry_run` to its lifecycle scripts, and
+     * a pack that inherits it writes no file. The given environment must stay as it was.
+     */
+    const run = spawnSync(
+      'node',
+      [
+        '--input-type=module',
+        '-e',
+        `import { packEnvironment } from ${JSON.stringify(`file://${SCRIPT}`)}
+const env = { npm_config_dry_run: 'true', PATH: '/usr/bin' }
+const packed = packEnvironment(env)
+console.log(JSON.stringify([packed, env]))`
+      ],
+      { ...CHILD_LIMITS, encoding: 'utf8' }
+    )
+    expect(JSON.parse(run.stdout)).toEqual([
+      { PATH: '/usr/bin' },
+      { npm_config_dry_run: 'true', PATH: '/usr/bin' }
+    ])
   })
 })
