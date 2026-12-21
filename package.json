@@ -59,6 +59,7 @@
     "check:exports": "attw --pack . --profile esm-only",
     "check:browser": "node scripts/check-browser-bundle.mjs",
     "check:capability-bundle": "node scripts/check-capability-bundle.mjs",
+    "check:api": "node scripts/check-api-surface.mjs",
     "check:docs": "node scripts/check-doc-snippets.mjs && node scripts/check-doc-counts.mjs",
     "check:lint-exceptions": "node scripts/check-lint-exceptions.mjs",
     "check:mutants": "node scripts/check-mutation-directives.mjs",
