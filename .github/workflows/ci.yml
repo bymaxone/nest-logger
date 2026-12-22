@@ -46,6 +46,9 @@ jobs:
       # A job that reaches the ceiling is CANCELLED rather than failed, which reads as an
       # infrastructure blip instead of a budget.
       mutation-timeout-minutes: 150
+      # The type-resolution check, the dogfood smoke test and the size budget, run on the packed tarball.
+      # release.yml runs the same script.
+      package-gates-command: pnpm check:package
 
   # On the default branch a run that would be cold is left to mutation-full, which this job starts.
   full-mutation:
