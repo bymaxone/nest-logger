@@ -84,7 +84,8 @@ export function cutBytes(text: string, maxBytes: number): string {
   let low = 0
   let high = room
   while (low < high) {
-    const middle = (low + high + 1) >>> 1
+    const span = high - low
+    const middle = low + (span + (span % 2)) / 2
     if (valueBytes(wholePrefix(text, middle)) <= room) low = middle
     else high = middle - 1
   }
