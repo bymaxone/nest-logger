@@ -6,6 +6,7 @@
  * Layer: server/utils, tests.
  */
 import { createOwnFieldPolicy } from './own-field-policy.util'
+import { createPathHold } from './redact-path-state.util'
 import {
   REDACT_CIRCULAR,
   REDACT_DEPTH_EXCEEDED,
@@ -377,4 +378,33 @@ describe('createNameRedactor on a value of a message', () => {
       expect(walk(hostile, false, true)).toStrictEqual({})
     }
   )
+})
+
+describe('createNameRedactor with a path hold', () => {
+  /*
+   * Under `redactStrategy: 'paths'` a value that is not an `Error` and whose `toJSON` could rename
+   * a field the paths name is written as the censor, whole, and its `toJSON` is never called: what
+   * it returns is not read, so nothing it returns can be written.
+   */
+  it('should write the censor for a held value that is not an Error without calling its toJSON', () => {
+    const toJSON = jest.fn(() => ({ pan: 'RENAMED-SECRET', actual: 'visible' }))
+    const held = { pan: 'SECRET', other: 'visible', toJSON }
+    const hold = createPathHold(['u.pan'], 1000, createOwnFieldPolicy('safe', []))
+    const holding = createNameRedactor(
+      [],
+      CENSOR,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      hold
+    )
+
+    const written = holding({ u: held }, true)
+
+    expect(written).toStrictEqual({ u: CENSOR })
+    expect(toJSON).not.toHaveBeenCalled()
+  })
 })
