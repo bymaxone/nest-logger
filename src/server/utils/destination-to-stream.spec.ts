@@ -26,6 +26,24 @@ function destinationToStream(
   return destinationToStreamWithHealth(destination, health)
 }
 
+/**
+ * The one warning Node writes to stderr, once per process, when Jest's ESM loader first uses VM modules.
+ * It reaches a `process.stderr.write` spy only when the test that installed the spy is the first test a
+ * worker runs, which depends on how Jest schedules files. The pattern is anchored on both ends so that
+ * nothing else, including another `ExperimentalWarning` or this text with extra lines, is ever dropped.
+ */
+const NODE_VM_MODULES_WARNING =
+  /^\(node:\d+\) ExperimentalWarning: VM Modules is an experimental feature and might change at any time\n\(Use `node --trace-warnings \.\.\.` to show where the warning was created\)\n?$/
+
+/** Every recorded `stderr.write` call except the one Node warning above; all other calls are returned as they are. */
+function withoutNodeVmModulesWarning(
+  calls: readonly (readonly unknown[])[]
+): (readonly unknown[])[] {
+  return calls.filter(
+    ([chunk]) => !(typeof chunk === 'string' && NODE_VM_MODULES_WARNING.test(chunk))
+  )
+}
+
 /** Write a single chunk and resolve/reject once the stream signals completion. */
 function writeOnce(stream: Writable, chunk: string | Buffer): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -90,7 +108,7 @@ describe('destinationToStream', () => {
     await writeOnce(stream, 'entry\n')
 
     expect(destination.write).toHaveBeenCalledWith('entry\n')
-    expect(stderrSpy).not.toHaveBeenCalled()
+    expect(withoutNodeVmModulesWarning(stderrSpy.mock.calls)).toEqual([])
   })
 
   /*
@@ -427,5 +445,44 @@ describe('destinationToStream', () => {
 
       await expect(writeOnce(stream, 'entry\n')).resolves.toBeUndefined()
     })
+  })
+})
+
+describe('withoutNodeVmModulesWarning', () => {
+  const warning =
+    '(node:4242) ExperimentalWarning: VM Modules is an experimental feature and might change at any time\n' +
+    '(Use `node --trace-warnings ...` to show where the warning was created)\n'
+
+  /* The exact Node warning, with or without its trailing newline, is the only thing removed. */
+  it('drops the exact VM Modules warning and keeps nothing else out of an otherwise empty record', () => {
+    expect(withoutNodeVmModulesWarning([[warning]])).toEqual([])
+    expect(withoutNodeVmModulesWarning([[warning.trimEnd()]])).toEqual([])
+  })
+
+  /* The same text with one more line is a different write and must stay visible. */
+  it('keeps the warning text when one more line follows it', () => {
+    expect(withoutNodeVmModulesWarning([[`${warning}extra line\n`]])).toEqual([
+      [`${warning}extra line\n`]
+    ])
+  })
+
+  /* Another experimental warning is not this one. */
+  it('keeps a different ExperimentalWarning', () => {
+    const other = '(node:4242) ExperimentalWarning: Type Stripping is an experimental feature\n'
+
+    expect(withoutNodeVmModulesWarning([[other]])).toEqual([[other]])
+  })
+
+  /* A library report, a plain-text write and a non-string chunk all stay, in order, around the dropped warning. */
+  it('keeps library writes, plain text and non-string chunks in order', () => {
+    const calls = [
+      ['{"code":"LOGGER_DESTINATION_WRITE_FAILED"}\n'],
+      [warning],
+      ['plain text\n'],
+      [Buffer.from('x')],
+      []
+    ]
+
+    expect(withoutNodeVmModulesWarning(calls)).toEqual([calls[0], calls[2], calls[3], calls[4]])
   })
 })
