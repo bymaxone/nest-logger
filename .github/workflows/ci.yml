@@ -33,7 +33,8 @@ jobs:
       mutation-inventory-node-options: --experimental-vm-modules
       peer-floor: '@nestjs/common @nestjs/core'
       run-build: false # build + integrity + size verified in the `verify` job below
-      unit-command: pnpm test:cov:all
+      # The combined run counts a line that only an e2e case reaches, so the unit-only floor runs too.
+      unit-command: pnpm test:cov && pnpm test:cov:all
       run-mutation: true
       mutation-inventory: enforce
       mutation-dispatch: true
