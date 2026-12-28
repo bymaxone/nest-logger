@@ -167,6 +167,27 @@ describe('LogQueryService.countByLevelOverTime', () => {
     })
   })
 
+  // Protects the number of buckets of a window that does not start at the epoch: it is the width of the
+  // window over the step, so a window from minute 1 to minute 6 holds 5 buckets, and a width taken as
+  // the sum of its ends would hold 7. A window starting at 0 cannot tell the two apart.
+  it('counts the buckets by the width of a window that starts after the epoch', async () => {
+    const { service } = create({}, matrix())
+
+    const series = await service.countByLevelOverTime({
+      from: MINUTE,
+      to: 6 * MINUTE,
+      stepMs: MINUTE
+    })
+
+    expect(series.buckets.map((bucket) => bucket.start)).toEqual([
+      MINUTE,
+      2 * MINUTE,
+      3 * MINUTE,
+      4 * MINUTE,
+      5 * MINUTE
+    ])
+  })
+
   // Protects the bucket of a point: a float of seconds cannot hold the nanosecond, so the point
   // lands on its bucket whether it reads as the last instant of it or as the first of the next.
   it.each([
