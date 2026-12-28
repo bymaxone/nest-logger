@@ -5,7 +5,6 @@
  */
 import type { ClientErrorReport } from '@bymax-one/nest-logger'
 
-import { INGEST_LIMITS } from '../ingest.constants'
 import { DuplicateTracker } from './duplicate-tracker'
 
 const report = (fields: Partial<ClientErrorReport> = {}): ClientErrorReport => ({
@@ -59,14 +58,17 @@ describe('DuplicateTracker', () => {
     ])
   })
 
-  it('holds a bounded number of errors for a client', () => {
+  it.each([
+    ['keeps the first error while a client has sent 32 distinct ones', 31, false],
+    ['forgets the first error once a client has sent 33 distinct ones', 32, true]
+  ])('%s', (_case, others, forgotten) => {
     const tracker = new DuplicateTracker(10, 1)
     tracker.isExcess('c', '1', report())
-    for (let index = 0; index < INGEST_LIMITS.fingerprintsPerClient; index += 1) {
+    for (let index = 0; index < others; index += 1) {
       tracker.isExcess('c', '1', report({ message: `m${index}` }))
     }
 
-    expect(tracker.isExcess('c', '1', report())).toBe(false)
+    expect(tracker.isExcess('c', '1', report())).toBe(!forgotten)
   })
 
   it('tells apart two stacks whose first lines differ past their first character', () => {
