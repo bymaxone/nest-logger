@@ -21,11 +21,12 @@ allowBuilds:
 overrides:
   # GHSA-5p4m-2wfm-xmqj (CVSS 7.5) — quadratic CPU while resolving !!omap.
   # GHSA-2883-xcg3-v3hh (CVSS v3 7.5) — maxTotalMergeKeys does not bound CPU for
-  # empty merge sources; patched 3.15.2 and 4.3.2, which the floors below now name.
+  # empty merge sources; patched 3.15.2 and 4.3.2.
+  # GHSA-2xrw-5p2q-h55j is patched in 3.15.3 and 4.3.3, which the floors below name.
   # Transitive and build-time only; patched rather than ignored, because a
   # scanner told to skip dev dependencies stays blind after this one is gone.
-  'js-yaml@3': '^3.15.2'
-  'js-yaml@4': '^4.3.2'
+  'js-yaml@3': '^3.15.3'
+  'js-yaml@4': '^4.3.3'
   # brace-expansion: three denial-of-service advisories, each patched per major:
   #   GHSA-6j4f-fj2g-mc7p  v3 7.5  recursion in parseCommaParts, stack exhaustion  1.1.19 / 2.1.5 / 5.0.10
   #   GHSA-qhr7-859c-m2p7  v3 7.5  recursion on nested brace groups                1.1.20 / 2.1.6 / 5.0.11
@@ -38,7 +39,7 @@ overrides:
   # patched only in 11.0.1, with no backport. Dev-only. The 10.x copies (typescript-estree, stryker
   # core, glob 13) are floored to 11. The 9.x copy came through glob 10 (jest coverage's test-exclude
   # 7), and glob 10 on minimatch 11 matches NOTHING and says nothing, so test-exclude is moved to 8.
-  # Never floor minimatch under a glob 10: glob is floored to 14 below, which is what makes it safe.
+  # Never floor minimatch under a glob 10: glob is floored to 15 below, which is what makes it safe.
   # REMOVE when the parents above ask for >= 11.0.25.
   #
   # GHSA-p9q2-3w37-w9wr (medium, 5.9, compile-time CPU denial of service, minimatch >= 11.0.0 < 11.0.25)
@@ -47,14 +48,14 @@ overrides:
   'minimatch@10': '^11.0.25'
   'minimatch@11': '^11.0.25'
   'test-exclude@7': '^8.0.0'
-  # glob: GHSA-3g3m-2fjr-6pw4, vulnerable >= 9 < 14.0.2 and patched only in 14.0.2, with no backport. Reached
-  # only through test, mutation and lint tooling: jest reporters, jest-config and jest-runtime, and
-  # test-exclude 8. glob 14 asks for minimatch 11, the floor above. 'glob@10' and 'minimatch@9' name
-  # majors this tree no longer resolves; they stay so that a parent that asks for one cannot resolve a
-  # vulnerable copy.
+  # glob: GHSA-hp5p-9wvv-f553, GHSA-c2rc-mfgr-7g6v and GHSA-ph72-6qx5-m2gq, the last patched only in
+  # 15.0.5, with no backport. Reached only through test, mutation and lint tooling: jest reporters,
+  # jest-config and jest-runtime, and test-exclude 8. glob 15 asks for minimatch 11, the floor above.
+  # 'glob@10' and 'minimatch@9' name majors this tree no longer resolves; they stay so that a parent
+  # that asks for one cannot resolve a vulnerable copy.
   # REMOVE the glob and minimatch entries when the parents' own ranges are above the floors.
-  'glob@10': '^14.0.2'
-  'glob@13': '^14.0.2'
+  'glob@10': '^15.0.5'
+  'glob@13': '^15.0.5'
   'minimatch@9': '^11.0.25'
   'esbuild': '^0.28.1'
   # A range here is NOT evidence that a package is patched. An override is a floor
@@ -146,8 +147,11 @@ overrides:
   'fast-copy': '^4.1.0'
   # The two below are reached through the GraphQL test dependencies, which pin them
   # exactly or below the fix. Test-only: nothing of either ships.
-  # ws 8.23.0, pinned by @nestjs/graphql and graphql-ws. GHSA-37g9-w4hg-h9qr (high).
-  'ws@8': '^8.23.0'
+  # ws floor 8.23.2: GHSA-37g9-w4hg-h9qr (high, patched 8.23.0), GHSA-rx28-c24h-x234 and
+  # GHSA-w7p6-25gg-jppr (patched 8.23.2). @nestjs/graphql 14.3.0 pins ws 8.23.1 exactly, below
+  # the fix, and this override replaces it. The 8 selector matches every 8.x, so a copy below
+  # 8.23.2 cannot resolve. Drop it once @nestjs/graphql pins 8.23.2 or later.
+  'ws@8': '^8.23.2'
   # @graphql-tools/utils 12.0.2, under @nestjs/graphql and @apollo/server.
   # GHSA-7mx3-vvmw-hjmv (high, patched 12.0.1) and GHSA-c4qx-w738-7hr3 (high, 12.0.2).
   '@graphql-tools/utils': '^12.0.2'
